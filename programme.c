@@ -975,7 +975,9 @@ int main(void) {
         } else if (strcmp(request_path, "/script.js") == 0) {
             static_filename = "script.js";
             static_content_type = "text/javascript; charset=utf-8";
-        } else if (strcmp(request_path, "/favicon.jpeg") == 0) {
+       
+             } else if (strcmp(request_path, "/favicon.jpeg") == 0 ||
+                   strcmp(request_path, "/favicon.ico") == 0) {
             static_filename = "favicon.jpeg";
             static_content_type = "image/jpeg";
         }
@@ -984,6 +986,26 @@ int main(void) {
                 ? "no-cache"
                 : "public, max-age=604800";
             (void)serve_static_file(client, static_filename, static_content_type, cache_control);
+            close_socket(client);
+            continue;
+        }
+
+        if (strcmp(request_path, "/health") == 0) {
+            const char *health_body = "{\"status\":\"ok\",\"engine\":\"c-native\"}";
+            char health_header[512];
+            int hlen = snprintf(health_header, sizeof(health_header),
+                "HTTP/1.1 200 OK\r\n"
+                "Content-Type: application/json\r\n"
+                "Content-Length: %zu\r\n"
+                SECURITY_HEADERS
+                "Access-Control-Allow-Origin: *\r\n"
+                "Cache-Control: no-store\r\n"
+                "Connection: close\r\n\r\n",
+                strlen(health_body));
+            if (hlen > 0 && (size_t)hlen < sizeof(health_header)) {
+                (void)send_all(client, health_header, (size_t)hlen);
+                (void)send_all(client, health_body, strlen(health_body));
+            }
             close_socket(client);
             continue;
         }

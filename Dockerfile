@@ -6,7 +6,7 @@ RUN apt-get update \
 
 WORKDIR /src
 COPY programme.c .
-RUN gcc programme.c -o server -lm
+RUN gcc -O2 -Wall -Wextra programme.c -o server -lm
 
 FROM debian:bookworm-slim
 

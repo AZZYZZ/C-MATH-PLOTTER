@@ -18,11 +18,11 @@
     <meta name="twitter:title" content="C-Math Plotter">
     <meta name="twitter:description" content="C-Math Plotter : Calculatrice graphique et traceur de fonctions mathématiques en ligne (dérivées, intégrales, zoom interactif) propulsé par un moteur en C.">
     <meta name="twitter:image" content="https://c-math-plotter.onrender.com/favicon.jpeg">
-    <meta name="google-site-verification" content="El6cZrrFEExShqnTZktsKbLR5vGp_fkGGvePpISUlJQ" /><!-- Add the Google Search Console verification meta tag here. -->
+    <meta name="google-site-verification" content="El6cZrrFEExShqnTZktsKbLR5vGp_fkGGvePpISUlJQ" />
     <link rel="icon" type="image/jpeg" href="/favicon.jpeg?v=3">
     <link rel="shortcut icon" type="image/jpeg" href="/favicon.jpeg?v=3">
     <link rel="apple-touch-icon" href="/favicon.jpeg?v=3">
-    <link rel="stylesheet" href="style.css?v=28">
+    <link rel="stylesheet" href="style.css?v=30">
 </head>
 <body>
     <div class="app">
@@ -138,10 +138,10 @@
                                 <h4>Fonctions disponibles</h4>
                                 <ul class="guide-manual-list">
                                     <li><code>sin(x)</code>, <code>cos(x)</code>, <code>tan(x)</code> : fonctions trigonométriques; leur unité dépend du mode RAD/DEG.</li>
-                                    <li><code>sqrt(x)</code> : racine carrée réelle, définie pour <code>x &gt;= 0</code>.</li>
+                                    <li><code>sqrt(x)</code> : racine carrée réelle, définie pour <code>x >= 0</code>.</li>
                                     <li><code>abs(x)</code> : valeur absolue, définie pour tout réel.</li>
-                                    <li><code>ln(x)</code> : logarithme naturel, défini pour <code>x &gt; 0</code>.</li>
-                                    <li><code>log(x)</code> : logarithme en base 10, défini pour <code>x &gt; 0</code>.</li>
+                                    <li><code>ln(x)</code> : logarithme naturel, défini pour <code>x > 0</code>.</li>
+                                    <li><code>log(x)</code> : logarithme en base 10, défini pour <code>x > 0</code>.</li>
                                     <li><code>exp(x)</code> : exponentielle <code>e^x</code>; des valeurs extrêmes peuvent dépasser la plage numérique.</li>
                                 </ul>
                                 <h4>Variables et constantes</h4>
@@ -793,7 +793,7 @@
                             <button class="graph-mode-button" type="button" data-mode="g"
                                     aria-pressed="false">g(x)</button>
                             <button class="graph-mode-button is-active" type="button" data-mode="both"
-                                    aria-pressed="true">f &amp; g</button>
+                                    aria-pressed="true">f & g</button>
                         </div>
                         <div class="graph-actions">
                             <button id="valuesTableBtn" class="secondary-btn" type="button"
@@ -904,19 +904,67 @@
                 </div>
             </section>
         </main>
-        <footer class="app-footer">
-            <div class="footer-shortcuts" role="group" aria-label="Raccourcis">
-                <span class="footer-shortcut"><kbd>Entrée</kbd><span>Tracer</span></span>
-                <span class="footer-shortcut"><kbd>Molette</kbd><span>Zoom</span></span>
-                <span class="footer-shortcut"><kbd>Glisser</kbd><span>Déplacer</span></span>
-                <span class="footer-shortcut"><kbd>Échap</kbd><span>Quitter plein écran</span></span>
+
+        <footer class="app-footer" aria-label="Pied de page de C-Math Plotter">
+            <div class="footer-grid">
+                <div class="footer-col footer-brand-col">
+                    <a class="footer-brand" href="./" aria-label="C-Math Plotter — Accueil">
+                        <img class="footer-brand-icon" src="favicon.jpeg?v=3" alt="" width="28" height="28" loading="lazy">
+                        <span>C-Math Plotter</span>
+                    </a>
+                    <p class="footer-tagline">Calculatrice graphique et traceur de fonctions mathématiques et suites en ligne, propulsé par un moteur C natif.</p>
+                </div>
+
+                <nav class="footer-col" aria-label="Navigation du pied de page">
+                    <h3 class="footer-col-title">Produit</h3>
+                    <ul class="footer-link-list">
+                        <li><a class="footer-link" href="./">Accueil</a></li>
+                        <li><button class="footer-link-btn" id="footerGuideBtn" type="button" aria-haspopup="dialog" aria-controls="guideDialog">Guide &amp; Manuel</button></li>
+                        <li><button class="footer-link-btn" id="footerValuesBtn" type="button" aria-haspopup="dialog" aria-controls="valuesDialog">Tableau de valeurs</button></li>
+                    </ul>
+                </nav>
+
+                <div class="footer-col">
+                    <h3 class="footer-col-title">Outils</h3>
+                    <ul class="footer-link-list">
+                        <li><button class="footer-link-btn footer-feature" type="button" data-footer-action="function">Fonctions f(x) &amp; g(x)</button></li>
+                        <li><button class="footer-link-btn footer-feature" type="button" data-footer-action="sequence">Suites numériques uₙ</button></li>
+                        <li><button class="footer-link-btn footer-feature" type="button" data-footer-action="export-png">Exporter PNG</button></li>
+                        <li><button class="footer-link-btn footer-feature" type="button" data-footer-action="export-csv">Exporter CSV</button></li>
+                    </ul>
+                </div>
+
+                <div class="footer-col">
+                    <h3 class="footer-col-title">Analyse</h3>
+                    <ul class="footer-link-list">
+                        <li><button class="footer-link-btn footer-feature" type="button" data-footer-action="derivative">Dérivées f'(x)</button></li>
+                        <li><button class="footer-link-btn footer-feature" type="button" data-footer-action="integral">Intégrales ∫</button></li>
+                        <li><button class="footer-link-btn footer-feature" type="button" data-footer-action="tangent">Tangente en x₀</button></li>
+                        <li><button class="footer-link-btn footer-feature" type="button" data-footer-action="concavity">Concavité &amp; inflexion</button></li>
+                    </ul>
+                </div>
+
+                <div class="footer-col">
+                    <h3 class="footer-col-title">Contact</h3>
+                    <ul class="footer-link-list">
+                        <li><a class="footer-link" href="mailto:c.math.plotter@gmail.com">c.math.plotter@<wbr>gmail.com</a></li>
+                        <li><a class="footer-link" href="https://github.com" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+                        <li><span class="footer-text-item">Version <span class="footer-badge">v2.2.0</span></span></li>
+                    </ul>
+                </div>
             </div>
-            <div class="footer-meta">
-                <span class="footer-engine-label">C-Math Plotter <span aria-hidden="true">•</span> Moteur C</span>
-                <a class="footer-email" href="mailto:c.math.plotter@gmail.com">c.math.plotter@gmail.com</a>
+
+            <div class="footer-bottom-bar">
+                <p class="footer-copy">© 2026 C-Math Plotter. Tous droits réservés.</p>
+                <p class="footer-build-info">Build v2.2.0 <span aria-hidden="true">·</span> Moteur C natif</p>
             </div>
+
+            <button class="footer-top-btn" id="footerTopBtn" type="button" aria-label="Retour en haut de la page">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            </button>
         </footer>
+       
     </div>
-    <script src="script.js?v=21" defer></script>
+    <script src="script.js?v=22" defer></script>
 </body>
 </html>

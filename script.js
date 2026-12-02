@@ -551,7 +551,7 @@ async function fetchSequenceAndPlot(fitView = false) {
 }
 
 function setWorkspaceMode(mode) {
-    if (workspaceMode === mode) return;
+    if (workspaceMode === mode) return Promise.resolve();
     workspaceMode = mode;
     activeInput = mode === "sequence" ? sequenceExprInput : exprInput;
     setMathKeyboardExpanded(false);
@@ -562,8 +562,8 @@ function setWorkspaceMode(mode) {
     tooltip.style.display = "none";
     updateWorkspaceModeUI();
     drawGraph();
-    if (workspaceMode === "sequence") fetchSequenceAndPlot(true);
-    else fetchAndPlot();
+    if (workspaceMode === "sequence") return fetchSequenceAndPlot(true);
+    return fetchAndPlot();
 }
 
 function setDisplayMode(mode) {
@@ -2710,3 +2710,67 @@ updateAnalysisActiveCount();
 updateAdvancedActiveCount();
 loadExpressionHistory();
 restoreSharedGraphState();
+
+/* ---------- Pied de page : boutons du footer ---------- */
+(function initFooter() {
+    const footerGuideButton = document.getElementById("footerGuideBtn");
+    const footerValuesButton = document.getElementById("footerValuesBtn");
+    const footerTopButton = document.getElementById("footerTopBtn");
+    const dashboard = document.querySelector(".dashboard");
+    const footerActionButtons = document.querySelectorAll("[data-footer-action]");
+    if (footerGuideButton) {
+        footerGuideButton.addEventListener("click", () => {
+            if (guideDialog.open) return;
+            guideDialog.showModal();
+            // après fermeture, le focus revient sur le bouton du footer
+            guideDialog.addEventListener("close", () => footerGuideButton.focus(), { once: true });
+        });
+    }
+
+    if (footerValuesButton) {
+        footerValuesButton.addEventListener("click", () => {
+            if (valuesDialog.open) return;
+            // le tableau de valeurs concerne les fonctions, pas les suites
+            if (workspaceMode === "sequence") setWorkspaceMode("function");
+            valuesTableButton.click();
+            valuesDialog.addEventListener("close", () => footerValuesButton.focus(), { once: true });
+        });
+    }
+
+    if (footerTopButton) {
+        const syncTopButton = () => {
+            footerTopButton.classList.toggle("is-visible", window.scrollY > 400);
+        };
+        window.addEventListener("scroll", syncTopButton, { passive: true });
+        syncTopButton();
+        footerTopButton.addEventListener("click", () => {
+            const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            window.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" });
+        });
+    }
+
+    footerActionButtons.forEach(button => {
+        button.addEventListener("click", async () => {
+            const action = button.dataset.footerAction;
+            const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            dashboard.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+
+            if (action === "function" || action === "sequence") {
+                await setWorkspaceMode(action);
+            } else if (action === "export-png") {
+                document.getElementById("exportBtn").click();
+            } else if (action === "export-csv") {
+                if (workspaceMode === "sequence") await setWorkspaceMode("function");
+                exportCsvButton.click();
+            } else {
+                if (workspaceMode === "sequence") await setWorkspaceMode("function");
+                document.getElementById("analysisAccordion").open = true;
+                if (action === "derivative") showDerivativeInput.click();
+                if (action === "integral") integralToggle.click();
+                if (action === "tangent") showTangentInput.click();
+                if (action === "concavity") showConcavityInput.click();
+            }
+
+        });
+    });
+})();
