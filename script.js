@@ -50,6 +50,9 @@ const graphModeButtons = graphModeSwitch.querySelectorAll("[data-mode]");
 const graphMenus = document.querySelectorAll(".graph-menu");
 const app = document.querySelector(".app");
 const graphPanel = document.querySelector(".graph-panel");
+const headerActions = document.querySelector(".header-actions");
+const headerSecondaryActions = document.querySelector(".header-secondary-actions");
+const mobileGraphToolbar = document.getElementById("mobileGraphToolbar");
 const fullscreenButton = document.getElementById("fullscreenBtn");
 const shareButton = document.getElementById("shareBtn");
 const gridToggle = document.getElementById("gridToggle");
@@ -129,6 +132,7 @@ const expressionHistoryStorageKey = "cMathPlotter.recentExpressions";
 const languageStorageKey = "cmath_lang";
 const MAX_EXPRESSION_LENGTH = 255;
 const plotBounds = { left: 58, right: 18, top: 20, bottom: 42 };
+const mobileLayoutQuery = window.matchMedia("(max-width: 860px)");
 let currentData = null;
 let gData = null;
 let sequenceData = null;
@@ -143,6 +147,18 @@ let showIntegralArea = true;
 let expressionHistoryItems = [];
 let view = { ...initialView };
 let hoverPoint = null;
+
+function updateMobileGraphToolbar() {
+    if (mobileLayoutQuery.matches) {
+        mobileGraphToolbar.appendChild(headerSecondaryActions);
+        return;
+    }
+
+    headerActions.appendChild(headerSecondaryActions);
+}
+
+updateMobileGraphToolbar();
+mobileLayoutQuery.addEventListener("change", updateMobileGraphToolbar);
 let hoverTimer = null;
 let hoverRequestId = 0;
 let plotRequestId = 0;
@@ -206,7 +222,7 @@ const TRANSLATIONS = {
         functionMode: "Fonction f(x)",
         sequenceMode: "Suite numérique",
         expression: "Expression",
-        addG: "+ Ajouter g(x)",
+        addG: "Ajouter g(x)",
         parameters: "Paramètres (a, b)",
         xMin: "X min",
         xMax: "X max",
@@ -370,7 +386,7 @@ const TRANSLATIONS = {
         functionMode: "Function f(x)",
         sequenceMode: "Numeric sequence",
         expression: "Expression",
-        addG: "+ Add g(x)",
+        addG: "Add g(x)",
         parameters: "Parameters (a, b)",
         xMin: "X min",
         xMax: "X max",
