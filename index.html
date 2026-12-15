@@ -31,7 +31,7 @@
         <link rel="stylesheet"
               href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
     </noscript>
-    <link rel="stylesheet" href="style.css?v=48">
+    <link rel="stylesheet" href="style.css?v=49">
 </head>
 <body>
     <div class="app">
@@ -451,8 +451,7 @@
 
         <header class="app-header topbar">
             <div class="header-brand">
-                <a class="brand" href="./" aria-label="C-Math Plotter home"
-                   data-i18n-aria-label="brandHome">
+                <a class="brand" href="./" aria-label="C-Math Plotter">
                     <img class="brand-icon" src="favicon.png?v=7" alt="" width="28" height="28" decoding="async">
                     <h1 class="brand-title topbar-brand">C-Math Plotter</h1>
                 </a>
@@ -528,8 +527,7 @@
                         <span class="reset-label" data-i18n="reset">Réinitialiser</span>
                     </button>
                     <button id="fullscreenBtn" class="secondary-btn fullscreen-button" type="button"
-                            aria-pressed="false" title="Plein écran"
-                            data-i18n-title="fullscreen">
+                            aria-pressed="false">
                         <svg class="toolbar-icon" viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"></path>
                         </svg>
@@ -561,8 +559,8 @@
                     </button>
                 </div>
                 <div class="inspector-toolbar">
-                    <span class="inspector-title" id="inspectorModeTitle"
-                          data-i18n="functionMode">Fonction f(x)</span>
+                    <h2 class="inspector-title" id="inspectorModeTitle"
+                        data-i18n="functionMode">Fonction f(x)</h2>
                 </div>
                 <div class="inspector-scroll">
                 <div class="function-mode-content" id="functionModeContent">
@@ -578,7 +576,6 @@
                             </div>
                             <button class="keypad-toggle" id="keypadToggle" type="button"
                                     aria-label="Clavier mathématique" data-i18n-aria-label="mathKeyboard"
-                                    title="Clavier mathématique" data-i18n-title="mathKeyboard"
                                     aria-expanded="false" aria-controls="mathKeyboard">
                                 <svg class="keypad-icon" viewBox="0 0 24 24" fill="none"
                                      stroke="currentColor" stroke-width="1.7"
@@ -603,8 +600,7 @@
                                        spellcheck="false" maxlength="255">
                                 <button class="remove-function-button" id="removeGButton"
                                         type="button" aria-label="Retirer g(x)"
-                                        data-i18n-aria-label="removeG" title="Retirer g(x)"
-                                        data-i18n-title="removeG">×</button>
+                                        data-i18n-aria-label="removeG">×</button>
                             </div>
                         </div>
                         <span id="functionKeyboardSlot" hidden></span>
@@ -784,7 +780,6 @@
                         </div>
                         <button class="keypad-toggle" id="sequenceKeypadToggle" type="button"
                                 aria-label="Clavier mathématique" data-i18n-aria-label="mathKeyboard"
-                                title="Clavier mathématique" data-i18n-title="mathKeyboard"
                                 aria-expanded="false" aria-controls="mathKeyboard">
                             <svg class="keypad-icon" viewBox="0 0 24 24" fill="none"
                                  stroke="currentColor" stroke-width="1.7"
@@ -1000,11 +995,9 @@
                     <div class="canvas-zoom-controls" aria-label="Contrôles du zoom"
                          data-i18n-aria-label="zoomControls">
                         <button id="zoomInBtn" type="button" aria-label="Zoom avant"
-                                data-i18n-aria-label="zoomIn" title="Zoom avant"
-                                data-i18n-title="zoomIn">+</button>
+                                data-i18n-aria-label="zoomIn">+</button>
                         <button id="zoomOutBtn" type="button" aria-label="Zoom arrière"
-                                data-i18n-aria-label="zoomOut" title="Zoom arrière"
-                                data-i18n-title="zoomOut">−</button>
+                                data-i18n-aria-label="zoomOut">−</button>
                     </div>
                     <div class="graph-tooltip" id="graphTooltip" role="status" aria-live="polite"></div>
                     <div class="canvas-loading" id="canvasLoading" aria-live="polite">
@@ -1038,9 +1031,9 @@
         <footer class="app-footer" aria-label="Pied de page de C-Math Plotter"
                 data-i18n-aria-label="footerAria">
             <div class="footer-grid">
+                <h2 class="sr-only">Informations sur C-Math Plotter</h2>
                 <div class="footer-col footer-brand-col">
-                    <a class="footer-brand" href="./" aria-label="C-Math Plotter — Accueil"
-                       data-i18n-aria-label="footerHome">
+                    <a class="footer-brand" href="./" aria-label="C-Math Plotter">
                         <img class="footer-brand-icon" src="favicon.png?v=7" alt="" width="28" height="28" loading="lazy" decoding="async">
                         <span>C-Math Plotter</span>
                     </a>
@@ -1103,6 +1096,6 @@
         </footer>
        
     </div>
-    <script src="script.js?v=31" defer></script>
+    <script src="script.js?v=32" defer></script>
 </body>
 </html>
