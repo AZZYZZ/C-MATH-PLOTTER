@@ -115,6 +115,7 @@ const advancedActiveCount = document.getElementById("advancedActiveCount");
 const guideDialog = document.getElementById("guideDialog");
 const guideOpenButton = document.getElementById("guideOpenButton");
 const guideCloseButton = document.getElementById("guideCloseButton");
+const guideScroll = document.getElementById("guideScroll");
 const expressionHistory = document.getElementById("expressionHistory");
 const historyChips = document.getElementById("historyChips");
 const historyStatus = document.getElementById("historyStatus");
@@ -176,10 +177,119 @@ let valuesTableTsv = "";
 let autoPlotTimer = null;
 let currentLanguage = "fr";
 
+function normalizeMathExpression(raw) {
+    if (typeof raw !== "string") return "";
+
+    const superscripts = {
+        "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4",
+        "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9",
+        "⁻": "-", "⁺": "+", "ⁿ": "n", "ˣ": "x"
+    };
+    const superscriptPattern = /([A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?|\))([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿˣ]+)/g;
+
+    let expression = raw
+        .replace(/\s+/g, "")
+        .replace(/[πΠ]/g, "pi")
+        .replace(/[×·]/g, "*")
+        .replace(/÷/g, "/")
+        .replace(/−/g, "-")
+        .replace(/eˣ/g, "exp(x)")
+        .replace(/e⁻ˣ/g, "exp(-x)")
+        .replace(superscriptPattern, (_, base, power) => {
+            const exponent = [...power].map(character => superscripts[character]).join("");
+            return `${base}^(${exponent})`;
+        });
+
+    expression = expression.replace(/e\^\(([^()]*)\)/g, "exp($1)");
+    expression = expression.replace(/e\^([+-]?(?:\d+(?:\.\d+)?[A-Za-z][A-Za-z0-9_]*|\d+(?:\.\d+)?|[A-Za-z][A-Za-z0-9_]*))/g,
+        (_, exponent) => {
+            const normalizedExponent = exponent.replace(
+                /^([+-]?\d+(?:\.\d+)?)([A-Za-z][A-Za-z0-9_]*)$/,
+                "$1*$2"
+            );
+            return `exp(${normalizedExponent})`;
+        });
+
+    expression = expression.replace(/√\(([^()]*)\)/g, "sqrt($1)");
+    expression = expression.replace(/√([A-Za-z][A-Za-z0-9_]*|\d+(?:\.\d+)?)/g, "sqrt($1)");
+
+    expression = expression.replace(/\|([^|]+)\|/g, "abs($1)");
+
+    const functionNames = new Set([
+        "sin", "cos", "tan", "asin", "acos", "atan",
+        "sinh", "cosh", "tanh", "ln", "log", "exp", "sqrt", "abs", "pi"
+    ]);
+    const tokens = expression.match(/[A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?|[()+\-*/]/g) || [];
+    let normalized = "";
+    let cursor = 0;
+
+    for (const token of tokens) {
+        const tokenIndex = expression.indexOf(token, cursor);
+        if (tokenIndex < 0) continue;
+        normalized += expression.slice(cursor, tokenIndex);
+        if (normalized && needsImplicitMultiplication(normalized, token, functionNames)) {
+            normalized += "*";
+        }
+        normalized += token;
+        cursor = tokenIndex + token.length;
+    }
+    normalized += expression.slice(cursor);
+
+    return normalized;
+}
+
+function needsImplicitMultiplication(prefix, current, functionNames) {
+    const previousMatch = prefix.match(/([A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?|\))$/);
+    if (!previousMatch) return false;
+
+    const previous = previousMatch[1];
+    const previousIsNumber = /^\d/.test(previous);
+    const previousIsIdentifier = /^[A-Za-z_]/.test(previous);
+    const previousIsFunction = functionNames.has(previous);
+    const currentIsNumber = /^\d/.test(current);
+    const currentIsIdentifier = /^[A-Za-z_]/.test(current);
+
+    if (previous === ")") {
+        return current === "(" || currentIsNumber || currentIsIdentifier;
+    }
+    if (previousIsNumber) {
+        return current === "(" || currentIsIdentifier;
+    }
+    if (previousIsIdentifier) {
+        return currentIsNumber || currentIsIdentifier ||
+            (current === "(" && !previousIsFunction);
+    }
+    return false;
+}
+
 const TRANSLATIONS = {
     fr: {
         guideEyebrow: "MANUEL D'UTILISATION",
         guideTitle: "Guide complet de C-Math Plotter",
+        guideIntro: "Tracez, analysez et explorez les mathématiques en quelques gestes.",
+        guideQuickStart: "Démarrage rapide",
+        guidePlotTitle: "Tracer f(x) & comparer g(x)",
+        guidePlotText: "Saisissez une expression, réglez X min/X max puis choisissez Calculer & tracer. Ajoutez g(x) pour comparer deux courbes.",
+        guideAnalyzeTitle: "Analyser les courbes",
+        guideAnalyzeText: "Activez f'(x), f''(x), les points remarquables ou l'intégrale ∫ f(x) dx dans Analyse & Courbes.",
+        guideSequenceTitle: "Explorer les suites uₙ",
+        guideSequenceText: "Passez à Suites (uₙ), choisissez une suite explicite ou récurrente, puis réglez les indices et la valeur initiale.",
+        guideSyntaxTitle: "Syntaxe mathématique naturelle",
+        guideSyntaxText: "Utilisez les symboles ci-dessous. C-Math Plotter les traduit automatiquement pour le moteur C.",
+        guidePi: "Constante pi",
+        guideExponent: "Exponentielle",
+        guideSquare: "Carré",
+        guidePower: "Puissance",
+        guideRoot: "Racine carrée",
+        guideAbsolute: "Valeur absolue",
+        guideMultiply: "Multiplier",
+        guideDivide: "Diviser",
+        guideTrig: "Trigonométrie",
+        guideLogs: "Logarithmes",
+        guideNavigationTitle: "Navigation & outils",
+        guideNavigationZoom: "Molette ou pincement pour zoomer, glisser pour déplacer, puis Réinitialiser pour retrouver la vue initiale.",
+        guideNavigationTable: "Ouvrez Tableau pour générer ou copier une table de valeurs dans l'intervalle choisi.",
+        guideNavigationExport: "Exporter propose PNG ou CSV. Plein écran agrandit uniquement le graphe.",
         guideSection1: "1. Présentation & prise en main rapide",
         guideSection2: "2. Syntaxe mathématique complète & règles d'écriture",
         guideSection3: "3. Comparaison de fonctions f(x) et g(x)",
@@ -282,7 +392,7 @@ const TRANSLATIONS = {
         calculationMode: "Mode de calcul",
         language: "Langue",
         expressionAria: "Expression mathématique",
-        expressionPlaceholder: "ex: sin(x) * x",
+        expressionPlaceholder: "ex: sin(x) × x",
         mathKeyboard: "Clavier mathématique",
         gExpressionAria: "Expression g(x)",
         gExpressionPlaceholder: "ex: cos(x) + 1",
@@ -290,7 +400,7 @@ const TRANSLATIONS = {
         dynamicParameters: "Paramètres dynamiques",
         evaluateFx: "Évaluer f(x) pour x",
         sequenceCalculation: "Calcul de suites",
-        sequenceExpressionPlaceholder: "ex: 1/n",
+        sequenceExpressionPlaceholder: "ex: 1 ÷ n",
         sequenceType: "Type de suite",
         sequenceExamples: "Exemples de suites",
         backspace: "Retour arrière",
@@ -344,6 +454,30 @@ const TRANSLATIONS = {
     en: {
         guideEyebrow: "USER GUIDE",
         guideTitle: "Complete C-Math Plotter Guide",
+        guideIntro: "Plot, analyze, and explore mathematics in a few simple gestures.",
+        guideQuickStart: "Quick start",
+        guidePlotTitle: "Plot f(x) & compare g(x)",
+        guidePlotText: "Enter an expression, set X min/X max, then choose Calculate & plot. Add g(x) to compare two curves.",
+        guideAnalyzeTitle: "Analyze curves",
+        guideAnalyzeText: "Enable f'(x), f''(x), key points, or the integral ∫ f(x) dx in Analysis & Curves.",
+        guideSequenceTitle: "Explore sequences uₙ",
+        guideSequenceText: "Switch to Sequences (uₙ), choose explicit or recursive mode, then set indices and the initial value.",
+        guideSyntaxTitle: "Natural mathematical syntax",
+        guideSyntaxText: "Use the symbols below. C-Math Plotter translates them automatically for the C engine.",
+        guidePi: "Pi constant",
+        guideExponent: "Exponential",
+        guideSquare: "Square",
+        guidePower: "Power",
+        guideRoot: "Square root",
+        guideAbsolute: "Absolute value",
+        guideMultiply: "Multiply",
+        guideDivide: "Divide",
+        guideTrig: "Trigonometry",
+        guideLogs: "Logarithms",
+        guideNavigationTitle: "Navigation & tools",
+        guideNavigationZoom: "Scroll or pinch to zoom, drag to pan, and use Reset to restore the initial view.",
+        guideNavigationTable: "Open Table to generate or copy a values table for the selected interval.",
+        guideNavigationExport: "Export offers PNG or CSV. Fullscreen enlarges the graph only.",
         guideSection1: "1. Overview & quick start",
         guideSection2: "2. Complete mathematical syntax & writing rules",
         guideSection3: "3. Comparing functions f(x) and g(x)",
@@ -446,7 +580,7 @@ const TRANSLATIONS = {
         calculationMode: "Calculation mode",
         language: "Language",
         expressionAria: "Mathematical expression",
-        expressionPlaceholder: "e.g. sin(x) * x",
+        expressionPlaceholder: "e.g. sin(x) × x",
         mathKeyboard: "Math keyboard",
         gExpressionAria: "Expression g(x)",
         gExpressionPlaceholder: "e.g. cos(x) + 1",
@@ -454,7 +588,7 @@ const TRANSLATIONS = {
         dynamicParameters: "Dynamic parameters",
         evaluateFx: "Evaluate f(x) at x",
         sequenceCalculation: "Sequence calculation",
-        sequenceExpressionPlaceholder: "e.g. 1/n",
+        sequenceExpressionPlaceholder: "e.g. 1 ÷ n",
         sequenceType: "Sequence type",
         sequenceExamples: "Sequence examples",
         backspace: "Backspace",
@@ -1047,19 +1181,19 @@ function fitSequenceView(terms) {
 }
 
 function makeSequenceRequestUrl(nmin, nmax, evalN, u0) {
-    const expression = sequenceExprInput.value.trim();
+    const expression = normalizeMathExpression(sequenceExprInput.value.trim());
     if (!isValidExpression(expression)) {
         throw new TypeError("Invalid sequence expression");
     }
     const params = new URLSearchParams({
         expr: expression,
         type: sequenceType,
-        nmin: String(nmin),
-        nmax: String(nmax),
-        evalN: String(evalN),
-        u0: String(u0),
-        a: parameterAInput.value,
-        b: parameterBInput.value,
+        nmin: normalizeMathExpression(String(nmin)),
+        nmax: normalizeMathExpression(String(nmax)),
+        evalN: normalizeMathExpression(String(evalN)),
+        u0: normalizeMathExpression(String(u0)),
+        a: normalizeMathExpression(parameterAInput.value),
+        b: normalizeMathExpression(parameterBInput.value),
         angle: angleMode
     });
     return `${getApiBaseUrl()}/sequence?${params.toString()}`;
@@ -1287,20 +1421,21 @@ function getApiBaseUrl() {
 }
 
 function makeRequestUrl(xmin, xmax, xval, valueOnly = false, expression = exprInput.value.trim()) {
+    expression = normalizeMathExpression(expression);
     if (!isValidExpression(expression)) {
         throw new TypeError("Invalid function expression");
     }
     const integrationBounds = getIntegrationBounds();
     const params = new URLSearchParams({
         expr: expression,
-        xmin: String(xmin),
-        xmax: String(xmax),
-        xval: String(xval),
+        xmin: normalizeMathExpression(String(xmin)),
+        xmax: normalizeMathExpression(String(xmax)),
+        xval: normalizeMathExpression(String(xval)),
         angle: angleMode,
-        intMin: String(integrationBounds.min),
-        intMax: String(integrationBounds.max),
-        a: parameterAInput.value,
-        b: parameterBInput.value
+        intMin: normalizeMathExpression(String(integrationBounds.min)),
+        intMax: normalizeMathExpression(String(integrationBounds.max)),
+        a: normalizeMathExpression(parameterAInput.value),
+        b: normalizeMathExpression(parameterBInput.value)
     });
     if (valueOnly) params.set("valueOnly", "1");
     return `${getApiBaseUrl()}/plot?${params.toString()}`;
@@ -3112,7 +3247,10 @@ removeGButton.addEventListener("click", () => {
     drawGraph();
     fetchAndPlot();
 });
-guideOpenButton.addEventListener("click", () => guideDialog.showModal());
+guideOpenButton.addEventListener("click", () => {
+    guideDialog.showModal();
+    guideScroll.scrollTop = 0;
+});
 guideCloseButton.addEventListener("click", () => guideDialog.close());
 guideDialog.addEventListener("click", event => {
     if (event.target === guideDialog) guideDialog.close();
@@ -3123,7 +3261,10 @@ guideDialog.addEventListener("keydown", event => {
         guideDialog.close();
     }
 });
-guideDialog.addEventListener("close", () => guideOpenButton.focus());
+guideDialog.addEventListener("close", () => {
+    guideScroll.scrollTop = 0;
+    guideOpenButton.focus();
+});
 [showDerivativeInput, showGDerivativeInput, showConcavityInput, showKeyPointsInput]
     .forEach(input => {
         input.addEventListener("change", () => {
@@ -3252,13 +3393,13 @@ document.querySelectorAll(".sequence-preset").forEach(button => {
         const preset = button.dataset.sequencePreset;
         if (preset === "recursive") {
             setSequenceType("recursive");
-            sequenceExprInput.value = "0.5*u + 2";
+            sequenceExprInput.value = "0.5u + 2";
             sequenceU0Input.value = "0";
         } else {
             setSequenceType("explicit");
             sequenceExprInput.value = preset === "alternating"
-                ? "(-1)^n / (n + 1)"
-                : "1 / (n + 1)";
+                ? "(−1)^n ÷ (n + 1)"
+                : "1 ÷ (n + 1)";
         }
         sequenceNminInput.value = "0";
         sequenceNmaxInput.value = "20";
@@ -3409,6 +3550,7 @@ langEnButton.addEventListener("click", () => setLanguage("en"));
         footerGuideButton.addEventListener("click", () => {
             if (guideDialog.open) return;
             guideDialog.showModal();
+            guideScroll.scrollTop = 0;
             // après fermeture, le focus revient sur le bouton du footer
             guideDialog.addEventListener("close", () => footerGuideButton.focus(), { once: true });
         });

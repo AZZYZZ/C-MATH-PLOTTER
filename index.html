@@ -25,7 +25,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=38">
+    <link rel="stylesheet" href="style.css?v=44">
 </head>
 <body>
     <div class="app">
@@ -39,12 +39,59 @@
                     <button class="guide-close" id="guideCloseButton" type="button"
                             aria-label="Fermer le guide" data-i18n-aria-label="closeGuide">×</button>
                 </div>
-                <p class="guide-intro">
-                    Ce manuel présente les outils de calcul, d'analyse et de visualisation disponibles.
-                    Les résultats sont numériques : ils dépendent de l'expression, des paramètres et
-                    de l'intervalle que vous choisissez.
-                </p>
-                <div class="guide-manual">
+                <div class="guide-scroll" id="guideScroll">
+                    <p class="guide-intro" data-i18n="guideIntro">
+                        Tracez, analysez et explorez les mathématiques en quelques gestes.
+                    </p>
+                    <section class="guide-section guide-quick-start">
+                        <h3 data-i18n="guideQuickStart">Démarrage rapide</h3>
+                        <div class="guide-card-grid">
+                            <article class="guide-tip-card">
+                                <span class="guide-tip-number">1</span>
+                                <h4 data-i18n="guidePlotTitle">Tracer f(x) & comparer g(x)</h4>
+                                <p data-i18n="guidePlotText">Saisissez une expression, réglez X min/X max puis choisissez Calculer & tracer. Ajoutez g(x) pour comparer deux courbes.</p>
+                            </article>
+                            <article class="guide-tip-card">
+                                <span class="guide-tip-number">2</span>
+                                <h4 data-i18n="guideAnalyzeTitle">Analyser les courbes</h4>
+                                <p data-i18n="guideAnalyzeText">Activez f'(x), f''(x), les points remarquables ou l'intégrale ∫ f(x) dx dans Analyse & Courbes.</p>
+                            </article>
+                            <article class="guide-tip-card">
+                                <span class="guide-tip-number">3</span>
+                                <h4 data-i18n="guideSequenceTitle">Explorer les suites uₙ</h4>
+                                <p data-i18n="guideSequenceText">Passez à Suites (uₙ), choisissez une suite explicite ou récurrente, puis réglez les indices et la valeur initiale.</p>
+                            </article>
+                        </div>
+                    </section>
+                    <section class="guide-section guide-syntax-section">
+                        <h3 data-i18n="guideSyntaxTitle">Syntaxe mathématique naturelle</h3>
+                        <p data-i18n="guideSyntaxText">Utilisez les symboles ci-dessous. C-Math Plotter les traduit automatiquement pour le moteur C.</p>
+                        <div class="guide-syntax-grid">
+                            <div><code>π</code><span data-i18n="guidePi">Constante pi</span></div>
+                            <div><code>e^x</code><span data-i18n="guideExponent">Exponentielle</span></div>
+                            <div><code>x²</code><span data-i18n="guideSquare">Carré</span></div>
+                            <div><code>x^n</code><span data-i18n="guidePower">Puissance</span></div>
+                            <div><code>√x</code><span data-i18n="guideRoot">Racine carrée</span></div>
+                            <div><code>|x|</code><span data-i18n="guideAbsolute">Valeur absolue</span></div>
+                            <div><code>×</code><span data-i18n="guideMultiply">Multiplier</span></div>
+                            <div><code>÷</code><span data-i18n="guideDivide">Diviser</span></div>
+                            <div><code>sin · cos · tan</code><span data-i18n="guideTrig">Trigonométrie</span></div>
+                            <div><code>ln · log</code><span data-i18n="guideLogs">Logarithmes</span></div>
+                        </div>
+                        <div class="guide-example-row">
+                            <code>2π × sin(x²)</code>
+                            <code>e^(-x) + √x</code>
+                        </div>
+                    </section>
+                    <section class="guide-section guide-navigation-section">
+                        <h3 data-i18n="guideNavigationTitle">Navigation & outils</h3>
+                        <ul class="guide-manual-list">
+                            <li data-i18n="guideNavigationZoom">Molette ou pincement pour zoomer, glisser pour déplacer, puis Réinitialiser pour retrouver la vue initiale.</li>
+                            <li data-i18n="guideNavigationTable">Ouvrez Tableau pour générer ou copier une table de valeurs dans l'intervalle choisi.</li>
+                            <li data-i18n="guideNavigationExport">Exporter propose PNG ou CSV. Plein écran agrandit uniquement le graphe.</li>
+                        </ul>
+                    </section>
+                    <div class="guide-manual" hidden>
                     <section class="guide-section guide-manual-section">
                         <h3 data-i18n="guideSection1">1. Présentation & prise en main rapide</h3>
                         <p>
@@ -351,6 +398,7 @@
                         </ul>
                     </section>
                 </div>
+                </div>
             </div>
         </dialog>
 
@@ -400,7 +448,7 @@
                 <a class="brand" href="./" aria-label="C-Math Plotter home"
                    data-i18n-aria-label="brandHome">
                     <img class="brand-icon" src="favicon.png?v=6" alt="C-Math Plotter" width="48" height="48">
-                    <span class="brand-title">C-Math Plotter</span>
+                    <span class="brand-title topbar-brand">C-Math Plotter</span>
                 </a>
             </div>
             <span id="graphTitle" hidden data-i18n="graph">Graphe</span>
@@ -518,7 +566,7 @@
                         <div class="expression-input-row">
                             <div class="expression-input">
                                 <span class="expression-prefix">f(x) =</span>
-                                <input type="text" id="expr" placeholder="ex: sin(x) * x"
+                                <input type="text" id="expr" placeholder="ex: sin(x) × x"
                                        data-i18n-placeholder="expressionPlaceholder"
                                        autocomplete="off" spellcheck="false" maxlength="255">
                             </div>
@@ -724,7 +772,7 @@
                     <div class="expression-input-row sequence-expression-row">
                         <div class="expression-input sequence-expression">
                             <span class="expression-prefix" id="sequenceExpressionPrefix">uₙ =</span>
-                            <input type="text" id="sequenceExpr" placeholder="ex: 1/n"
+                            <input type="text" id="sequenceExpr" placeholder="ex: 1 ÷ n"
                                    data-i18n-placeholder="sequenceExpressionPlaceholder"
                                    autocomplete="off" spellcheck="false" maxlength="255">
                         </div>
@@ -813,11 +861,11 @@
                                    role="status" aria-live="polite"></p>
                             </div>
                             <div class="presets">
-                                <button class="preset" type="button" data-fn="sin(x) * x"><span>sin(x) · x</span><span>↗</span></button>
-                                <button class="preset" type="button" data-fn="x^3 - 3*x"><span>x³ − 3x</span><span>↗</span></button>
-                                <button class="preset" type="button" data-fn="cos(x) / (1 + x^2)"><span>cos(x) / (1 + x²)</span><span>↗</span></button>
+                                <button class="preset" type="button" data-fn="sin(x) × x"><span>sin(x) × x</span><span>↗</span></button>
+                                <button class="preset" type="button" data-fn="x³ − 3x"><span>x³ − 3x</span><span>↗</span></button>
+                                <button class="preset" type="button" data-fn="cos(x) ÷ (1 + x²)"><span>cos(x) ÷ (1 + x²)</span><span>↗</span></button>
                                 <button class="preset" type="button" data-fn="tan(x)"><span>tan(x)</span><span>↗</span></button>
-                                <button class="preset" type="button" data-fn="exp(-0.2*x) * sin(3*x)"><span data-i18n="dampedWave">Onde amortie</span><span>↗</span></button>
+                                <button class="preset" type="button" data-fn="e^(-0.2x) × sin(3x)"><span data-i18n="dampedWave">Onde amortie</span><span>↗</span></button>
                             </div>
                         </div>
                         <div class="sequence-presets" id="sequenceExamplesContent"
@@ -826,11 +874,11 @@
                             <span class="sequence-presets-title"
                                   data-i18n="quickExamples">Exemples rapides</span>
                             <button class="sequence-preset" type="button"
-                                    data-sequence-preset="inverse">1 / (n + 1)</button>
+                                    data-sequence-preset="inverse">1 ÷ (n + 1)</button>
                             <button class="sequence-preset" type="button"
-                                    data-sequence-preset="alternating">(-1)^n / (n + 1)</button>
+                                    data-sequence-preset="alternating">(−1)^n ÷ (n + 1)</button>
                             <button class="sequence-preset" type="button"
-                                    data-sequence-preset="recursive">0.5*u + 2, u₀ = 0</button>
+                                    data-sequence-preset="recursive">0.5u + 2, u₀ = 0</button>
                         </div>
                     </div>
                 </details>
@@ -839,8 +887,8 @@
                         <span class="key-group-title" data-i18n="variablesConstants">Variables & constantes</span>
                         <div class="key-grid key-grid-three">
                             <button type="button" class="math-key" data-insert-variable>x</button>
-                            <button type="button" class="math-key" data-insert="pi">π</button>
-                            <button type="button" class="math-key" data-insert="e">e</button>
+                            <button type="button" class="math-key" data-insert="π">π</button>
+                            <button type="button" class="math-key" data-insert="e^(" data-caret="3">eˣ</button>
                         </div>
                     </div>
                     <div class="key-group">
@@ -848,9 +896,10 @@
                         <div class="key-grid">
                             <button type="button" class="math-key" data-insert="+">+</button>
                             <button type="button" class="math-key" data-insert="-">−</button>
-                            <button type="button" class="math-key" data-insert="*">×</button>
-                            <button type="button" class="math-key" data-insert="/">÷</button>
-                            <button type="button" class="math-key" data-insert="^">^</button>
+                            <button type="button" class="math-key" data-insert="×">×</button>
+                            <button type="button" class="math-key" data-insert="÷">÷</button>
+                            <button type="button" class="math-key" data-insert="²">x²</button>
+                            <button type="button" class="math-key" data-insert="^">xⁿ</button>
                             <button type="button" class="math-key" data-insert="(">(</button>
                             <button type="button" class="math-key" data-insert=")">)</button>
                             <button type="button" class="math-key" data-insert=".">.</button>
@@ -862,11 +911,11 @@
                             <button type="button" class="math-key function-key" data-insert="sin()" data-caret="4">sin</button>
                             <button type="button" class="math-key function-key" data-insert="cos()" data-caret="4">cos</button>
                             <button type="button" class="math-key function-key" data-insert="tan()" data-caret="4">tan</button>
-                            <button type="button" class="math-key function-key" data-insert="sqrt()" data-caret="5">√</button>
-                            <button type="button" class="math-key function-key" data-insert="abs()" data-caret="4">abs</button>
+                            <button type="button" class="math-key function-key" data-insert="√(" data-caret="2">√</button>
+                            <button type="button" class="math-key function-key" data-insert="|">|x|</button>
                             <button type="button" class="math-key function-key" data-insert="ln()" data-caret="3">ln</button>
                             <button type="button" class="math-key function-key" data-insert="log()" data-caret="4">log</button>
-                            <button type="button" class="math-key function-key" data-insert="exp()" data-caret="4">exp</button>
+                            <button type="button" class="math-key function-key" data-insert="e^(" data-caret="3">e^x</button>
                         </div>
                     </div>
                     <div class="key-grid keypad-controls">
@@ -1047,6 +1096,6 @@
         </footer>
        
     </div>
-    <script src="script.js?v=27" defer></script>
+    <script src="script.js?v=29" defer></script>
 </body>
 </html>
