@@ -369,7 +369,14 @@ summary {
 }
 
 .graph-heading {
-    display: none;
+    padding: 12px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid #EEF2F6;
+    border-radius: 24px 24px 0 0;
+    background: var(--surface);
 }
 
 .graph-menu-summary {
@@ -1149,6 +1156,29 @@ input::placeholder {
         0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
+.graph-panel:fullscreen,
+.graph-panel.is-fullscreen,
+.app.is-fullscreen .graph-panel {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+    z-index: 9999;
+}
+
+.app.is-fullscreen .app-header,
+.app.is-fullscreen .controls-panel,
+.app.is-fullscreen .app-footer,
+body:has(.graph-panel:fullscreen) .app-header,
+body:has(.graph-panel:fullscreen) .controls-panel,
+body:has(.graph-panel:fullscreen) .app-footer {
+    display: none;
+}
+
 .graph-action-status {
     min-height: 0;
     margin: 0;
@@ -1235,8 +1265,66 @@ input::placeholder {
     min-height: 0;
     flex: 1 1 auto;
     overflow: hidden;
-    border-radius: 16px;
-    background: #fafbfd;
+    margin: 10px 14px;
+    border: 1px solid #E2E8F0;
+    border-radius: 18px;
+    background: #FFFFFF;
+}
+
+.toolbar-icon {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.graph-heading #valuesTableBtn,
+.graph-heading #displayMenu summary,
+.graph-heading #exportMenu summary,
+.graph-heading #resetBtn,
+.graph-heading #fullscreenBtn {
+    width: auto;
+    height: 36px;
+    padding: 0 13px;
+    border: 1px solid #E2E8F0;
+    border-radius: 11px;
+    background: #F8FAFC;
+    color: #1E293B;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    transition: background 140ms ease,
+        border-color 140ms ease,
+        box-shadow 140ms ease,
+        transform 140ms ease;
+}
+
+.graph-heading #valuesTableBtn:hover,
+.graph-heading #displayMenu summary:hover,
+.graph-heading #exportMenu summary:hover,
+.graph-heading #resetBtn:hover,
+.graph-heading #fullscreenBtn:hover {
+    border-color: #CBD5E1;
+    background: #FFFFFF;
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.07);
+    transform: translateY(-0.5px);
+}
+
+.graph-heading #valuesTableBtn:active,
+.graph-heading #displayMenu summary:active,
+.graph-heading #exportMenu summary:active,
+.graph-heading #resetBtn:active,
+.graph-heading #fullscreenBtn:active {
+    transform: scale(0.98);
+}
+
+.graph-heading .menu-chevron {
+    margin-left: -2px;
+    font-size: 0.72rem;
 }
 
 #graph {
@@ -1340,6 +1428,7 @@ input::placeholder {
     gap: 20px;
     padding: 0 20px;
     border-top: 1px solid var(--line);
+    border-radius: 0 0 24px 24px;
     background: var(--surface);
     color: var(--text-muted);
     font-size: 0.72rem;
@@ -1752,7 +1841,7 @@ input::placeholder {
         min-height: 280px;
         max-height: 380px;
         flex: none;
-        border-radius: 20px;
+        border-radius: 24px;
     }
 
     .graph-heading {
@@ -1763,7 +1852,8 @@ input::placeholder {
         gap: 6px;
         box-sizing: border-box;
         padding: 8px 10px;
-        border-bottom: 1px solid var(--line);
+        border-bottom: 1px solid #EEF2F6;
+        border-radius: 24px 24px 0 0;
         background: var(--surface);
     }
 
@@ -1778,18 +1868,15 @@ input::placeholder {
 
     .graph-heading .secondary-btn,
     .graph-heading .graph-menu-summary {
-        height: 34px;
-        min-height: 34px;
-        padding: 0 10px;
-        border-radius: 9px;
-        font-size: 0.78rem;
         white-space: nowrap;
     }
 
+    .canvas-wrapper {
+        margin: 8px 10px;
+        border-radius: 16px;
+    }
+
     .graph-heading #resetBtn {
-        width: 34px;
-        padding: 0;
-        justify-content: center;
         flex-shrink: 0;
     }
 

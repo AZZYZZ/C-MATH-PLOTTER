@@ -50,7 +50,6 @@ const graphModeButtons = graphModeSwitch.querySelectorAll("[data-mode]");
 const graphMenus = document.querySelectorAll(".graph-menu");
 const app = document.querySelector(".app");
 const graphPanel = document.querySelector(".graph-panel");
-const headerActions = document.querySelector(".header-actions");
 const headerSecondaryActions = document.querySelector(".header-secondary-actions");
 const mobileGraphToolbar = document.getElementById("mobileGraphToolbar");
 const fullscreenButton = document.getElementById("fullscreenBtn");
@@ -132,7 +131,6 @@ const expressionHistoryStorageKey = "cMathPlotter.recentExpressions";
 const languageStorageKey = "cmath_lang";
 const MAX_EXPRESSION_LENGTH = 255;
 const plotBounds = { left: 58, right: 18, top: 20, bottom: 42 };
-const mobileLayoutQuery = window.matchMedia("(max-width: 860px)");
 let currentData = null;
 let gData = null;
 let sequenceData = null;
@@ -148,17 +146,7 @@ let expressionHistoryItems = [];
 let view = { ...initialView };
 let hoverPoint = null;
 
-function updateMobileGraphToolbar() {
-    if (mobileLayoutQuery.matches) {
-        mobileGraphToolbar.appendChild(headerSecondaryActions);
-        return;
-    }
-
-    headerActions.appendChild(headerSecondaryActions);
-}
-
-updateMobileGraphToolbar();
-mobileLayoutQuery.addEventListener("change", updateMobileGraphToolbar);
+mobileGraphToolbar.appendChild(headerSecondaryActions);
 let hoverTimer = null;
 let hoverRequestId = 0;
 let plotRequestId = 0;
@@ -711,7 +699,7 @@ function applyLanguage(lang) {
     }
     updateWorkspaceModeUI();
     updateYAxisModeUI();
-    toggleGraphFullscreen(app.classList.contains("graph-fullscreen"));
+    syncFullscreenUI();
     updateConcavityResult(currentData ? currentData.secondDerivative : null,
         !currentData);
     updateTangentResult();
@@ -2319,19 +2307,58 @@ function resizeCanvas() {
     });
 }
 
-function toggleGraphFullscreen(force = !app.classList.contains("graph-fullscreen")) {
-    app.classList.toggle("graph-fullscreen", force);
-    graphPanel.classList.toggle("graph-fullscreen", force);
-    document.body.classList.toggle("graph-focus-mode", force);
-    fullscreenButton.setAttribute("aria-pressed", String(force));
-    fullscreenButton.textContent = force
-        ? `⛶ ${t("exitFullscreen")}`
-        : `⛶ ${t("fullscreen")}`;
-    fullscreenButton.title = force ? t("exitFullscreen") : t("fullscreen");
+let cssFullscreen = false;
+
+function resizeFullscreenCanvas() {
     window.requestAnimationFrame(() => {
         resizeCanvas();
-        if (force) window.scrollTo(0, 0);
+        window.setTimeout(() => {
+            resizeCanvas();
+            drawGraph();
+        }, 120);
     });
+}
+
+function syncFullscreenUI() {
+    const isFullscreen = document.fullscreenElement === graphPanel || cssFullscreen;
+    fullscreenButton.setAttribute("aria-pressed", String(isFullscreen));
+    const label = fullscreenButton.querySelector(".fullscreen-label");
+    const text = isFullscreen ? t("exitFullscreen") : t("fullscreen");
+    label.textContent = text;
+    fullscreenButton.title = text;
+    resizeFullscreenCanvas();
+}
+
+function setCssFullscreen(force) {
+    cssFullscreen = force;
+    app.classList.toggle("is-fullscreen", force);
+    graphPanel.classList.toggle("is-fullscreen", force);
+    document.body.classList.toggle("graph-focus-mode", force);
+    syncFullscreenUI();
+}
+
+function toggleGraphFullscreen() {
+    if (document.fullscreenElement === graphPanel) {
+        document.exitFullscreen().catch(() => setCssFullscreen(false));
+        return;
+    }
+
+    if (cssFullscreen) {
+        setCssFullscreen(false);
+        return;
+    }
+
+    if (typeof graphPanel.requestFullscreen !== "function") {
+        setCssFullscreen(true);
+        return;
+    }
+
+    try {
+        const request = graphPanel.requestFullscreen();
+        Promise.resolve(request).catch(() => setCssFullscreen(true));
+    } catch {
+        setCssFullscreen(true);
+    }
 }
 
 function buildShareUrl() {
@@ -2981,6 +3008,17 @@ document.getElementById("exportBtn").addEventListener("click", () => {
     link.click();
 });
 fullscreenButton.addEventListener("click", () => toggleGraphFullscreen());
+document.addEventListener("fullscreenchange", () => {
+    if (document.fullscreenElement === graphPanel) {
+        cssFullscreen = false;
+        app.classList.remove("is-fullscreen");
+        graphPanel.classList.remove("is-fullscreen");
+        document.body.classList.add("graph-focus-mode");
+    } else {
+        document.body.classList.remove("graph-focus-mode");
+    }
+    syncFullscreenUI();
+});
 shareButton.addEventListener("click", copyShareUrl);
 exportCsvButton.addEventListener("click", exportCsv);
 valuesTableButton.addEventListener("click", () => {
@@ -3314,8 +3352,8 @@ sidebarToggleButton.addEventListener("click", () => {
 
 window.addEventListener("resize", resizeCanvas);
 window.addEventListener("keydown", event => {
-    if (event.key === "Escape" && app.classList.contains("graph-fullscreen")) {
-        toggleGraphFullscreen(false);
+    if (event.key === "Escape" && cssFullscreen) {
+        setCssFullscreen(false);
     }
 });
 document.addEventListener("click", event => {

@@ -25,7 +25,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=34">
+    <link rel="stylesheet" href="style.css?v=35">
 </head>
 <body>
     <div class="app">
@@ -434,10 +434,24 @@
                 </div>
                 <div class="header-secondary-actions">
                     <button id="valuesTableBtn" class="secondary-btn" type="button"
-                            aria-haspopup="dialog" aria-controls="valuesDialog"
-                            data-i18n="table">Tableau</button>
+                            aria-haspopup="dialog" aria-controls="valuesDialog">
+                        <svg class="toolbar-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="3.5" y="4" width="17" height="16" rx="2"></rect>
+                            <path d="M3.5 9h17M9 9v11M15 9v11"></path>
+                        </svg>
+                        <span data-i18n="table">Tableau</span>
+                    </button>
                     <details class="graph-menu" id="displayMenu">
-                        <summary class="graph-menu-summary"><span data-i18n="display">Affichage</span> <span aria-hidden="true">▾</span></summary>
+                        <summary class="graph-menu-summary">
+                            <svg class="toolbar-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M4 7h10M18 7h2M4 17h2M10 17h10M4 12h4M12 12h8"></path>
+                                <circle cx="16" cy="7" r="2"></circle>
+                                <circle cx="8" cy="17" r="2"></circle>
+                                <circle cx="10" cy="12" r="2"></circle>
+                            </svg>
+                            <span data-i18n="display">Affichage</span>
+                            <span class="menu-chevron" aria-hidden="true">▾</span>
+                        </summary>
                         <div class="graph-menu-popover">
                             <button id="gridToggle" class="secondary-btn graph-toggle is-active"
                                     type="button" aria-pressed="true" data-i18n="grid">Grille</button>
@@ -446,7 +460,13 @@
                         </div>
                     </details>
                     <details class="graph-menu" id="exportMenu">
-                        <summary class="graph-menu-summary"><span data-i18n="export">Exporter</span> <span aria-hidden="true">▾</span></summary>
+                        <summary class="graph-menu-summary">
+                            <svg class="toolbar-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"></path>
+                            </svg>
+                            <span data-i18n="export">Exporter</span>
+                            <span class="menu-chevron" aria-hidden="true">▾</span>
+                        </summary>
                         <div class="graph-menu-popover">
                             <button id="exportBtn" class="secondary-btn export-button" type="button">
                                 <span aria-hidden="true">↓</span> <span data-i18n="exportPng">Exporter PNG</span>
@@ -461,12 +481,19 @@
                     </details>
                     <button id="resetBtn" class="secondary-btn" type="button"
                             aria-label="Réinitialiser" data-i18n-aria-label="reset">
-                        <span aria-hidden="true">⟳</span>
+                        <svg class="toolbar-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7"></path>
+                        </svg>
                         <span class="reset-label" data-i18n="reset">Réinitialiser</span>
                     </button>
                     <button id="fullscreenBtn" class="secondary-btn fullscreen-button" type="button"
                             aria-pressed="false" title="Plein écran"
-                            data-i18n-title="fullscreen">⛶</button>
+                            data-i18n-title="fullscreen">
+                        <svg class="toolbar-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"></path>
+                        </svg>
+                        <span class="fullscreen-label" data-i18n="fullscreen">Plein écran</span>
+                    </button>
                 </div>
             </div>
         </header>
@@ -1020,6 +1047,6 @@
         </footer>
        
     </div>
-    <script src="script.js?v=24" defer></script>
+    <script src="script.js?v=25" defer></script>
 </body>
 </html>
