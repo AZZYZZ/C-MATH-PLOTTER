@@ -18,14 +18,22 @@
     --orange: #d97706;
     --focus: 0 0 0 3.5px rgba(0, 102, 255, 0.14);
     --shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
-    --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+    --font-mono: "SF Mono", ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, monospace;
 }
 
 *,
 *::before,
 *::after {
     box-sizing: border-box;
+}
+
+html,
+body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
 }
 
 html {
@@ -41,10 +49,8 @@ body {
     overflow-x: hidden;
     background: var(--app);
     color: var(--text);
-    font-family: var(--font-sans);
     font-size: 16px;
     line-height: 1.45;
-    -webkit-font-smoothing: antialiased;
 }
 
 button,
@@ -140,9 +146,9 @@ summary {
 
 .brand-title {
     overflow: hidden;
-    font-size: 0.875rem;
+    font-size: 1.0625rem;
     font-weight: 700;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.025em;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -228,8 +234,9 @@ summary {
     background: transparent;
     color: var(--text-secondary);
     cursor: pointer;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 600;
+    letter-spacing: -0.01em;
     transition: background 140ms ease, color 140ms ease;
 }
 
@@ -367,7 +374,8 @@ summary {
     border-radius: 10px;
     background: #f8fafc;
     font-size: 0.8125rem;
-    font-weight: 500;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     line-height: 1;
     display: inline-flex;
     align-items: center;
@@ -537,9 +545,11 @@ summary {
 
 .inspector-title {
     overflow: hidden;
-    font-size: 1rem;
+    font-size: 1.125rem;
     font-weight: 700;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.022em;
+    line-height: 1.25;
+    color: #0F172A;
     text-overflow: ellipsis;
     white-space: nowrap;
     transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -611,10 +621,11 @@ summary {
 .panel-heading h2,
 .graph-heading h2 {
     margin: 0;
-    color: var(--text);
-    font-size: 1rem;
+    color: #0F172A;
+    font-size: 1.125rem;
     font-weight: 700;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.022em;
+    line-height: 1.25;
 }
 
 .eyebrow {
@@ -626,8 +637,9 @@ summary {
 .toggle-title,
 .result-label {
     color: var(--text-secondary);
-    font-size: 0.75rem;
-    font-weight: 600;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: -0.005em;
 }
 
 .field-label {
@@ -810,8 +822,9 @@ input::placeholder {
 
 .input-group label {
     color: var(--text-secondary);
-    font-size: 0.72rem;
-    font-weight: 600;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: -0.005em;
 }
 
 .input-group input {
@@ -858,8 +871,9 @@ input::placeholder {
     background: linear-gradient(180deg, #1a75ff 0%, #0066ff 100%);
     color: #ffffff;
     cursor: pointer;
-    font-size: 0.82rem;
+    font-size: 0.8125rem;
     font-weight: 600;
+    letter-spacing: -0.01em;
     box-shadow: 0 2px 8px rgba(0, 102, 255, 0.25),
         inset 0 1px 0 rgba(255, 255, 255, 0.2);
     transition: filter 140ms ease, transform 140ms ease;
@@ -894,8 +908,9 @@ input::placeholder {
     padding: 0 2px;
     color: var(--text);
     cursor: pointer;
-    font-size: 0.79rem;
-    font-weight: 700;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: -0.005em;
     list-style: none;
 }
 
@@ -1179,6 +1194,9 @@ input::placeholder {
     padding: 6px;
     font-family: var(--font-mono);
     font-size: 0.78rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
 }
 
 .function-key {
@@ -1293,6 +1311,8 @@ body:has(.graph-panel:fullscreen) .app-footer {
     border: 1px solid #e8edf4;
     border-radius: 10px;
     background: #f8fafc;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 
@@ -1355,7 +1375,8 @@ body:has(.graph-panel:fullscreen) .app-footer {
     color: #1E293B;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     font-size: 0.8125rem;
-    font-weight: 500;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     transition: background 140ms ease,
         border-color 140ms ease,
         box-shadow 140ms ease,
@@ -1582,15 +1603,16 @@ body:has(.graph-panel:fullscreen) .app-footer {
     max-width: 340px;
     margin: 12px 0 0;
     color: var(--text-muted);
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
+    line-height: 1.55;
 }
 
 .footer-col-title {
     margin: 0 0 12px;
-    color: var(--text);
-    font-size: 0.74rem;
+    color: #0F172A;
+    font-size: 0.8125rem;
     font-weight: 700;
-    letter-spacing: 0.03em;
+    letter-spacing: -0.015em;
     text-transform: uppercase;
 }
 
@@ -1605,8 +1627,9 @@ body:has(.graph-panel:fullscreen) .app-footer {
 .footer-link,
 .footer-link-btn,
 .footer-text-item {
-    color: var(--text-secondary);
-    font-size: 0.76rem;
+    color: #475569;
+    font-size: 0.8125rem;
+    line-height: 1.55;
     text-decoration: none;
 }
 
@@ -1639,8 +1662,9 @@ body:has(.graph-panel:fullscreen) .app-footer {
     margin: 32px auto 0;
     padding-top: 18px;
     border-top: 1px solid var(--line);
-    color: var(--text-muted);
-    font-size: 0.72rem;
+    color: #475569;
+    font-size: 0.8125rem;
+    line-height: 1.55;
 }
 
 .footer-mobile-brand,
@@ -1697,8 +1721,11 @@ body:has(.graph-panel:fullscreen) .app-footer {
 
 .guide-heading h2 {
     margin: 0;
+    color: #0F172A;
     font-size: 1.35rem;
+    font-weight: 700;
     letter-spacing: -0.015em;
+    line-height: 1.25;
 }
 
 .guide-close {
@@ -1717,8 +1744,9 @@ body:has(.graph-panel:fullscreen) .app-footer {
 .guide-section p,
 .guide-section li,
 .values-status {
-    color: var(--text-secondary);
-    font-size: 0.82rem;
+    color: #475569;
+    font-size: 0.8125rem;
+    line-height: 1.55;
 }
 
 .guide-manual-section {
@@ -1730,17 +1758,21 @@ body:has(.graph-panel:fullscreen) .app-footer {
 .guide-section h3,
 .guide-section h4 {
     margin: 0 0 10px;
-    color: var(--text);
+    color: #0F172A;
     letter-spacing: -0.015em;
 }
 
 .guide-section h3 {
-    font-size: 1rem;
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.25;
 }
 
 .guide-section h4 {
     margin-top: 18px;
-    font-size: 0.86rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.35;
 }
 
 .guide-section code {
