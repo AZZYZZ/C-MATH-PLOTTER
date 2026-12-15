@@ -205,35 +205,49 @@ summary {
     min-width: 0;
 }
 
+.header-primary-actions,
+.header-secondary-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
 .lang-switch {
-    height: 36px;
-    display: inline-grid;
-    grid-template-columns: repeat(2, 1fr);
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
     gap: 2px;
     padding: 3px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: #f8fafc;
+    border: 0;
+    border-radius: 9px;
+    background: #eef1f6;
+    flex-shrink: 0;
     vertical-align: middle;
 }
 
 .lang-switch button {
-    min-width: 30px;
-    padding: 0 7px;
+    height: 28px;
+    min-width: 34px;
+    padding: 0 9px;
     border: 0;
     border-radius: 7px;
     background: transparent;
     color: var(--text-muted);
     cursor: pointer;
-    font-size: 0.6875rem;
-    font-weight: 700;
+    font-size: 0.75rem;
+    font-weight: 600;
     line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 
+.lang-switch button.is-active,
 .lang-switch button[aria-pressed="true"] {
     background: var(--surface);
-    color: var(--accent);
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+    color: #0f172a;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
 }
 
 .secondary-btn,
@@ -344,6 +358,14 @@ summary {
 
 .graph-menu {
     position: relative;
+    z-index: 60;
+}
+
+.graph-heading,
+.graph-toolbar {
+    position: relative;
+    z-index: 50;
+    overflow: visible !important;
 }
 
 .graph-menu-summary {
@@ -365,17 +387,18 @@ summary {
 
 .graph-menu-popover {
     position: absolute;
-    top: calc(100% + 7px);
+    top: calc(100% + 6px);
     right: 0;
-    z-index: 60;
-    width: 190px;
+    z-index: 200;
+    min-width: 168px;
     display: grid;
     gap: 6px;
-    padding: 8px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--surface);
-    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+    padding: 6px;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: 0 14px 34px -4px rgba(15, 23, 42, 0.18),
+        0 4px 10px rgba(15, 23, 42, 0.06);
 }
 
 .graph-menu-popover .secondary-btn {
@@ -1112,7 +1135,9 @@ input::placeholder {
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;
-    overflow: hidden;
+    position: relative;
+    z-index: 20;
+    overflow: visible !important;
     border: 1px solid rgba(15, 23, 42, 0.06);
     border-radius: 24px;
     background: #ffffff;
@@ -1201,10 +1226,12 @@ input::placeholder {
 
 .canvas-wrapper {
     position: relative;
+    z-index: 1;
     min-width: 0;
     min-height: 0;
     flex: 1 1 auto;
     overflow: hidden;
+    border-radius: 16px;
     background: #fafbfd;
 }
 
@@ -1635,9 +1662,12 @@ input::placeholder {
     .app-header {
         height: auto;
         min-height: 52px;
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) auto auto;
         gap: 8px;
         padding: 8px 12px;
+        flex-wrap: nowrap;
+        justify-content: space-between;
+        align-items: center;
     }
 
     .header-brand {
@@ -1652,18 +1682,32 @@ input::placeholder {
     }
 
     .header-actions {
-        grid-column: 1;
+        display: contents;
+        grid-column: 2 / 4;
+        grid-row: 1;
+    }
+
+    .header-primary-actions {
+        grid-column: 2 / 4;
+        grid-row: 1;
+        justify-content: flex-end;
+        flex-wrap: nowrap;
+    }
+
+    .header-secondary-actions {
+        grid-column: 1 / -1;
         grid-row: 2;
-        justify-content: flex-start;
-        overflow-x: hidden;
-        overflow-y: visible;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 6px;
     }
 
-    .header-actions .fullscreen-button {
-        display: none;
+    .graph-toolbar {
+        flex-wrap: wrap;
+        gap: 6px;
     }
 
-    .header-actions #resetBtn {
+    .header-secondary-actions .fullscreen-button {
         display: none;
     }
 
@@ -1835,6 +1879,11 @@ input::placeholder {
 
     .graph-hint {
         white-space: normal;
+    }
+
+    #displayMenu .graph-menu-popover {
+        right: auto;
+        left: 0;
     }
 
     .values-controls {

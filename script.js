@@ -121,6 +121,8 @@ const historyCount = document.getElementById("historyCount");
 const functionExamplesContent = document.getElementById("functionExamplesContent");
 const sequenceExamplesContent = document.getElementById("sequenceExamplesContent");
 const langSwitch = document.getElementById("langSwitch");
+const langFrButton = document.getElementById("langFrButton");
+const langEnButton = document.getElementById("langEnButton");
 
 const initialView = { xmin: -10, xmax: 10 };
 const expressionHistoryStorageKey = "cMathPlotter.recentExpressions";
@@ -170,8 +172,135 @@ let valuesTableTsv = "";
 let autoPlotTimer = null;
 let currentLanguage = "fr";
 
-const uiTranslations = {
+const TRANSLATIONS = {
     fr: {
+        guideEyebrow: "MANUEL D'UTILISATION",
+        guideTitle: "Guide complet de C-Math Plotter",
+        guideSection1: "1. Présentation & prise en main rapide",
+        guideSection2: "2. Syntaxe mathématique complète & règles d'écriture",
+        guideSection3: "3. Comparaison de fonctions f(x) et g(x)",
+        guideSection4: "4. Analyse mathématique avancée — « Analyse & Courbes »",
+        guideSection5: "5. Paramètres avancés & personnalisation",
+        guideSection6: "6. Mode Suites numériques uₙ",
+        guideSection7: "7. Navigation, outils, export & astuces",
+        guideSection8: "8. Résolution de problèmes & astuces",
+        valuesEyebrow: "ANALYSE NUMÉRIQUE",
+        valuesTitle: "Tableau de valeurs",
+        valuesStart: "Début",
+        valuesEnd: "Fin",
+        valuesStep: "Pas (Δx)",
+        generate: "Générer",
+        copy: "Copier",
+        functionsMode: "Fonctions f(x)",
+        sequencesMode: "Suites (uₙ)",
+        table: "Tableau",
+        display: "Affichage",
+        grid: "Grille",
+        area: "Aire ∫",
+        export: "Exporter",
+        exportPng: "Exporter PNG",
+        exportCsv: "Exporter CSV",
+        shareLink: "Partager le lien",
+        reset: "Réinitialiser",
+        guide: "Guide",
+        functionMode: "Fonction f(x)",
+        sequenceMode: "Suite numérique",
+        expression: "Expression",
+        addG: "+ Ajouter g(x)",
+        parameters: "Paramètres (a, b)",
+        xMin: "X min",
+        xMax: "X max",
+        xValue: "x =",
+        calculatePlot: "Calculer & tracer",
+        analysisCurves: "Analyse & Courbes",
+        showDerivative: "Afficher la dérivée",
+        plotDerivative: "Tracer f'(x) en violet",
+        showGDerivative: "Afficher la dérivée de g",
+        plotGDerivative: "Tracer g'(x) en pointillés",
+        analyzeConcavity: "Analyser la concavité",
+        plotConcavity: "Tracer f''(x) & points d'inflexion",
+        keyPoints: "Points remarquables",
+        rootsIntersections: "Racines f(x)=0 & Intersections f=g",
+        tangentLine: "Droite tangente",
+        tangentAtX: "Tangente à f(x) au point x",
+        advancedSettings: "Paramètres avancés",
+        yAxis: "Axe Y",
+        yMin: "Y minimum",
+        yMax: "Y maximum",
+        angleMode: "Mode d'angle",
+        integrationBounds: "Bornes d'intégration",
+        autoView: "Auto (= vue)",
+        sequenceExpression: "Expression de la suite",
+        explicit: "Explicite",
+        recursive: "Récurrente",
+        nMin: "n minimum",
+        nMax: "n maximum",
+        evaluateN: "Évaluer pour n =",
+        initialValue: "Valeur initiale u₀",
+        calculateSequence: "Calculer la suite",
+        computedTerms: "Termes calculés",
+        examplesHistory: "Exemples & Historique",
+        recent: "Récents",
+        clear: "Effacer",
+        dampedWave: "Onde amortie",
+        quickExamples: "Exemples rapides",
+        variablesConstants: "Variables & constantes",
+        operators: "Opérateurs",
+        functions: "Fonctions",
+        plotKey: "= Tracer",
+        graph: "Graphe",
+        tangentAtX0: "Tangente en x₀",
+        lastTerm: "Dernier terme",
+        computingGraph: "Calcul du graphe...",
+        concavityLegend: "f''(x) / Inflexion",
+        zoomHint: "Molette ou pincement pour zoomer",
+        panHint: "Glisser pour déplacer",
+        footerTagline: "Calculatrice graphique et traceur de fonctions mathématiques et suites en ligne, propulsé par un moteur C natif.",
+        product: "Produit",
+        home: "Accueil",
+        guideManual: "Guide & Manuel",
+        tools: "Outils",
+        functionsFg: "Fonctions f(x) & g(x)",
+        numericSequences: "Suites numériques uₙ",
+        analysis: "Analyse",
+        derivatives: "Dérivées f'(x)",
+        integrals: "Intégrales ∫",
+        concavityInflection: "Concavité & inflexion",
+        contact: "Contact",
+        version: "Version",
+        copyright: "© 2026 C-Math Plotter. Tous droits réservés.",
+        build: "Build",
+        nativeEngine: "Moteur C natif",
+        closeGuide: "Fermer le guide",
+        closeValues: "Fermer le tableau",
+        brandHome: "C-Math Plotter home",
+        engineActive: "Moteur actif",
+        calculationMode: "Mode de calcul",
+        language: "Langue",
+        expressionAria: "Expression mathématique",
+        expressionPlaceholder: "ex: sin(x) * x",
+        mathKeyboard: "Clavier mathématique",
+        gExpressionAria: "Expression g(x)",
+        gExpressionPlaceholder: "ex: cos(x) + 1",
+        removeG: "Retirer g(x)",
+        dynamicParameters: "Paramètres dynamiques",
+        evaluateFx: "Évaluer f(x) pour x",
+        sequenceCalculation: "Calcul de suites",
+        sequenceExpressionPlaceholder: "ex: 1/n",
+        sequenceType: "Type de suite",
+        sequenceExamples: "Exemples de suites",
+        backspace: "Retour arrière",
+        fullscreen: "Plein écran",
+        functionGraph: "Graphe de la fonction",
+        displayedFunctions: "Fonctions affichées",
+        interactiveGraph: "Graphe interactif de la fonction",
+        zoomControls: "Contrôles du zoom",
+        zoomIn: "Zoom avant",
+        zoomOut: "Zoom arrière",
+        footerAria: "Pied de page de C-Math Plotter",
+        footerHome: "C-Math Plotter — Accueil",
+        footerNavigation: "Navigation du pied de page",
+        backToTop: "Retour en haut de la page",
         undefined: "Indéfini",
         sequenceDescriptionExplicit: "uₙ = f(n)",
         sequenceDescriptionRecursive: "uₙ₊₁ = f(uₙ), à partir de u₀",
@@ -205,11 +334,137 @@ const uiTranslations = {
         manual: "Manuel",
         sequenceMode: "Suite numérique",
         functionMode: "Fonction f(x)",
-        graph: "Graphe",
         showInspector: "Afficher l’inspecteur",
         hideInspector: "Masquer l’inspecteur"
     },
     en: {
+        guideEyebrow: "USER GUIDE",
+        guideTitle: "Complete C-Math Plotter Guide",
+        guideSection1: "1. Overview & quick start",
+        guideSection2: "2. Complete mathematical syntax & writing rules",
+        guideSection3: "3. Comparing functions f(x) and g(x)",
+        guideSection4: "4. Advanced mathematical analysis — “Analysis & Curves”",
+        guideSection5: "5. Advanced settings & customization",
+        guideSection6: "6. Numeric sequences uₙ mode",
+        guideSection7: "7. Navigation, tools, export & tips",
+        guideSection8: "8. Troubleshooting & tips",
+        valuesEyebrow: "NUMERICAL ANALYSIS",
+        valuesTitle: "Table of values",
+        valuesStart: "Start",
+        valuesEnd: "End",
+        valuesStep: "Step (Δx)",
+        generate: "Generate",
+        copy: "Copy",
+        functionsMode: "Functions f(x)",
+        sequencesMode: "Sequences (uₙ)",
+        table: "Table",
+        display: "Display",
+        grid: "Grid",
+        area: "Area ∫",
+        export: "Export",
+        exportPng: "Export PNG",
+        exportCsv: "Export CSV",
+        shareLink: "Share link",
+        reset: "Reset",
+        guide: "Guide",
+        functionMode: "Function f(x)",
+        sequenceMode: "Numeric sequence",
+        expression: "Expression",
+        addG: "+ Add g(x)",
+        parameters: "Parameters (a, b)",
+        xMin: "X min",
+        xMax: "X max",
+        xValue: "x =",
+        calculatePlot: "Calculate & plot",
+        analysisCurves: "Analysis & Curves",
+        showDerivative: "Show derivative",
+        plotDerivative: "Plot f'(x) in purple",
+        showGDerivative: "Show derivative of g",
+        plotGDerivative: "Plot g'(x) dashed",
+        analyzeConcavity: "Analyze concavity",
+        plotConcavity: "Plot f''(x) & inflection points",
+        keyPoints: "Key points",
+        rootsIntersections: "Roots f(x)=0 & intersections f=g",
+        tangentLine: "Tangent line",
+        tangentAtX: "Tangent to f(x) at x",
+        advancedSettings: "Advanced settings",
+        yAxis: "Y Axis",
+        yMin: "Y minimum",
+        yMax: "Y maximum",
+        angleMode: "Angle mode",
+        integrationBounds: "Integration bounds",
+        autoView: "Auto (= view)",
+        sequenceExpression: "Sequence expression",
+        explicit: "Explicit",
+        recursive: "Recursive",
+        nMin: "n minimum",
+        nMax: "n maximum",
+        evaluateN: "Evaluate at n =",
+        initialValue: "Initial value u₀",
+        calculateSequence: "Calculate sequence",
+        computedTerms: "Computed terms",
+        examplesHistory: "Examples & History",
+        recent: "Recent",
+        clear: "Clear",
+        dampedWave: "Damped wave",
+        quickExamples: "Quick examples",
+        variablesConstants: "Variables & constants",
+        operators: "Operators",
+        functions: "Functions",
+        plotKey: "= Plot",
+        graph: "Graph",
+        tangentAtX0: "Tangent at x₀",
+        lastTerm: "Last term",
+        computingGraph: "Computing graph...",
+        concavityLegend: "f''(x) / Inflection",
+        zoomHint: "Scroll or pinch to zoom",
+        panHint: "Drag to pan",
+        footerTagline: "Online graphing calculator and plotter for mathematical functions and sequences, powered by a native C engine.",
+        product: "Product",
+        home: "Home",
+        guideManual: "Guide & Manual",
+        tools: "Tools",
+        functionsFg: "Functions f(x) & g(x)",
+        numericSequences: "Numeric sequences uₙ",
+        analysis: "Analysis",
+        derivatives: "Derivatives f'(x)",
+        integrals: "Integrals ∫",
+        concavityInflection: "Concavity & inflection",
+        contact: "Contact",
+        version: "Version",
+        copyright: "© 2026 C-Math Plotter. All rights reserved.",
+        build: "Build",
+        nativeEngine: "Native C engine",
+        closeGuide: "Close guide",
+        closeValues: "Close table",
+        brandHome: "C-Math Plotter home",
+        engineActive: "Engine active",
+        calculationMode: "Calculation mode",
+        language: "Language",
+        expressionAria: "Mathematical expression",
+        expressionPlaceholder: "e.g. sin(x) * x",
+        mathKeyboard: "Math keyboard",
+        gExpressionAria: "Expression g(x)",
+        gExpressionPlaceholder: "e.g. cos(x) + 1",
+        removeG: "Remove g(x)",
+        dynamicParameters: "Dynamic parameters",
+        evaluateFx: "Evaluate f(x) at x",
+        sequenceCalculation: "Sequence calculation",
+        sequenceExpressionPlaceholder: "e.g. 1/n",
+        sequenceType: "Sequence type",
+        sequenceExamples: "Sequence examples",
+        backspace: "Backspace",
+        fullscreen: "Fullscreen",
+        functionGraph: "Function graph",
+        displayedFunctions: "Displayed functions",
+        interactiveGraph: "Interactive function graph",
+        zoomControls: "Zoom controls",
+        zoomIn: "Zoom in",
+        zoomOut: "Zoom out",
+        footerAria: "C-Math Plotter footer",
+        footerHome: "C-Math Plotter — Home",
+        footerNavigation: "Footer navigation",
+        backToTop: "Back to top",
         undefined: "Undefined",
         sequenceDescriptionExplicit: "uₙ = f(n)",
         sequenceDescriptionRecursive: "uₙ₊₁ = f(uₙ), starting from u₀",
@@ -243,7 +498,6 @@ const uiTranslations = {
         manual: "Manual",
         sequenceMode: "Numeric sequence",
         functionMode: "Function f(x)",
-        graph: "Graph",
         showInspector: "Show inspector",
         hideInspector: "Hide inspector"
     }
@@ -394,49 +648,38 @@ const attributeTranslations = {
 };
 
 function t(key) {
-    return uiTranslations[currentLanguage][key] ??
-        uiTranslations.fr[key] ??
+    return TRANSLATIONS[currentLanguage][key] ??
+        TRANSLATIONS.fr[key] ??
         key;
 }
 
-function replaceTranslatedTextNode(node, text) {
-    const normalized = node.nodeValue.trim();
-    if (!normalized) return;
-    const frenchEntry = Object.entries(staticTextTranslations)
-        .find(([french, english]) => french === normalized || english === normalized);
-    if (frenchEntry) {
-        const [french, english] = frenchEntry;
-        node.nodeValue = node.nodeValue.replace(
-            normalized,
-            currentLanguage === "en" ? english : french
-        );
-    }
-}
-
-function applyLanguage() {
+function applyLanguage(lang) {
+    if (!["fr", "en"].includes(lang)) lang = "fr";
+    currentLanguage = lang;
     document.documentElement.lang = currentLanguage;
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    let node;
-    while ((node = walker.nextNode())) {
-        replaceTranslatedTextNode(node);
+    try {
+        localStorage.setItem(languageStorageKey, currentLanguage);
+    } catch (error) {
+        console.error("Unable to save language preference.", error);
     }
 
-    const attributeNames = ["aria-label", "title", "placeholder"];
-    document.querySelectorAll("[aria-label], [title], [placeholder]").forEach(element => {
-        attributeNames.forEach(attribute => {
-            const value = element.getAttribute(attribute);
-            if (!value) return;
-            const entry = Object.entries(attributeTranslations)
-                .find(([french, english]) => french === value || english === value);
-            if (entry) {
-                const [french, english] = entry;
-                element.setAttribute(attribute, currentLanguage === "en" ? english : french);
-            }
+    document.querySelectorAll("[data-i18n]").forEach(element => {
+        element.textContent = t(element.dataset.i18n);
+    });
+    [
+        ["data-i18n-placeholder", "placeholder", "i18nPlaceholder"],
+        ["data-i18n-title", "title", "i18nTitle"],
+        ["data-i18n-aria-label", "aria-label", "i18nAriaLabel"]
+    ].forEach(([dataAttribute, attribute, datasetKey]) => {
+        document.querySelectorAll(`[${dataAttribute}]`).forEach(element => {
+            element.setAttribute(attribute, t(element.dataset[datasetKey]));
         });
     });
 
     langSwitch.querySelectorAll("[data-lang]").forEach(button => {
-        button.setAttribute("aria-pressed", String(button.dataset.lang === currentLanguage));
+        const isActive = button.dataset.lang === currentLanguage;
+        button.setAttribute("aria-pressed", String(isActive));
+        button.classList.toggle("is-active", isActive);
     });
     const valuesCountMatch = valuesStatus.textContent.match(
         /^(\d+) valeur(?:s)? affichée(?:s)?\.$/
@@ -459,14 +702,7 @@ function applyLanguage() {
 }
 
 function setLanguage(language) {
-    if (!["fr", "en"].includes(language)) language = "fr";
-    currentLanguage = language;
-    try {
-        localStorage.setItem(languageStorageKey, currentLanguage);
-    } catch (error) {
-        console.error("Unable to save language preference.", error);
-    }
-    applyLanguage();
+    applyLanguage(language);
 }
 
 function scrollToGraphOnMobile() {
@@ -3104,11 +3340,9 @@ try {
 } catch (error) {
     console.error("Unable to load language preference.", error);
 }
-applyLanguage();
-langSwitch.addEventListener("click", event => {
-    const button = event.target.closest("[data-lang]");
-    if (button) setLanguage(button.dataset.lang);
-});
+applyLanguage(currentLanguage);
+langFrButton.addEventListener("click", () => setLanguage("fr"));
+langEnButton.addEventListener("click", () => setLanguage("en"));
 
 /* ---------- Pied de page : boutons du footer ---------- */
 (function initFooter() {
