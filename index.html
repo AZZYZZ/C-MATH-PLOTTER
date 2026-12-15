@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#090d12">
+    <meta name="theme-color" content="#FFFFFF">
     <title>C-Math Plotter</title>
     <meta name="description" content="C-Math Plotter : Calculatrice graphique et traceur de fonctions mathématiques en ligne (dérivées, intégrales, zoom interactif) propulsé par un moteur en C.">
     <meta name="keywords" content="traceur de fonctions, calculatrice graphique, math plotter, dérivée, intégrale, C-Math Plotter">
@@ -22,29 +22,13 @@
     <link rel="icon" type="image/jpeg" href="/favicon.jpeg?v=3">
     <link rel="shortcut icon" type="image/jpeg" href="/favicon.jpeg?v=3">
     <link rel="apple-touch-icon" href="/favicon.jpeg?v=3">
-    <link rel="stylesheet" href="style.css?v=30">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=31">
 </head>
 <body>
     <div class="app">
-        <header class="topbar">
-            <a class="brand" href="./" aria-label="C-Math Plotter home">
-                <img class="brand-icon" src="favicon.jpeg?v=3" alt="" width="48" height="48">
-                <div class="brand-copy">
-                    <div class="brand-title-line">
-                        <h1>C-Math Plotter</h1>
-                    </div>
-                    <p>Interactive function plotter</p>
-                </div>
-            </a>
-            <nav class="header-actions" aria-label="Helpful links">
-                <button class="header-button guide-button" id="guideOpenButton" type="button"
-                        aria-haspopup="dialog" aria-controls="guideDialog">
-                    <span class="guide-question" aria-hidden="true">?</span>
-                    <span>Guide</span>
-                </button>
-            </nav>
-        </header>
-
         <dialog class="guide-dialog" id="guideDialog" aria-labelledby="guideTitle">
             <div class="guide-card">
                 <div class="guide-heading">
@@ -411,23 +395,77 @@
             </div>
         </dialog>
 
+        <header class="app-header">
+            <div class="header-brand">
+                <a class="brand" href="./" aria-label="C-Math Plotter home">
+                    <img class="brand-icon" src="favicon.jpeg?v=3" alt="" width="48" height="48">
+                    <span class="brand-title">C-Math Plotter</span>
+                </a>
+                <span class="status-dot" aria-label="Moteur actif"></span>
+            </div>
+            <div class="workspace-mode-switch" id="workspaceModeSwitch" role="group"
+                 aria-label="Mode de calcul">
+                <button class="workspace-mode-button is-active" id="functionsModeButton"
+                        type="button" data-workspace-mode="function" aria-pressed="true">
+                    Fonctions f(x)
+                </button>
+                <button class="workspace-mode-button" id="sequenceModeButton"
+                        type="button" data-workspace-mode="sequence" aria-pressed="false">
+                    Suites (uₙ)
+                </button>
+            </div>
+            <span id="graphTitle" hidden>Graphe</span>
+            <div class="header-actions">
+                <button id="valuesTableBtn" class="secondary-btn" type="button"
+                        aria-haspopup="dialog" aria-controls="valuesDialog">Tableau</button>
+                <details class="graph-menu" id="displayMenu">
+                    <summary class="graph-menu-summary">Affichage <span aria-hidden="true">▾</span></summary>
+                    <div class="graph-menu-popover">
+                        <button id="gridToggle" class="secondary-btn graph-toggle is-active"
+                                type="button" aria-pressed="true">Grille</button>
+                        <button id="integralToggle" class="secondary-btn graph-toggle is-active"
+                                type="button" aria-pressed="true">Aire ∫</button>
+                    </div>
+                </details>
+                <details class="graph-menu" id="exportMenu">
+                    <summary class="graph-menu-summary">Exporter <span aria-hidden="true">▾</span></summary>
+                    <div class="graph-menu-popover">
+                        <button id="exportBtn" class="secondary-btn export-button" type="button">
+                            <span aria-hidden="true">↓</span> Exporter PNG
+                        </button>
+                        <button id="exportCsvBtn" class="secondary-btn" type="button">
+                            Exporter CSV
+                        </button>
+                        <button id="shareBtn" class="secondary-btn" type="button">
+                            Partager le lien
+                        </button>
+                    </div>
+                </details>
+                <button id="resetBtn" class="secondary-btn" type="button">
+                    <span aria-hidden="true">⟳</span> Réinitialiser
+                </button>
+                <button class="header-button guide-button" id="guideOpenButton" type="button"
+                        aria-haspopup="dialog" aria-controls="guideDialog">
+                    <span class="guide-question" aria-hidden="true">?</span>
+                    <span>Guide</span>
+                </button>
+                <button id="fullscreenBtn" class="secondary-btn fullscreen-button" type="button"
+                        aria-pressed="false" title="Plein écran">⛶</button>
+            </div>
+        </header>
+
         <main class="dashboard">
-            <aside class="controls-panel">
-                <div class="workspace-mode-switch" id="workspaceModeSwitch" role="group"
-                     aria-label="Mode de calcul">
-                    <button class="workspace-mode-button is-active" id="functionsModeButton"
-                            type="button" data-workspace-mode="function" aria-pressed="true">
-                        Fonctions f(x)
-                    </button>
-                    <button class="workspace-mode-button" id="sequenceModeButton"
-                            type="button" data-workspace-mode="sequence" aria-pressed="false">
-                        Suites (uₙ)
+            <aside class="controls-panel" id="controlsPanel">
+                <div class="inspector-toolbar">
+                    <span class="inspector-title" id="inspectorModeTitle">Fonction f(x)</span>
+                    <button class="sidebar-toggle" id="sidebarToggleButton" type="button"
+                            aria-label="Masquer l’inspecteur" aria-expanded="true"
+                            aria-controls="controlsPanel">
+                        <span aria-hidden="true">‹</span>
                     </button>
                 </div>
+                <div class="inspector-scroll">
                 <div class="function-mode-content" id="functionModeContent">
-                    <div class="panel-heading compact-panel-heading">
-                        <h2>Fonction f(x)</h2>
-                    </div>
                     <section class="expression-section" aria-label="Expression mathématique">
                         <label class="field-label" for="expr">Expression <span>f(x)</span></label>
                         <div class="expression-input-row">
@@ -624,9 +662,6 @@
 
                 <section class="sequence-mode-content" id="sequenceModeContent"
                          aria-label="Calcul de suites" hidden>
-                    <div class="panel-heading compact-panel-heading">
-                        <h2>Suite numérique</h2>
-                    </div>
                     <label class="field-label" for="sequenceExpr">Expression de la suite</label>
                     <div class="expression-input-row sequence-expression-row">
                         <div class="expression-input sequence-expression">
@@ -777,62 +812,22 @@
                         <button type="button" class="math-key plot-key" data-key-action="plot">= Tracer</button>
                     </div>
                 </div>
-            </aside>
-
-            <section class="graph-panel" aria-label="Graphe de la fonction">
-                <div class="graph-heading">
-                    <div class="graph-heading-title">
-                        <span class="eyebrow">VISUALISATION</span>
-                        <h2><span id="graphTitle">Graphe</span> <span class="live-mark"></span></h2>
-                    </div>
-                    <div class="graph-toolbar">
-                        <div class="graph-mode-switch" id="graphModeSwitch" role="group"
-                             aria-label="Fonctions affichées" hidden>
-                            <button class="graph-mode-button" type="button" data-mode="f"
-                                    aria-pressed="false">f(x)</button>
-                            <button class="graph-mode-button" type="button" data-mode="g"
-                                    aria-pressed="false">g(x)</button>
-                            <button class="graph-mode-button is-active" type="button" data-mode="both"
-                                    aria-pressed="true">f & g</button>
-                        </div>
-                        <div class="graph-actions">
-                            <button id="valuesTableBtn" class="secondary-btn" type="button"
-                                    aria-haspopup="dialog" aria-controls="valuesDialog">Tableau</button>
-                            <button id="resetBtn" class="secondary-btn" type="button">
-                                <span aria-hidden="true">⟳</span> Réinitialiser
-                            </button>
-                            <button id="fullscreenBtn" class="secondary-btn" type="button"
-                                    aria-pressed="false" title="Plein écran">⛶ Plein écran</button>
-                            <details class="graph-menu" id="displayMenu">
-                                <summary class="graph-menu-summary">Affichage <span aria-hidden="true">▾</span></summary>
-                                <div class="graph-menu-popover">
-                                    <button id="gridToggle" class="secondary-btn graph-toggle is-active"
-                                            type="button" aria-pressed="true">Grille</button>
-                                    <button id="integralToggle" class="secondary-btn graph-toggle is-active"
-                                            type="button" aria-pressed="true">Aire ∫</button>
-                                </div>
-                            </details>
-                            <details class="graph-menu" id="exportMenu">
-                                <summary class="graph-menu-summary">Exporter <span aria-hidden="true">▾</span></summary>
-                                <div class="graph-menu-popover">
-                                    <button id="exportBtn" class="secondary-btn export-button" type="button">
-                                        <span aria-hidden="true">↓</span> Exporter PNG
-                                    </button>
-                                    <button id="exportCsvBtn" class="secondary-btn" type="button">
-                                        Exporter CSV
-                                    </button>
-                                    <button id="shareBtn" class="secondary-btn" type="button">
-                                        Partager le lien
-                                    </button>
-                                </div>
-                            </details>
-                        </div>
-                    </div>
                 </div>
+            </aside>
+            <section class="graph-panel" aria-label="Graphe de la fonction">
                 <p class="graph-action-status" id="graphActionStatus"
                    role="status" aria-live="polite"></p>
 
                 <div class="result-bar" id="resultBar">
+                    <div class="graph-mode-switch" id="graphModeSwitch" role="group"
+                         aria-label="Fonctions affichées" hidden>
+                        <button class="graph-mode-button" type="button" data-mode="f"
+                                aria-pressed="false">f(x)</button>
+                        <button class="graph-mode-button" type="button" data-mode="g"
+                                aria-pressed="false">g(x)</button>
+                        <button class="graph-mode-button is-active" type="button" data-mode="both"
+                                aria-pressed="true">f & g</button>
+                    </div>
                     <div class="result-row function-results-row" id="functionResultsRow">
                         <span class="result-item function-result-item"><span class="result-label">f(x)</span><strong id="fResult">—</strong></span>
                         <span class="result-item function-result-item"><span class="result-label">f'(x)</span><strong id="derivativeResult">—</strong></span>

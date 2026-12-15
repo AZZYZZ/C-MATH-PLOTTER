@@ -1,5 +1,7 @@
 const canvas = document.getElementById("graph");
 const ctx = canvas.getContext("2d");
+const controlsPanel = document.getElementById("controlsPanel");
+const sidebarToggleButton = document.getElementById("sidebarToggleButton");
 const exprInput = document.getElementById("expr");
 const gExprInput = document.getElementById("gExpr");
 const xminInput = document.getElementById("xmin");
@@ -163,6 +165,31 @@ let touchViewChanged = false;
 let shareFeedbackTimer = null;
 let valuesTableRequestId = 0;
 let valuesTableTsv = "";
+let autoPlotTimer = null;
+const canvasPalette = {
+    canvas: "#FFFFFF",
+    text: "#0F172A",
+    muted: "#475569",
+    minorGrid: "rgba(15, 23, 42, 0.04)",
+    majorGrid: "rgba(15, 23, 42, 0.09)",
+    axis: "#64748B",
+    crosshair: "rgba(15, 23, 42, 0.32)",
+    blue: "#0066FF",
+    green: "#059669",
+    purple: "#7C3AED",
+    pink: "#DB2777",
+    orange: "#D97706",
+    blueFill: "rgba(0, 102, 255, 0.12)",
+    greenFill: "rgba(5, 150, 105, 0.12)",
+    blueBoundary: "rgba(0, 102, 255, 0.42)",
+    greenBoundary: "rgba(5, 150, 105, 0.42)",
+    sequenceStem: "rgba(5, 150, 105, 0.34)"
+};
+
+function scheduleAutoPlot() {
+    clearTimeout(autoPlotTimer);
+    autoPlotTimer = setTimeout(fetchAndPlot, 350);
+}
 
 function formatNumber(value, digits = 3) {
     return value === null || !Number.isFinite(Number(value))
@@ -210,6 +237,8 @@ function updateDisplayModeUI() {
 
 function updateWorkspaceModeUI() {
     const isSequenceMode = workspaceMode === "sequence";
+    document.getElementById("inspectorModeTitle").textContent =
+        isSequenceMode ? "Suite numérique" : "Fonction f(x)";
     functionModeContent.hidden = isSequenceMode;
     sequenceModeContent.hidden = !isSequenceMode;
     functionExamplesContent.hidden = isSequenceMode;
@@ -1000,7 +1029,7 @@ function drawKeyPointMarkers(roots, intersections, toX, toY, xAxisY, plotWidth, 
     ctx.beginPath();
     ctx.rect(plotBounds.left, plotBounds.top, plotWidth, plotHeight);
     ctx.clip();
-    ctx.font = "10px Consolas, monospace";
+    ctx.font = '10px "JetBrains Mono", ui-monospace, monospace';
     ctx.textBaseline = "middle";
     const labels = [];
 
@@ -1011,26 +1040,20 @@ function drawKeyPointMarkers(roots, intersections, toX, toY, xAxisY, plotWidth, 
 
         ctx.beginPath();
         if (point.type === "root") {
-            ctx.shadowColor = "#a3e635";
-            ctx.shadowBlur = 10;
-            ctx.fillStyle = "#a3e635";
-            ctx.strokeStyle = "#e8edf4";
+            ctx.fillStyle = canvasPalette.green;
+            ctx.strokeStyle = canvasPalette.text;
             ctx.lineWidth = 1.5;
             ctx.arc(px, py, 4.5, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
         } else {
-            ctx.shadowColor = "#38bdf8";
-            ctx.shadowBlur = 9;
-            ctx.fillStyle = "#0b1016";
-            ctx.strokeStyle = "#38bdf8";
+            ctx.fillStyle = canvasPalette.canvas;
+            ctx.strokeStyle = canvasPalette.blue;
             ctx.lineWidth = 2;
             ctx.arc(px, py, 5, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
         }
-        ctx.shadowBlur = 0;
-
         const label = `(${formatNumber(point.x, 2)}, ${formatNumber(point.y, 2)})`;
         const labelWidth = ctx.measureText(label).width;
         const labelHeight = 12;
@@ -1070,9 +1093,9 @@ function drawKeyPointMarkers(roots, intersections, toX, toY, xAxisY, plotWidth, 
             labels.push(labelBounds);
             ctx.textAlign = "left";
             ctx.lineWidth = 3;
-            ctx.strokeStyle = "#0b1016";
+            ctx.strokeStyle = canvasPalette.canvas;
             ctx.strokeText(label, labelBounds.left, (labelBounds.top + labelBounds.bottom) / 2);
-            ctx.fillStyle = "#e8edf4";
+            ctx.fillStyle = canvasPalette.text;
             ctx.fillText(label, labelBounds.left, (labelBounds.top + labelBounds.bottom) / 2);
         }
     });
@@ -1089,18 +1112,15 @@ function drawTangentLine(x0, y0, slope, toX, toY, plotWidth, plotHeight) {
     ctx.beginPath();
     ctx.rect(plotBounds.left, plotBounds.top, plotWidth, plotHeight);
     ctx.clip();
-    ctx.strokeStyle = "#38bdf8";
+    ctx.strokeStyle = canvasPalette.blue;
     ctx.lineWidth = 2;
     ctx.setLineDash([8, 6]);
-    ctx.shadowColor = "#38bdf8";
-    ctx.shadowBlur = 5;
     ctx.beginPath();
     ctx.moveTo(toX(view.xmin), toY(leftY));
     ctx.lineTo(toX(view.xmax), toY(rightY));
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.shadowBlur = 10;
-    ctx.fillStyle = "#38bdf8";
+    ctx.fillStyle = canvasPalette.blue;
     ctx.beginPath();
     ctx.arc(toX(x0), toY(y0), 4.5, 0, Math.PI * 2);
     ctx.fill();
@@ -1113,7 +1133,7 @@ function drawInflectionPoints(points, toX, toY, plotWidth, plotHeight) {
     ctx.beginPath();
     ctx.rect(plotBounds.left, plotBounds.top, plotWidth, plotHeight);
     ctx.clip();
-    ctx.font = "10px Consolas, monospace";
+    ctx.font = '10px "JetBrains Mono", ui-monospace, monospace';
     ctx.textBaseline = "middle";
     const labels = [];
     points.forEach((point, index) => {
@@ -1155,8 +1175,8 @@ function drawInflectionPoints(points, toX, toY, plotWidth, plotHeight) {
             if (labelBounds) break;
         }
 
-        ctx.fillStyle = "#0b1016";
-        ctx.strokeStyle = "#f59e0b";
+        ctx.fillStyle = canvasPalette.canvas;
+        ctx.strokeStyle = canvasPalette.orange;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(px, py, 4.5, 0, Math.PI * 2);
@@ -1166,9 +1186,9 @@ function drawInflectionPoints(points, toX, toY, plotWidth, plotHeight) {
             labels.push(labelBounds);
             ctx.textAlign = "left";
             ctx.lineWidth = 3;
-            ctx.strokeStyle = "#0b1016";
+            ctx.strokeStyle = canvasPalette.canvas;
             ctx.strokeText(label, labelBounds.left, (labelBounds.top + labelBounds.bottom) / 2);
-            ctx.fillStyle = "#fbbf24";
+            ctx.fillStyle = canvasPalette.orange;
             ctx.fillText(label, labelBounds.left, (labelBounds.top + labelBounds.bottom) / 2);
         }
     });
@@ -1255,7 +1275,7 @@ function drawIntegralBoundaries(xmin, xmax, toX, plotTop, plotBottom, color) {
     ctx.restore();
 }
 
-function drawSeries(points, color, lineWidth, dashed = false, glow = false) {
+function drawSeries(points, color, lineWidth, dashed = false) {
     if (!Array.isArray(points)) return;
     const width = canvasSize.width - plotBounds.left - plotBounds.right;
     const height = canvasSize.height - plotBounds.top - plotBounds.bottom;
@@ -1273,8 +1293,6 @@ function drawSeries(points, color, lineWidth, dashed = false, glow = false) {
     ctx.strokeStyle = color;
     ctx.lineWidth = lineWidth;
     ctx.setLineDash(Array.isArray(dashed) ? dashed : dashed ? [8, 6] : []);
-    ctx.shadowColor = glow ? "rgba(163, 230, 53, 0.75)" : "transparent";
-    ctx.shadowBlur = glow ? 12 : 0;
     ctx.beginPath();
     let drawing = false;
     let previousY = null;
@@ -1343,17 +1361,17 @@ function drawSequenceGraph() {
         view.xmin, view.xmax, Math.max(3, Math.floor(plotWidth / 70))
     );
     const yTicks = getTicks(ymin, ymax, Math.max(3, Math.floor(plotHeight / 55)));
-    ctx.font = "12px Consolas, monospace";
+    ctx.font = '12px "JetBrains Mono", ui-monospace, monospace';
     ctx.textBaseline = "middle";
     ctx.lineWidth = 1;
     if (showGrid) {
-        ctx.strokeStyle = "rgba(148, 163, 184, 0.075)";
+        ctx.strokeStyle = canvasPalette.minorGrid;
         drawMinorGrid(view.xmin, view.xmax, xTicks.step, toX, false, plotWidth, plotHeight);
         drawMinorGrid(ymin, ymax, yTicks.step, toY, true, plotWidth, plotHeight);
     }
 
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.15)";
-    ctx.fillStyle = "#8996a6";
+    ctx.strokeStyle = canvasPalette.majorGrid;
+    ctx.fillStyle = canvasPalette.muted;
     for (const tick of xTicks.ticks) {
         const px = toX(tick);
         if (showGrid) {
@@ -1379,20 +1397,24 @@ function drawSequenceGraph() {
             Math.max(32, yAxisX - 8), py);
     }
 
-    ctx.strokeStyle = "#718096";
+    ctx.strokeStyle = canvasPalette.axis;
     ctx.lineWidth = 1.25;
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 102, 255, 0.22)";
+    ctx.shadowBlur = 5;
     ctx.beginPath();
     ctx.moveTo(plotBounds.left, xAxisY);
     ctx.lineTo(plotBounds.left + plotWidth, xAxisY);
     ctx.moveTo(yAxisX, plotBounds.top);
     ctx.lineTo(yAxisX, plotBounds.top + plotHeight);
     ctx.stroke();
+    ctx.restore();
 
     ctx.save();
     ctx.beginPath();
     ctx.rect(plotBounds.left, plotBounds.top, plotWidth, plotHeight);
     ctx.clip();
-    ctx.strokeStyle = "rgba(163, 230, 53, 0.28)";
+    ctx.strokeStyle = canvasPalette.sequenceStem;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (const term of terms) {
@@ -1409,38 +1431,35 @@ function drawSequenceGraph() {
         ctx.lineTo(px, py);
     }
     ctx.stroke();
-    ctx.shadowColor = "rgba(163, 230, 53, 0.72)";
-    ctx.shadowBlur = 10;
     for (const term of terms) {
         const n = Number(term.n);
         const value = Number(term.u);
         if (!Number.isFinite(n) || n < view.xmin || n > view.xmax ||
             term.u === null || !Number.isFinite(value) || Math.abs(value) >= 1e6) continue;
-        ctx.fillStyle = "#a3e635";
+        ctx.fillStyle = canvasPalette.green;
         ctx.beginPath();
         ctx.arc(toX(n), toY(value), 4, 0, Math.PI * 2);
         ctx.fill();
     }
-    ctx.shadowBlur = 0;
     if (hoverPoint && Number.isFinite(hoverPoint.sequenceN) &&
         Number.isFinite(hoverPoint.sequenceU)) {
         const px = toX(hoverPoint.sequenceN);
         const py = toY(hoverPoint.sequenceU);
-        ctx.strokeStyle = "rgba(226, 232, 240, 0.55)";
+        ctx.strokeStyle = canvasPalette.crosshair;
         ctx.setLineDash([4, 5]);
         ctx.beginPath();
         ctx.moveTo(px, plotBounds.top);
         ctx.lineTo(px, plotBounds.top + plotHeight);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = "#f1f5f9";
+        ctx.fillStyle = canvasPalette.text;
         ctx.beginPath();
         ctx.arc(px, py, 5, 0, Math.PI * 2);
         ctx.fill();
     }
     ctx.restore();
 
-    ctx.fillStyle = "#8996a6";
+    ctx.fillStyle = canvasPalette.muted;
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     ctx.fillText(`n: [${formatNumber(view.xmin, 3)}, ${formatNumber(view.xmax, 3)}]`, 12, 8);
@@ -1532,33 +1551,33 @@ function drawGraph() {
     const xAxisY = Math.max(plotBounds.top, Math.min(plotBounds.top + plotHeight, toY(0)));
     const yAxisX = view.xmin <= 0 && view.xmax >= 0 ? toX(0) : plotBounds.left;
 
-    ctx.font = "12px Consolas, monospace";
+    ctx.font = '12px "JetBrains Mono", ui-monospace, monospace';
     ctx.textBaseline = "middle";
     ctx.lineWidth = 1;
 
     if (showIntegralArea && hasCurrentData && Number.isFinite(currentData.integral)) {
         drawIntegralArea(
             currentData.points, integrationBounds.min, integrationBounds.max, xAxisY, toX, toY,
-            plotWidth, plotHeight, "rgba(163, 230, 53, 0.18)"
+            plotWidth, plotHeight, canvasPalette.blueFill
         );
     }
     if (showIntegralArea && hasGData && Number.isFinite(gData.integral)) {
         drawIntegralArea(
             gData.points, integrationBounds.min, integrationBounds.max, xAxisY, toX, toY,
-            plotWidth, plotHeight, "rgba(56, 189, 248, 0.14)"
+            plotWidth, plotHeight, canvasPalette.greenFill
         );
     }
 
     const xTicks = getTicks(view.xmin, view.xmax, Math.max(3, Math.floor(plotWidth / 90)));
     const yTicks = getTicks(ymin, ymax, Math.max(3, Math.floor(plotHeight / 55)));
     if (showGrid) {
-        ctx.strokeStyle = "rgba(148, 163, 184, 0.075)";
+        ctx.strokeStyle = canvasPalette.minorGrid;
         drawMinorGrid(view.xmin, view.xmax, xTicks.step, toX, false, plotWidth, plotHeight);
         drawMinorGrid(ymin, ymax, yTicks.step, toY, true, plotWidth, plotHeight);
     }
 
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.15)";
-    ctx.fillStyle = "#8996a6";
+    ctx.strokeStyle = canvasPalette.majorGrid;
+    ctx.fillStyle = canvasPalette.muted;
     for (const tick of xTicks.ticks) {
         const px = toX(tick);
         if (showGrid) {
@@ -1570,9 +1589,9 @@ function drawGraph() {
         ctx.beginPath();
         ctx.moveTo(px, xAxisY - 4);
         ctx.lineTo(px, xAxisY + 4);
-        ctx.strokeStyle = "#718096";
+        ctx.strokeStyle = canvasPalette.axis;
         ctx.stroke();
-        ctx.strokeStyle = "rgba(148, 163, 184, 0.15)";
+        ctx.strokeStyle = canvasPalette.majorGrid;
         ctx.textAlign = "center";
         ctx.fillText(Number(tick.toPrecision(5)).toString(), px, Math.min(height - 16, xAxisY + 16));
     }
@@ -1588,74 +1607,78 @@ function drawGraph() {
         ctx.beginPath();
         ctx.moveTo(yAxisX - 4, py);
         ctx.lineTo(yAxisX + 4, py);
-        ctx.strokeStyle = "#718096";
+        ctx.strokeStyle = canvasPalette.axis;
         ctx.stroke();
-        ctx.strokeStyle = "rgba(148, 163, 184, 0.15)";
+        ctx.strokeStyle = canvasPalette.majorGrid;
         ctx.textAlign = "right";
         ctx.fillText(Number(tick.toPrecision(5)).toString(), Math.max(32, yAxisX - 8), py);
     }
 
-    ctx.strokeStyle = "#718096";
+    ctx.strokeStyle = canvasPalette.axis;
     ctx.lineWidth = 1.25;
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 102, 255, 0.22)";
+    ctx.shadowBlur = 5;
     ctx.beginPath();
     ctx.moveTo(plotBounds.left, xAxisY);
     ctx.lineTo(plotBounds.left + plotWidth, xAxisY);
     ctx.moveTo(yAxisX, plotBounds.top);
     ctx.lineTo(yAxisX, plotBounds.top + plotHeight);
     ctx.stroke();
+    ctx.restore();
 
     if (showIntegralArea && hasCurrentData && Number.isFinite(currentData.integral)) {
         drawIntegralBoundaries(
             integrationBounds.min, integrationBounds.max, toX, plotBounds.top, plotBounds.top + plotHeight,
-            "rgba(163, 230, 53, 0.48)"
+            canvasPalette.blueBoundary
         );
     }
     if (showIntegralArea && hasGData && Number.isFinite(gData.integral)) {
         drawIntegralBoundaries(
             integrationBounds.min, integrationBounds.max, toX, plotBounds.top, plotBounds.top + plotHeight,
-            "rgba(56, 189, 248, 0.48)"
+            canvasPalette.greenBoundary
         );
     }
 
     if (hasCurrentData) {
-        drawSeries(currentData.points, "#a3e635", 2.5, false, true);
+        drawSeries(currentData.points, canvasPalette.blue, 2.25);
     }
     if (hasGData) {
-        drawSeries(gData.points, "#38bdf8", 2.5);
+        drawSeries(gData.points, canvasPalette.green, 2.25);
     }
     if (hasFDerivative) {
-        drawSeries(currentData.derivativePoints, "#7835e6", 2, true);
+        drawSeries(currentData.derivativePoints, canvasPalette.purple, 2, true);
         ctx.save();
         ctx.setLineDash([8, 6]);
-        ctx.strokeStyle = "#7835e6";
+        ctx.strokeStyle = canvasPalette.purple;
         ctx.beginPath();
         ctx.moveTo(width - 135, 18);
         ctx.lineTo(width - 110, 18);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = "#7835e6";
+        ctx.fillStyle = canvasPalette.purple;
         ctx.textAlign = "left";
         ctx.fillText("f'(x)", width - 104, 18);
         ctx.restore();
     }
     if (hasGDerivative) {
         const legendY = hasFDerivative ? 36 : 18;
-        drawSeries(gData.derivativePoints, "#f472b6", 2, true);
+        drawSeries(gData.derivativePoints, canvasPalette.pink, 2, true);
         ctx.save();
         ctx.setLineDash([8, 6]);
-        ctx.strokeStyle = "#f472b6";
+        ctx.strokeStyle = canvasPalette.pink;
         ctx.beginPath();
         ctx.moveTo(width - 135, legendY);
         ctx.lineTo(width - 110, legendY);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = "#f472b6";
+        ctx.fillStyle = canvasPalette.pink;
         ctx.textAlign = "left";
         ctx.fillText("g'(x)", width - 104, legendY);
         ctx.restore();
     }
     if (hasConcavity) {
-        drawSeries(currentData.secondDerivativePoints, "#f59e0b", 2, [3, 4]);
+        drawSeries(currentData.secondDerivativePoints, canvasPalette.orange, 2, [3, 4]);
         drawInflectionPoints(inflectionPoints, toX, toY, plotWidth, plotHeight);
     }
     if (hasTangent) {
@@ -1677,7 +1700,7 @@ function drawGraph() {
         ctx.beginPath();
         ctx.rect(plotBounds.left, plotBounds.top, plotWidth, plotHeight);
         ctx.clip();
-        ctx.strokeStyle = "rgba(226, 232, 240, 0.55)";
+        ctx.strokeStyle = canvasPalette.crosshair;
         ctx.lineWidth = 1;
         ctx.setLineDash([4, 5]);
         ctx.beginPath();
@@ -1685,10 +1708,10 @@ function drawGraph() {
         ctx.lineTo(px, plotBounds.top + plotHeight);
         const hoverValues = [];
         if (showF && Number.isFinite(hoverPoint.fY)) {
-            hoverValues.push({ y: hoverPoint.fY, color: "#a3e635" });
+            hoverValues.push({ y: hoverPoint.fY, color: canvasPalette.blue });
         }
         if (showG && Number.isFinite(hoverPoint.gY)) {
-            hoverValues.push({ y: hoverPoint.gY, color: "#38bdf8" });
+            hoverValues.push({ y: hoverPoint.gY, color: canvasPalette.green });
         }
         for (const point of hoverValues) {
             const py = toY(point.y);
@@ -1706,7 +1729,7 @@ function drawGraph() {
         ctx.restore();
     }
 
-    ctx.fillStyle = "#8996a6";
+    ctx.fillStyle = canvasPalette.muted;
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     ctx.fillText(`X: [${formatNumber(view.xmin, 3)}, ${formatNumber(view.xmax, 3)}]`, 12, 8);
@@ -2654,6 +2677,7 @@ gExprInput.addEventListener("input", () => {
     clearTimeout(hoverTimer);
     tooltip.style.display = "none";
     drawGraph();
+    scheduleAutoPlot();
 });
 sequenceExprInput.addEventListener("focus", () => {
     activeInput = sequenceExprInput;
@@ -2685,6 +2709,7 @@ function scheduleSequencePlot() {
     });
 exprInput.addEventListener("input", () => {
     updateParameterAvailability();
+    scheduleAutoPlot();
 });
 exprInput.addEventListener("keydown", event => {
     if (event.key === "Enter") fetchAndPlot();
@@ -2693,6 +2718,19 @@ exprInput.addEventListener("keydown", event => {
     input.addEventListener("keydown", event => {
         if (event.key === "Enter") fetchAndPlot();
     });
+});
+[xminInput, xmaxInput, xvalInput].forEach(input => {
+    input.addEventListener("input", scheduleAutoPlot);
+});
+
+sidebarToggleButton.addEventListener("click", () => {
+    const isCollapsed = controlsPanel.classList.toggle("is-collapsed");
+    sidebarToggleButton.setAttribute("aria-expanded", String(!isCollapsed));
+    sidebarToggleButton.setAttribute(
+        "aria-label",
+        isCollapsed ? "Afficher l’inspecteur" : "Masquer l’inspecteur"
+    );
+    window.requestAnimationFrame(resizeCanvas);
 });
 
 window.addEventListener("resize", resizeCanvas);
