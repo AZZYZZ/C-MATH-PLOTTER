@@ -45,7 +45,8 @@ typedef int socket_t;
     "X-Permitted-Cross-Domain-Policies: none\r\n" \
     "Strict-Transport-Security: max-age=31536000; includeSubDomains\r\n" \
     "Content-Security-Policy: default-src 'self'; script-src 'self'; " \
-        "style-src 'self' 'unsafe-inline'; img-src 'self' data:; " \
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " \
+        "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; " \
         "connect-src 'self' http://localhost:8080 http://127.0.0.1:8080; " \
         "object-src 'none'; frame-src 'none'; worker-src 'none'; " \
         "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; " \

@@ -40,13 +40,14 @@ html {
     min-width: 0;
     background: var(--app);
     scroll-behavior: smooth;
+    overflow-x: clip;
 }
 
 body {
     min-width: 0;
     min-height: 100vh;
     margin: 0;
-    overflow-x: hidden;
+    overflow-x: clip;
     background: var(--app);
     color: var(--text);
     font-size: 16px;
@@ -84,14 +85,15 @@ summary {
 }
 
 .app-header {
-    position: relative;
-    z-index: 40;
+    position: sticky;
+    top: 0;
+    z-index: 100;
     height: 56px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 0 12px 0 16px;
+    padding: 0 20px;
     border-bottom: 1px solid rgba(15, 23, 42, 0.07);
     background: var(--app);
 }
@@ -125,22 +127,22 @@ summary {
 
 .header-brand {
     min-width: 0;
-    gap: 8px;
+    gap: 10px;
 }
 
 .brand {
     min-width: 0;
-    gap: 9px;
+    gap: 10px;
     color: var(--text);
     text-decoration: none;
 }
 
 .brand-icon {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
     flex: 0 0 auto;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: 7px;
     object-fit: cover;
 }
 
@@ -184,8 +186,8 @@ summary {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 14px;
-    padding: 14px 12px 0;
+    margin-bottom: 12px;
+    padding: 0;
 }
 
 .controls-top-header .workspace-mode-switch {
@@ -265,7 +267,7 @@ summary {
 }
 
 .lang-switch {
-    height: 34px;
+    height: 32px;
     display: inline-flex;
     align-items: center;
     gap: 2px;
@@ -278,7 +280,7 @@ summary {
 }
 
 .lang-switch button {
-    height: 28px;
+    height: 26px;
     min-width: 34px;
     padding: 0 9px;
     border: 0;
@@ -367,8 +369,8 @@ summary {
 .header-actions .header-button,
 .header-actions .graph-menu-summary {
     box-sizing: border-box;
-    height: 36px;
-    min-height: 36px;
+    height: 32px;
+    min-height: 32px;
     padding: 0 13px;
     border-color: #e2e8f0;
     border-radius: 10px;
@@ -410,7 +412,7 @@ summary {
 
 .graph-menu {
     position: relative;
-    z-index: 60;
+    z-index: 50;
 }
 
 .graph-heading,
@@ -421,13 +423,13 @@ summary {
 }
 
 .graph-heading {
-    padding: 12px 18px;
+    padding: 8px 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     border-bottom: 1px solid #EEF2F6;
-    border-radius: 24px 24px 0 0;
+    border-radius: 18px 18px 0 0;
     background: var(--surface);
 }
 
@@ -452,7 +454,7 @@ summary {
     position: absolute;
     top: calc(100% + 6px);
     right: 0;
-    z-index: 200;
+    z-index: 50;
     min-width: 168px;
     display: grid;
     gap: 6px;
@@ -473,9 +475,11 @@ summary {
 .dashboard {
     height: calc(100dvh - 56px);
     min-height: 0;
+    max-width: 1440px;
     display: flex;
-    gap: 12px;
-    padding: 12px;
+    gap: 16px;
+    margin: 0 auto;
+    padding: 16px 20px 0;
     overflow: hidden;
     background: var(--workspace);
 }
@@ -483,15 +487,16 @@ summary {
 .controls-panel {
     position: relative;
     z-index: 20;
-    width: 368px;
-    min-width: 368px;
+    width: 340px;
+    min-width: 340px;
     min-height: 0;
     display: flex;
     flex-direction: column;
     overflow: hidden;
     margin-left: 0;
+    padding: 16px;
     border: 1px solid rgba(15, 23, 42, 0.06);
-    border-radius: 24px;
+    border-radius: 18px;
     background: var(--surface);
     box-shadow: 0 8px 28px -6px rgba(15, 23, 42, 0.07),
         0 1px 3px rgba(15, 23, 42, 0.04);
@@ -505,6 +510,7 @@ summary {
     width: 52px;
     min-width: 52px;
     margin-left: 0;
+    padding: 0;
 }
 
 .controls-panel.is-collapsed .controls-top-header {
@@ -578,6 +584,7 @@ summary {
     flex: 1 1 auto;
     overflow-x: hidden;
     overflow-y: auto;
+    padding-top: 16px;
     overscroll-behavior: contain;
     opacity: 1;
     scrollbar-width: thin;
@@ -606,7 +613,7 @@ summary {
 
 .function-mode-content,
 .sequence-mode-content {
-    padding: 20px 20px 28px;
+    padding: 0;
 }
 
 .panel-heading {
@@ -807,7 +814,7 @@ input::placeholder {
 
 .range-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-top: 18px;
+    margin-top: 12px;
 }
 
 .range-grid .x-value-group {
@@ -830,10 +837,10 @@ input::placeholder {
 .input-group input {
     width: 100%;
     min-width: 0;
-    height: 44px;
+    height: 40px;
     padding: 0 10px;
     border: 1px solid #dce3ec;
-    border-radius: 12px;
+    border-radius: 10px;
     outline: 0;
     background: #f8fafc;
     color: var(--text);
@@ -859,7 +866,7 @@ input::placeholder {
 
 .plot-button {
     width: 100%;
-    height: 44px;
+    height: 42px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -867,7 +874,7 @@ input::placeholder {
     margin-top: 12px;
     padding: 0 14px;
     border: 1px solid #0066ff;
-    border-radius: 13px;
+    border-radius: 11px;
     background: linear-gradient(180deg, #1a75ff 0%, #0066ff 100%);
     color: #ffffff;
     cursor: pointer;
@@ -892,7 +899,7 @@ input::placeholder {
 }
 
 .sidebar-accordion {
-    margin-top: 0;
+    margin-top: 12px;
     border-top: 1px solid var(--line);
     border-bottom: 1px solid var(--line);
 }
@@ -1162,7 +1169,7 @@ input::placeholder {
 .math-keyboard {
     display: grid;
     gap: 12px;
-    margin: 20px 20px 24px;
+    margin: 12px 0 0;
     padding: 16px 0 0;
     border-top: 1px solid var(--line);
 }
@@ -1181,7 +1188,7 @@ input::placeholder {
 .key-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 8px;
+    gap: 6px;
 }
 
 .key-grid-three {
@@ -1190,7 +1197,7 @@ input::placeholder {
 
 .math-key {
     min-width: 0;
-    min-height: 40px;
+    min-height: 34px;
     padding: 6px;
     font-family: var(--font-mono);
     font-size: 0.78rem;
@@ -1222,12 +1229,13 @@ input::placeholder {
     min-height: 0;
     display: flex;
     flex-direction: column;
-    flex: 1 1 auto;
+    flex: 1 1 0;
     position: relative;
     z-index: 20;
     overflow: visible !important;
     border: 1px solid rgba(15, 23, 42, 0.06);
-    border-radius: 24px;
+    padding: 16px;
+    border-radius: 18px;
     background: #ffffff;
     box-shadow: 0 8px 28px -6px rgba(15, 23, 42, 0.07),
         0 1px 3px rgba(15, 23, 42, 0.04);
@@ -1244,7 +1252,7 @@ input::placeholder {
     max-height: none;
     margin: 0;
     border-radius: 0;
-    z-index: 9999;
+    z-index: 1000;
 }
 
 .app.is-fullscreen .app-header,
@@ -1277,8 +1285,8 @@ body:has(.graph-panel:fullscreen) .app-footer {
     min-height: 46px;
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 0 20px;
+    gap: 12px;
+    padding: 0 12px;
     overflow-x: auto;
     border-bottom: 1px solid var(--line);
     background: var(--surface);
@@ -1300,14 +1308,15 @@ body:has(.graph-panel:fullscreen) .app-footer {
     min-width: max-content;
     display: flex;
     align-items: center;
-    gap: 18px;
+    gap: 8px;
 }
 
 .result-item {
+    min-height: 30px;
     display: inline-flex;
     align-items: baseline;
-    gap: 7px;
-    padding: 4px 11px;
+    gap: 8px;
+    padding: 4px 10px;
     border: 1px solid #e8edf4;
     border-radius: 10px;
     background: #f8fafc;
@@ -1341,10 +1350,11 @@ body:has(.graph-panel:fullscreen) .app-footer {
     position: relative;
     z-index: 1;
     min-width: 0;
-    min-height: 0;
-    flex: 1 1 auto;
+    height: clamp(430px, 64vh, 680px);
+    min-height: 430px;
+    flex: 0 0 auto;
     overflow: hidden;
-    margin: 10px 14px;
+    margin: 12px 0;
     border: 1px solid #E2E8F0;
     border-radius: 18px;
     background: #FFFFFF;
@@ -1367,10 +1377,10 @@ body:has(.graph-panel:fullscreen) .app-footer {
 .graph-heading #resetBtn,
 .graph-heading #fullscreenBtn {
     width: auto;
-    height: 36px;
-    padding: 0 13px;
+    height: 34px;
+    padding: 0 12px;
     border: 1px solid #E2E8F0;
-    border-radius: 11px;
+    border-radius: 10px;
     background: #F8FAFC;
     color: #1E293B;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
@@ -1417,8 +1427,8 @@ body:has(.graph-panel:fullscreen) .app-footer {
 
 .canvas-zoom-controls {
     position: absolute;
-    right: 16px;
-    bottom: 16px;
+    right: 14px;
+    bottom: 14px;
     z-index: 10;
     display: flex;
     overflow: hidden;
@@ -1429,8 +1439,8 @@ body:has(.graph-panel:fullscreen) .app-footer {
 }
 
 .canvas-zoom-controls button {
-    width: 38px;
-    height: 38px;
+    width: 36px;
+    height: 36px;
     padding: 0;
     border: 0;
     background: var(--surface);
@@ -1508,7 +1518,7 @@ body:has(.graph-panel:fullscreen) .app-footer {
     gap: 20px;
     padding: 0 20px;
     border-top: 1px solid var(--line);
-    border-radius: 0 0 24px 24px;
+    border-radius: 0 0 18px 18px;
     background: var(--surface);
     color: var(--text-muted);
     font-size: 0.72rem;
@@ -1568,17 +1578,18 @@ body:has(.graph-panel:fullscreen) .app-footer {
 
 .app-footer {
     position: relative;
-    padding: 38px 32px 22px;
+    margin-top: 32px;
+    padding: 32px 20px 24px;
     border-top: 1px solid rgba(15, 23, 42, 0.07);
     background: #ffffff;
     color: var(--text-secondary);
 }
 
 .footer-grid {
-    max-width: 1280px;
+    max-width: 1440px;
     display: grid;
     grid-template-columns: 1.7fr repeat(4, minmax(130px, 1fr));
-    gap: 32px;
+    gap: 24px;
     margin: 0 auto;
 }
 
@@ -1656,7 +1667,7 @@ body:has(.graph-panel:fullscreen) .app-footer {
 }
 
 .footer-bottom-bar {
-    max-width: 1280px;
+    max-width: 1440px;
     justify-content: space-between;
     gap: 20px;
     margin: 32px auto 0;
@@ -1699,6 +1710,7 @@ body:has(.graph-panel:fullscreen) .app-footer {
     background: var(--surface);
     color: var(--text);
     box-shadow: 0 24px 64px rgba(15, 23, 42, 0.22);
+    z-index: 1000;
 }
 
 .guide-dialog::backdrop {
@@ -1837,12 +1849,26 @@ body:has(.graph-panel:fullscreen) .app-footer {
 
 }
 
+@media (max-width: 1024px) {
+    .graph-heading {
+        align-items: flex-start;
+    }
+
+    .graph-heading .header-secondary-actions {
+        width: 100%;
+        min-width: 0;
+        flex: 1 1 0;
+        justify-content: flex-start;
+        flex-wrap: wrap;
+    }
+}
+
 @media (max-width: 860px) {
     .app-header {
-        height: auto;
+        height: 52px;
         min-height: 52px;
         gap: 8px;
-        padding: 8px 12px;
+        padding: 0 14px;
     }
 
     .header-actions {
@@ -1866,8 +1892,8 @@ body:has(.graph-panel:fullscreen) .app-footer {
         height: auto;
         min-height: calc(100dvh - 52px);
         flex-direction: column;
-        gap: 10px;
-        padding: 10px;
+        gap: 16px;
+        padding: 16px 14px 0;
         overflow-x: hidden;
         overflow-y: visible;
     }
@@ -1881,13 +1907,13 @@ body:has(.graph-panel:fullscreen) .app-footer {
         max-height: none;
         padding: 16px;
         overflow: visible;
-        border-radius: 20px;
+        border-radius: 18px;
     }
 
     .controls-top-header,
     .controls-panel.is-collapsed .controls-top-header {
         justify-content: stretch;
-        margin-bottom: 14px;
+        margin-bottom: 12px;
         padding: 0;
     }
 
@@ -1921,11 +1947,12 @@ body:has(.graph-panel:fullscreen) .app-footer {
 
     .graph-panel {
         width: 100%;
-        height: 44dvh;
-        min-height: 280px;
-        max-height: 380px;
+        height: auto;
+        min-height: 0;
+        max-height: none;
         flex: none;
-        border-radius: 24px;
+        padding: 16px;
+        border-radius: 18px;
     }
 
     .graph-heading {
@@ -1933,11 +1960,11 @@ body:has(.graph-panel:fullscreen) .app-footer {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 6px;
+        gap: 8px;
         box-sizing: border-box;
-        padding: 8px 10px;
+        padding: 8px 12px;
         border-bottom: 1px solid #EEF2F6;
-        border-radius: 24px 24px 0 0;
+        border-radius: 18px 18px 0 0;
         background: var(--surface);
     }
 
@@ -1945,9 +1972,9 @@ body:has(.graph-panel:fullscreen) .app-footer {
         width: 100%;
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 6px;
-        flex-wrap: nowrap;
+        justify-content: flex-start;
+        gap: 8px;
+        flex-wrap: wrap;
     }
 
     .graph-heading .secondary-btn,
@@ -1956,8 +1983,10 @@ body:has(.graph-panel:fullscreen) .app-footer {
     }
 
     .canvas-wrapper {
-        margin: 8px 10px;
-        border-radius: 16px;
+        height: 360px;
+        min-height: 360px;
+        margin: 12px 0;
+        border-radius: 18px;
     }
 
     .graph-heading #resetBtn {
@@ -1982,8 +2011,8 @@ body:has(.graph-panel:fullscreen) .app-footer {
     }
 
     .canvas-zoom-controls {
-        right: 12px;
-        bottom: 12px;
+        right: 14px;
+        bottom: 14px;
     }
 
     .canvas-zoom-controls button {
@@ -2016,8 +2045,8 @@ body:has(.graph-panel:fullscreen) .app-footer {
 
     .app-footer {
         display: block;
-        margin-top: 12px;
-        padding: 0;
+        margin-top: 24px;
+        padding: 0 14px;
     }
 
     .footer-grid {
@@ -2030,7 +2059,7 @@ body:has(.graph-panel:fullscreen) .app-footer {
         flex-wrap: wrap;
         gap: 6px;
         margin: 0;
-        padding: 16px;
+        padding: 16px 0;
         border-top: 1px solid #e2e8f0;
         background: #ffffff;
         color: #64748b;
@@ -2069,7 +2098,7 @@ body:has(.graph-panel:fullscreen) .app-footer {
 
 @media (max-width: 560px) {
     .brand-title {
-        max-width: 150px;
+        max-width: 120px;
     }
 
     .graph-footer {
