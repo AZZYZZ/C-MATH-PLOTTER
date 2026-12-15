@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#090d12">
+    <title>C-Math Plotter</title>
+    <meta name="description" content="C-Math Plotter : Calculatrice graphique et traceur de fonctions mathématiques en ligne (dérivées, intégrales, zoom interactif) propulsé par un moteur en C.">
+    <meta name="keywords" content="traceur de fonctions, calculatrice graphique, math plotter, dérivée, intégrale, C-Math Plotter">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://c-math-plotter.onrender.com/">
+    <meta property="og:title" content="C-Math Plotter">
+    <meta property="og:description" content="C-Math Plotter : Calculatrice graphique et traceur de fonctions mathématiques en ligne (dérivées, intégrales, zoom interactif) propulsé par un moteur en C.">
+    <meta property="og:image" content="https://c-math-plotter.onrender.com/favicon.jpeg">
+    <meta property="og:url" content="https://c-math-plotter.onrender.com/">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="C-Math Plotter">
+    <meta name="twitter:description" content="C-Math Plotter : Calculatrice graphique et traceur de fonctions mathématiques en ligne (dérivées, intégrales, zoom interactif) propulsé par un moteur en C.">
+    <meta name="twitter:image" content="https://c-math-plotter.onrender.com/favicon.jpeg">
+    <meta name="google-site-verification" content="El6cZrrFEExShqnTZktsKbLR5vGp_fkGGvePpISUlJQ" />
+    <link rel="icon" type="image/jpeg" href="/favicon.jpeg?v=3">
+    <link rel="shortcut icon" type="image/jpeg" href="/favicon.jpeg?v=3">
+    <link rel="apple-touch-icon" href="/favicon.jpeg?v=3">
+    <link rel="stylesheet" href="style.css?v=30">
+</head>
+<body>
+    <div class="app">
+        <header class="topbar">
+            <a class="brand" href="./" aria-label="C-Math Plotter home">
+                <img class="brand-icon" src="favicon.jpeg?v=3" alt="" width="48" height="48">
+                <div class="brand-copy">
+                    <div class="brand-title-line">
+                        <h1>C-Math Plotter</h1>
+                    </div>
+                    <p>Interactive function plotter</p>
+                </div>
+            </a>
+            <nav class="header-actions" aria-label="Helpful links">
+                <button class="header-button guide-button" id="guideOpenButton" type="button"
+                        aria-haspopup="dialog" aria-controls="guideDialog">
+                    <span class="guide-question" aria-hidden="true">?</span>
+                    <span>Guide</span>
+                </button>
+            </nav>
+        </header>
+
+        <dialog class="guide-dialog" id="guideDialog" aria-labelledby="guideTitle">
+            <div class="guide-card">
+                <div class="guide-heading">
+                    <div>
+                        <span class="eyebrow">MANUEL D'UTILISATION</span>
+                        <h2 id="guideTitle">Guide complet de C-Math Plotter</h2>
+                    </div>
+                    <button class="guide-close" id="guideCloseButton" type="button"
+                            aria-label="Fermer le guide">×</button>
+                </div>
+                <p class="guide-intro">
+                    Ce manuel présente les outils de calcul, d'analyse et de visualisation disponibles.
+                    Les résultats sont numériques : ils dépendent de l'expression, des paramètres et
+                    de l'intervalle que vous choisissez.
+                </p>
+                <div class="guide-manual">
+                    <section class="guide-section guide-manual-section">
+                        <h3>1. Présentation & prise en main rapide</h3>
+                        <p>
+                            C-Math Plotter permet de tracer une ou deux fonctions, d'en examiner les
+                            valeurs et d'explorer plusieurs propriétés numériques. Le navigateur
+                            transmet l'expression et les paramètres au moteur de calcul écrit en C.
+                            Celui-ci analyse la formule, évalue la fonction pour une série de valeurs
+                            de <code>x</code> et renvoie les résultats au navigateur, qui dessine les
+                            courbes sur le canevas interactif.
+                        </p>
+                        <ol class="guide-manual-list">
+                            <li>
+                                Dans <strong>Fonctions f(x)</strong>, saisissez par exemple
+                                <code>x^2</code> dans le champ de l'expression.
+                            </li>
+                            <li>
+                                Choisissez <strong>X min</strong> et <strong>X max</strong> pour
+                                définir la partie de l'axe horizontal à afficher, par exemple
+                                <code>-5</code> et <code>5</code>. La borne minimale doit être
+                                inférieure à la borne maximale.
+                            </li>
+                            <li>
+                                Saisissez une valeur dans <strong>x =</strong>, par exemple
+                                <code>2</code>, puis cliquez sur <strong>Calculer & tracer</strong>
+                                (ou sur <strong>= Tracer</strong> dans le clavier mathématique).
+                            </li>
+                            <li>
+                                Lisez la valeur de <code>f(x)</code> et les autres résultats au-dessus
+                                du graphe. Le point correspondant à <code>x = 2</code> est
+                                <code>(2, 4)</code> pour <code>f(x) = x^2</code>.
+                            </li>
+                        </ol>
+                        <p class="guide-callout">
+                            L'intervalle X règle la fenêtre visible; la valeur <code>x =</code> règle
+                            le point auquel les résultats sont évalués. Ces réglages ont des rôles
+                            distincts.
+                        </p>
+                    </section>
+
+                    <section class="guide-section guide-manual-section">
+                        <h3>2. Syntaxe mathématique complète & règles d'écriture</h3>
+                        <p>
+                            Écrivez les expressions en notation habituelle, avec des nombres décimaux
+                            utilisant le point (par exemple <code>0.5</code>). Les noms de fonctions
+                            s'écrivent en minuscules et doivent être suivis de leur argument, de
+                            préférence entre parenthèses.
+                        </p>
+                        <div class="guide-manual-columns">
+                            <div>
+                                <h4>Opérateurs et priorité</h4>
+                                <ul class="guide-manual-list">
+                                    <li><code>+</code> et <code>-</code> : addition et soustraction.</li>
+                                    <li><code>*</code> et <code>/</code> : multiplication et division.</li>
+                                    <li><code>^</code> : puissance, par exemple <code>x^3</code> ou <code>2^(x+1)</code>.</li>
+                                    <li>
+                                        Les parenthèses regroupent les calculs :
+                                        <code>(x+1)(x-1)</code> développe conceptuellement
+                                        <code>x^2-1</code>.
+                                    </li>
+                                    <li>
+                                        Les puissances sont calculées avant les additions; les
+                                        parenthèses permettent de rendre l'ordre explicite.
+                                        Ainsi <code>-(x^2)</code> est le négatif du carré.
+                                    </li>
+                                </ul>
+                                <p>
+                                    La multiplication peut être implicite : <code>2x</code> signifie
+                                    <code>2*x</code>, <code>3sin(x)</code> signifie
+                                    <code>3*sin(x)</code>, et <code>(x+1)(x-1)</code> multiplie
+                                    les deux parenthèses. Vous pouvez aussi écrire explicitement
+                                    <code>*</code> si vous préférez.
+                                </p>
+                            </div>
+                            <div>
+                                <h4>Fonctions disponibles</h4>
+                                <ul class="guide-manual-list">
+                                    <li><code>sin(x)</code>, <code>cos(x)</code>, <code>tan(x)</code> : fonctions trigonométriques; leur unité dépend du mode RAD/DEG.</li>
+                                    <li><code>sqrt(x)</code> : racine carrée réelle, définie pour <code>x >= 0</code>.</li>
+                                    <li><code>abs(x)</code> : valeur absolue, définie pour tout réel.</li>
+                                    <li><code>ln(x)</code> : logarithme naturel, défini pour <code>x > 0</code>.</li>
+                                    <li><code>log(x)</code> : logarithme en base 10, défini pour <code>x > 0</code>.</li>
+                                    <li><code>exp(x)</code> : exponentielle <code>e^x</code>; des valeurs extrêmes peuvent dépasser la plage numérique.</li>
+                                </ul>
+                                <h4>Variables et constantes</h4>
+                                <p>
+                                    <code>x</code> est la variable des fonctions. <code>pi</code> vaut
+                                    environ 3,14159 et <code>e</code> environ 2,71828. En mode suites,
+                                    <code>n</code> représente le rang et <code>u</code> le terme
+                                    précédent dans une récurrence. Les paramètres <code>a</code> et
+                                    <code>b</code> sont également utilisables dans une expression.
+                                </p>
+                            </div>
+                        </div>
+                        <h4>Exemples d'expressions</h4>
+                        <ul class="guide-manual-list">
+                            <li>Polynôme : <code>x^3 - 3*x</code>.</li>
+                            <li>Fonction rationnelle : <code>(x^2 - 1)/(x + 2)</code> — elle n'est pas définie en <code>x = -2</code>.</li>
+                            <li>Composition trigonométrique : <code>sin(2*x + pi/4)</code>.</li>
+                            <li>Exponentielle amortie : <code>exp(-0.2*x)*sin(3*x)</code>.</li>
+                        </ul>
+                    </section>
+
+                    <section class="guide-section guide-manual-section">
+                        <h3>3. Comparaison de fonctions f(x) et g(x)</h3>
+                        <p>
+                            Saisissez d'abord <code>f(x)</code>, puis utilisez
+                            <strong>+ Ajouter g(x)</strong> pour afficher un second champ. Entrez
+                            une autre expression, par exemple <code>cos(x)</code>. Les fonctions
+                            partagent le même intervalle horizontal et le même point d'évaluation,
+                            ce qui facilite leur comparaison directe.
+                        </p>
+                        <p>
+                            Le sélecteur au-dessus du graphe propose l'affichage de
+                            <strong>f(x)</strong>, de <strong>g(x)</strong> ou des
+                            <strong>deux fonctions</strong> (bouton « f & g »). Le mode choisi
+                            détermine les courbes visibles et l'échelle verticale est adaptée aux
+                            fonctions affichées. Les résultats colorés dans la barre indiquent,
+                            pour la valeur actuelle de <code>x</code>, <code>f(x)</code>,
+                            <code>f'(x)</code> et son intégrale, puis les valeurs correspondantes
+                            de <code>g(x)</code>, <code>g'(x)</code> et de son intégrale quand
+                            <code>g</code> est présente.
+                        </p>
+                    </section>
+
+                    <section class="guide-section guide-manual-section">
+                        <h3>4. Analyse mathématique avancée — « Analyse & Courbes »</h3>
+                        <h4>Dérivées f'(x) et g'(x)</h4>
+                        <p>
+                            Activez les interrupteurs de dérivée pour tracer les courbes de
+                            <code>f'(x)</code> ou <code>g'(x)</code>. Le moteur estime ces dérivées
+                            numériquement à partir des valeurs de la fonction autour du point
+                            considéré; il ne transforme pas symboliquement la formule. Les courbes
+                            dérivées sont en pointillés et possèdent leur propre entrée de légende.
+                            La valeur affichée en <code>x = x₀</code> correspond à la pente locale :
+                            une pente positive indique que la fonction monte, une pente négative
+                            qu'elle descend, et une pente proche de zéro qu'elle est localement
+                            horizontale.
+                        </p>
+                        <h4>Concavité f''(x) et points d'inflexion</h4>
+                        <p>
+                            <strong>Analyser la concavité</strong> ajoute <code>f''(x)</code> et
+                            recherche les changements de signe de cette dérivée seconde. Une valeur
+                            positive est associée à une courbe convexe <strong>Convexe (∪)</strong>;
+                            une valeur négative à une courbe concave <strong>Concave (∩)</strong>.
+                            Lorsque la valeur est proche de zéro, le badge indique
+                            <strong>Inflexion / Linéaire</strong>. Les changements de signe détectés
+                            entre les échantillons sont interpolés et marqués sur la courbe
+                            <code>f(x)</code> avec leurs coordonnées approximatives.
+                        </p>
+                        <p>
+                            Ces marqueurs sont des estimations numériques sur la fenêtre échantillonnée :
+                            une tangence à zéro sans changement de signe, une discontinuité ou une
+                            zone trop étroite peut ne pas être détectée comme point d'inflexion.
+                        </p>
+                        <h4>Points remarquables : racines et intersections</h4>
+                        <p>
+                            Activez <strong>Points remarquables</strong> pour rechercher les racines
+                            de <code>f(x) = 0</code> et, si <code>g(x)</code> existe, les
+                            intersections où <code>f(x) = g(x)</code>. Les marqueurs et coordonnées
+                            affichés sont des approximations numériques dans l'intervalle visible.
+                            Pour repérer un point, zoomez dans sa zone ou resserrez les bornes X;
+                            une racine hors de l'intervalle ne peut pas apparaître.
+                        </p>
+                        <h4>Droite tangente</h4>
+                        <p>
+                            Activez <strong>Droite tangente</strong> pour tracer la tangente à
+                            <code>f</code> au point défini par <code>x = x₀</code>. Son équation est
+                            <code>T : y = f'(x₀)(x - x₀) + f(x₀)</code>. Près de <code>x₀</code>,
+                            cette droite donne une approximation linéaire de la fonction :
+                            <code>f(x₀ + h) ≈ f(x₀) + f'(x₀)h</code> pour un petit déplacement
+                            <code>h</code>. L'approximation est moins pertinente loin de <code>x₀</code>
+                            ou aux points où la fonction n'est pas dérivable.
+                        </p>
+                    </section>
+
+                    <section class="guide-section guide-manual-section">
+                        <h3>5. Paramètres avancés & personnalisation</h3>
+                        <h4>Mode d'angle : RAD ou DEG</h4>
+                        <p>
+                            Choisissez <strong>RAD</strong> lorsque les angles sont exprimés en
+                            radians, convention habituelle en analyse mathématique
+                            (par exemple <code>sin(pi/2) = 1</code>). Choisissez <strong>DEG</strong>
+                            pour les degrés, fréquents en géométrie, en physique et en ingénierie
+                            (par exemple <code>sin(90) = 1</code>). Le réglage s'applique aux
+                            arguments de <code>sin</code>, <code>cos</code> et <code>tan</code>.
+                        </p>
+                        <h4>Paramètres dynamiques a et b</h4>
+                        <p>
+                            Insérez <code>a</code> ou <code>b</code> dans <code>f(x)</code> ou
+                            <code>g(x)</code>, par exemple <code>a*sin(b*x)</code>. Les curseurs
+                            correspondants apparaissent automatiquement. Déplacez-les pour modifier
+                            les valeurs et observer immédiatement l'effet sur la courbe :
+                            <code>a</code> multiplie l'amplitude ici, tandis que <code>b</code>
+                            modifie la fréquence horizontale. Dans une autre formule, ces paramètres
+                            peuvent agir différemment selon leur position.
+                        </p>
+                        <h4>Bornes d'intégration x₁ et x₂</h4>
+                        <p>
+                            Par défaut, <strong>Auto (= vue)</strong> utilise les bornes X actuellement
+                            affichées pour calculer l'intégrale numérique. Désactivez le mode Auto
+                            pour saisir des bornes fixes <code>x₁</code> et <code>x₂</code>, par
+                            exemple <code>0</code> et <code>2</code>. Elles restent indépendantes du
+                            zoom et du déplacement de la vue. L'intégrale signée tient compte de
+                            l'orientation des bornes : inverser leur ordre inverse le signe.
+                        </p>
+                        <h4>Axe Y : Auto ou Manuel</h4>
+                        <p>
+                            Le mode <strong>Auto</strong> ajuste verticalement le graphe aux valeurs
+                            visibles. Le mode manuel permet de fixer <strong>Y minimum</strong> et
+                            <strong>Y maximum</strong>. C'est utile pour étudier une fonction avec
+                            une asymptote verticale, comme <code>1/x</code> ou <code>tan(x)</code> :
+                            les très grandes valeurs près d'une singularité peuvent sinon comprimer
+                            le reste de la courbe. Choisissez des bornes Y adaptées pour examiner
+                            séparément chaque branche.
+                        </p>
+                    </section>
+
+                    <section class="guide-section guide-manual-section">
+                        <h3>6. Mode Suites numériques uₙ</h3>
+                        <p>
+                            Passez à <strong>Suites (uₙ)</strong> pour calculer et représenter des
+                            termes discrets. Contrairement à une fonction tracée continûment, une
+                            suite est définie rang par rang; le graphe utilise donc des tiges et des
+                            marqueurs aux indices entiers.
+                        </p>
+                        <h4>Suite explicite : uₙ = f(n)</h4>
+                        <p>
+                            Choisissez <strong>Explicite</strong> lorsque le terme se calcule
+                            directement à partir de son rang. Par exemple,
+                            <code>1/(n+1)</code> donne <code>u₀ = 1</code>,
+                            <code>u₁ = 1/2</code>, <code>u₂ = 1/3</code>. L'expression
+                            <code>(-1)^n/(n+1)</code> alterne de signe tout en se rapprochant de zéro.
+                            Réglez <strong>n minimum</strong>, <strong>n maximum</strong>, puis le
+                            rang demandé dans <strong>Évaluer pour n =</strong>.
+                        </p>
+                        <h4>Suite récurrente : uₙ₊₁ = f(uₙ)</h4>
+                        <p>
+                            Choisissez <strong>Récurrente</strong> quand chaque terme dépend du
+                            précédent. Saisissez la règle en utilisant <code>u</code> pour le terme
+                            actuel et indiquez <code>u₀</code>, la valeur initiale. Par exemple, avec
+                            <code>uₙ₊₁ = 0.5*u + 2</code> et <code>u₀ = 0</code>, on obtient
+                            <code>u₁ = 2</code>, <code>u₂ = 3</code>, <code>u₃ = 3.5</code>;
+                            les termes se rapprochent de <code>4</code>.
+                        </p>
+                        <p>
+                            Le tableau liste les termes calculés, et le résultat met en évidence le
+                            terme au rang demandé ainsi que le dernier terme. Sur le graphe, observez
+                            si les tiges se rapprochent d'une même hauteur (convergence), alternent
+                            autour d'une limite ou s'éloignent. La génération est limitée à
+                            500 termes par calcul.
+                        </p>
+                    </section>
+
+                    <section class="guide-section guide-manual-section">
+                        <h3>7. Navigation, outils, export & astuces</h3>
+                        <ul class="guide-manual-list">
+                            <li><strong>Zoom :</strong> utilisez la molette (ou le pincement tactile) sur le graphe, ou les boutons flottants <strong>+</strong> et <strong>−</strong>. Le zoom se fait autour de la zone centrale ou du pointeur selon le geste.</li>
+                            <li><strong>Déplacement :</strong> cliquez-glissez sur le canevas pour déplacer la fenêtre. <strong>Réinitialiser</strong> restaure les bornes X saisies.</li>
+                            <li><strong>Inspection :</strong> survolez une courbe pour afficher le réticule et une info-bulle de coordonnées; avec deux fonctions, le mode d'affichage détermine la courbe inspectée.</li>
+                            <li><strong>Tableau :</strong> ouvrez <strong>Tableau</strong>, choisissez le début, la fin et le pas Δx, puis cliquez sur <strong>Générer</strong>. <strong>Copier</strong> place les données tabulées dans le presse-papiers; vous pouvez ensuite les coller dans Excel ou un tableur similaire.</li>
+                            <li><strong>Plein écran :</strong> agrandit la zone du graphe. Utilisez le bouton pour quitter ou appuyez sur <kbd>Échap</kbd>.</li>
+                            <li><strong>Affichage :</strong> activez ou masquez la grille et l'ombrage de l'aire intégrée avec les options correspondantes.</li>
+                            <li><strong>Exporter :</strong> <strong>Exporter PNG</strong> télécharge une image du graphe, <strong>Exporter CSV</strong> télécharge les données échantillonnées, et <strong>Partager le lien</strong> prépare une URL avec les réglages de la vue.</li>
+                            <li><strong>Clavier mathématique :</strong> ouvrez <strong>Clavier</strong> pour insérer opérateurs et fonctions au curseur courant. Pour une fonction comme <code>sin()</code>, le curseur est placé dans les parenthèses; <kbd>⌫</kbd> efface et <kbd>C</kbd> vide l'expression active.</li>
+                            <li><strong>Exemples & Historique :</strong> choisissez une formule prédéfinie pour la charger rapidement; les expressions récentes peuvent être réutilisées depuis l'historique.</li>
+                        </ul>
+                    </section>
+
+                    <section class="guide-section guide-manual-section">
+                        <h3>8. Résolution de problèmes & astuces</h3>
+                        <ul class="guide-manual-list">
+                            <li>
+                                <strong>Expression refusée ou courbe absente :</strong> vérifiez les
+                                parenthèses, les opérateurs et l'orthographe en minuscules des
+                                fonctions. Utilisez le point dans les décimales :
+                                <code>0.25*x</code>, pas <code>0,25*x</code>.
+                            </li>
+                            <li>
+                                <strong>Valeurs manquantes près d'une singularité :</strong>
+                                <code>1/x</code> n'est pas définie en <code>x = 0</code>; sa courbe
+                                comporte deux branches séparées par une asymptote, et non un segment
+                                continu passant par zéro. <code>tan(x)</code> présente également des
+                                asymptotes. Zoomez ou fixez des bornes Y manuelles pour mieux voir
+                                chaque branche.
+                            </li>
+                            <li>
+                                <strong>Résultats difficiles à lire :</strong> resserrez l'intervalle
+                                X ou passez l'axe Y en mode manuel. Vérifiez aussi que
+                                <strong>Auto (= vue)</strong> est désactivé si vous souhaitez conserver
+                                des bornes d'intégration personnalisées pendant le zoom.
+                            </li>
+                            <li>
+                                <strong>Clavier :</strong> cliquez dans le champ à modifier avant
+                                d'utiliser le clavier mathématique. Vous pouvez aussi saisir une
+                                formule directement et appuyer sur <kbd>Entrée</kbd> pour lancer le
+                                calcul.
+                            </li>
+                            <li>
+                                <strong>Le graphe ne se met pas à jour :</strong> vérifiez que le
+                                serveur de calcul C est démarré et que son indicateur est disponible.
+                                En local, l'API est généralement accessible sur
+                                <code>localhost:8080</code>.
+                            </li>
+                        </ul>
+                    </section>
+                </div>
+            </div>
+        </dialog>
+
+        <dialog class="guide-dialog values-dialog" id="valuesDialog" aria-labelledby="valuesTitle">
+            <div class="guide-card values-card">
+                <div class="guide-heading">
+                    <div>
+                        <span class="eyebrow">ANALYSE NUMÉRIQUE</span>
+                        <h2 id="valuesTitle">Tableau de valeurs</h2>
+                    </div>
+                    <button class="guide-close" id="valuesCloseButton" type="button"
+                            aria-label="Fermer le tableau">×</button>
+                </div>
+                <div class="values-controls">
+                    <div class="input-group">
+                        <label for="valuesStart">Début</label>
+                        <input type="number" id="valuesStart" step="any" value="-10">
+                    </div>
+                    <div class="input-group">
+                        <label for="valuesEnd">Fin</label>
+                        <input type="number" id="valuesEnd" step="any" value="10">
+                    </div>
+                    <div class="input-group">
+                        <label for="valuesStep">Pas (Δx)</label>
+                        <input type="number" id="valuesStep" min="0.01" step="any" value="1">
+                    </div>
+                    <button class="secondary-btn values-generate-button" id="valuesGenerateButton"
+                            type="button">Générer</button>
+                </div>
+                <div class="values-table-wrapper">
+                    <table class="values-table" id="valuesTable">
+                        <thead id="valuesTableHead"></thead>
+                        <tbody id="valuesTableBody"></tbody>
+                    </table>
+                </div>
+                <div class="values-dialog-footer">
+                    <p class="values-status" id="valuesStatus" role="status" aria-live="polite"></p>
+                    <button class="secondary-btn" id="copyValuesButton" type="button" disabled>
+                        Copier
+                    </button>
+                </div>
+            </div>
+        </dialog>
+
+        <main class="dashboard">
+            <aside class="controls-panel">
+                <div class="workspace-mode-switch" id="workspaceModeSwitch" role="group"
+                     aria-label="Mode de calcul">
+                    <button class="workspace-mode-button is-active" id="functionsModeButton"
+                            type="button" data-workspace-mode="function" aria-pressed="true">
+                        Fonctions f(x)
+                    </button>
+                    <button class="workspace-mode-button" id="sequenceModeButton"
+                            type="button" data-workspace-mode="sequence" aria-pressed="false">
+                        Suites (uₙ)
+                    </button>
+                </div>
+                <div class="function-mode-content" id="functionModeContent">
+                    <div class="panel-heading compact-panel-heading">
+                        <h2>Fonction f(x)</h2>
+                    </div>
+                    <section class="expression-section" aria-label="Expression mathématique">
+                        <label class="field-label" for="expr">Expression <span>f(x)</span></label>
+                        <div class="expression-input-row">
+                            <div class="expression-input">
+                                <span class="expression-prefix">f(x) =</span>
+                                <input type="text" id="expr" placeholder="ex: sin(x) * x"
+                                       autocomplete="off" spellcheck="false" maxlength="255">
+                            </div>
+                            <button class="keypad-toggle" id="keypadToggle" type="button"
+                                    aria-label="Clavier mathématique" title="Clavier mathématique"
+                                    aria-expanded="false" aria-controls="mathKeyboard">
+                                <svg class="keypad-icon" viewBox="0 0 24 24" fill="none"
+                                     stroke="currentColor" stroke-width="1.7"
+                                     stroke-linecap="round" stroke-linejoin="round"
+                                     aria-hidden="true">
+                                    <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                                    <path d="M6.5 9h1M10 9h1M13.5 9h1M17 9h1M6.5 12h1M10 12h1M13.5 12h1M17 12h1M8 15h8"></path>
+                                </svg>
+                            </button>
+                        </div>
+                        <button class="add-function-button" id="addGButton" type="button"
+                                aria-expanded="false" aria-controls="gExpressionRow">
+                            <span aria-hidden="true">+</span> Ajouter g(x)
+                        </button>
+                        <div class="g-expression-row" id="gExpressionRow" hidden>
+                            <div class="expression-input">
+                                <span class="expression-prefix">g(x) =</span>
+                                <input type="text" id="gExpr" aria-label="Expression g(x)"
+                                       placeholder="ex: cos(x) + 1" autocomplete="off"
+                                       spellcheck="false" maxlength="255">
+                                <button class="remove-function-button" id="removeGButton"
+                                        type="button" aria-label="Retirer g(x)"
+                                        title="Retirer g(x)">×</button>
+                            </div>
+                        </div>
+                        <span id="functionKeyboardSlot" hidden></span>
+                    </section>
+
+                    <section class="parameter-section" aria-label="Paramètres dynamiques" hidden>
+                        <button class="parameter-section-toggle" id="parametersToggle" type="button"
+                                aria-expanded="false" aria-controls="parameterControls">
+                            <span>Paramètres (a, b)</span>
+                            <span class="parameter-section-chevron" aria-hidden="true">⌄</span>
+                        </button>
+                        <div class="parameter-controls" id="parameterControls" hidden>
+                            <label class="parameter-control" for="parameterA">
+                                <span class="parameter-control-heading">
+                                    <span>a</span><output id="parameterAValue">1.0</output>
+                                </span>
+                                <input class="parameter-slider" type="range" id="parameterA"
+                                       min="-10" max="10" step="0.1" value="1">
+                            </label>
+                            <label class="parameter-control" for="parameterB">
+                                <span class="parameter-control-heading">
+                                    <span>b</span><output id="parameterBValue">1.0</output>
+                                </span>
+                                <input class="parameter-slider" type="range" id="parameterB"
+                                       min="-10" max="10" step="0.1" value="1">
+                            </label>
+                        </div>
+                    </section>
+
+                    <div class="range-grid">
+                        <div class="input-group">
+                            <label for="xmin">X min</label>
+                            <input type="number" id="xmin" value="-10" step="any">
+                        </div>
+                        <div class="input-group">
+                            <label for="xmax">X max</label>
+                            <input type="number" id="xmax" value="10" step="any">
+                        </div>
+                        <div class="input-group x-value-group">
+                            <label for="xval">x =</label>
+                            <input type="number" id="xval" value="2" step="any"
+                                   aria-label="Évaluer f(x) pour x">
+                        </div>
+                    </div>
+                    <button id="plotBtn" class="plot-button" type="button">
+                        <span>Calculer & tracer</span>
+                        <span aria-hidden="true">↗</span>
+                    </button>
+
+                    <details class="sidebar-accordion analysis-accordion" id="analysisAccordion">
+                        <summary class="sidebar-accordion-summary">
+                            <span>Analyse & Courbes</span>
+                            <span class="sidebar-accordion-meta">
+                                <span class="accordion-count" id="analysisActiveCount" hidden></span>
+                                <span class="accordion-chevron" aria-hidden="true">⌄</span>
+                            </span>
+                        </summary>
+                        <div class="sidebar-accordion-content">
+                            <label class="derivative-toggle" for="showDerivative">
+                                <span class="toggle-copy">
+                                    <span class="toggle-title">Afficher la dérivée</span>
+                                    <span class="toggle-subtitle">Tracer f'(x) en violet</span>
+                                </span>
+                                <input type="checkbox" id="showDerivative">
+                                <span class="switch" aria-hidden="true"></span>
+                            </label>
+                            <label class="derivative-toggle" id="gDerivativeToggle"
+                                   for="showGDerivative" hidden>
+                                <span class="toggle-copy">
+                                    <span class="toggle-title">Afficher la dérivée de g</span>
+                                    <span class="toggle-subtitle">Tracer g'(x) en pointillés</span>
+                                </span>
+                                <input type="checkbox" id="showGDerivative">
+                                <span class="switch" aria-hidden="true"></span>
+                            </label>
+                            <label class="derivative-toggle" id="concavityToggle"
+                                   for="showConcavity">
+                                <span class="toggle-copy">
+                                    <span class="toggle-title">Analyser la concavité</span>
+                                    <span class="toggle-subtitle">Tracer f''(x) & points d'inflexion</span>
+                                </span>
+                                <input type="checkbox" id="showConcavity">
+                                <span class="switch" aria-hidden="true"></span>
+                            </label>
+                            <label class="derivative-toggle" id="keyPointsToggle"
+                                   for="showKeyPoints">
+                                <span class="toggle-copy">
+                                    <span class="toggle-title">Points remarquables</span>
+                                    <span class="toggle-subtitle">Racines f(x)=0 & Intersections f=g</span>
+                                </span>
+                                <input type="checkbox" id="showKeyPoints">
+                                <span class="switch" aria-hidden="true"></span>
+                            </label>
+                            <label class="derivative-toggle" id="tangentToggle"
+                                   for="showTangent">
+                                <span class="toggle-copy">
+                                    <span class="toggle-title">Droite tangente</span>
+                                    <span class="toggle-subtitle">Tangente à f(x) au point x</span>
+                                </span>
+                                <input type="checkbox" id="showTangent">
+                                <span class="switch" aria-hidden="true"></span>
+                            </label>
+                        </div>
+                    </details>
+
+                    <details class="sidebar-accordion advanced-accordion" id="advancedSettingsAccordion">
+                        <summary class="sidebar-accordion-summary">
+                            <span>Paramètres avancés</span>
+                            <span class="sidebar-accordion-meta">
+                                <span class="accordion-count" id="advancedActiveCount" hidden></span>
+                                <span class="accordion-chevron" aria-hidden="true">⌄</span>
+                            </span>
+                        </summary>
+                        <div class="sidebar-accordion-content advanced-settings-content">
+                            <div class="y-axis-control">
+                                <div class="y-axis-control-heading">
+                                    <span class="control-setting-label">Axe Y</span>
+                                    <button class="auto-bounds-button is-active" id="yAxisModeToggle"
+                                            type="button" aria-pressed="true">Auto</button>
+                                </div>
+                                <div class="y-axis-bound-grid" id="yAxisBounds" hidden>
+                                    <div class="input-group">
+                                        <label for="ymin">Y minimum</label>
+                                        <input type="number" id="ymin" value="-10" step="any" disabled>
+                                    </div>
+                                    <div class="input-group">
+                                        <label for="ymax">Y maximum</label>
+                                        <input type="number" id="ymax" value="10" step="any" disabled>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="control-setting-row">
+                                <span class="control-setting-label">Mode d'angle</span>
+                                <div class="angle-mode-toggle" role="group" aria-label="Mode d'angle">
+                                    <button class="angle-mode-button is-active" type="button"
+                                            data-angle="rad" aria-pressed="true">RAD</button>
+                                    <button class="angle-mode-button" type="button"
+                                            data-angle="deg" aria-pressed="false">DEG</button>
+                                </div>
+                            </div>
+                            <section class="integration-controls" aria-label="Bornes d'intégration">
+                                <div class="integration-heading">
+                                    <span class="control-setting-label">Bornes d'intégration</span>
+                                    <button class="auto-bounds-button is-active" id="integrationAutoBtn"
+                                            type="button" aria-pressed="true">Auto (= vue)</button>
+                                </div>
+                                <div class="integration-bound-grid">
+                                    <div class="input-group">
+                                        <label for="intMin">x₁</label>
+                                        <input type="number" id="intMin" value="-10" step="any" disabled>
+                                    </div>
+                                    <div class="input-group">
+                                        <label for="intMax">x₂</label>
+                                        <input type="number" id="intMax" value="10" step="any" disabled>
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
+                    </details>
+                </div>
+
+                <section class="sequence-mode-content" id="sequenceModeContent"
+                         aria-label="Calcul de suites" hidden>
+                    <div class="panel-heading compact-panel-heading">
+                        <h2>Suite numérique</h2>
+                    </div>
+                    <label class="field-label" for="sequenceExpr">Expression de la suite</label>
+                    <div class="expression-input-row sequence-expression-row">
+                        <div class="expression-input sequence-expression">
+                            <span class="expression-prefix" id="sequenceExpressionPrefix">uₙ =</span>
+                            <input type="text" id="sequenceExpr" placeholder="ex: 1/n"
+                                   autocomplete="off" spellcheck="false" maxlength="255">
+                        </div>
+                        <button class="keypad-toggle" id="sequenceKeypadToggle" type="button"
+                                aria-label="Clavier mathématique" title="Clavier mathématique"
+                                aria-expanded="false" aria-controls="mathKeyboard">
+                            <svg class="keypad-icon" viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="1.7"
+                                 stroke-linecap="round" stroke-linejoin="round"
+                                 aria-hidden="true">
+                                <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                                <path d="M6.5 9h1M10 9h1M13.5 9h1M17 9h1M6.5 12h1M10 12h1M13.5 12h1M17 12h1M8 15h8"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <span id="sequenceKeyboardSlot" hidden></span>
+                    <div class="sequence-type-switch" id="sequenceTypeSwitch" role="group"
+                         aria-label="Type de suite">
+                        <button class="sequence-type-button is-active" type="button"
+                                data-sequence-type="explicit" aria-pressed="true">
+                            Explicite
+                        </button>
+                        <button class="sequence-type-button" type="button"
+                                data-sequence-type="recursive" aria-pressed="false">
+                            Récurrente
+                        </button>
+                    </div>
+                    <p class="sequence-type-description" id="sequenceTypeDescription">
+                        uₙ = f(n)
+                    </p>
+                    <div class="sequence-input-grid">
+                        <div class="input-group" id="sequenceNminGroup">
+                            <label for="sequenceNmin">n minimum</label>
+                            <input type="number" id="sequenceNmin" value="0" step="1">
+                        </div>
+                        <div class="input-group">
+                            <label for="sequenceNmax">n maximum</label>
+                            <input type="number" id="sequenceNmax" value="20" step="1">
+                        </div>
+                        <div class="input-group">
+                            <label for="sequenceEvalN">Évaluer pour n =</label>
+                            <input type="number" id="sequenceEvalN" value="5" step="1">
+                        </div>
+                        <div class="input-group" id="sequenceU0Group" hidden>
+                            <label for="sequenceU0">Valeur initiale u₀</label>
+                            <input type="number" id="sequenceU0" value="0" step="any">
+                        </div>
+                    </div>
+                    <button class="plot-button" id="sequencePlotButton" type="button">
+                        <span>Calculer la suite</span><span aria-hidden="true">↗</span>
+                    </button>
+                    <p class="sequence-status" id="sequenceStatus" role="status" aria-live="polite"></p>
+                    <div class="sequence-terms-panel">
+                        <div class="sequence-terms-heading">
+                            <span>Termes calculés</span>
+                            <span id="sequenceTermCount">0</span>
+                        </div>
+                        <div class="sequence-table-wrap">
+                            <table class="sequence-table">
+                                <thead><tr><th>n</th><th>uₙ</th></tr></thead>
+                                <tbody id="sequenceTermsBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <details class="sidebar-accordion examples-accordion" id="examplesAccordion">
+                    <summary class="sidebar-accordion-summary">
+                        <span>Exemples & Historique</span>
+                        <span class="sidebar-accordion-meta">
+                            <span class="accordion-count" id="historyCount" hidden></span>
+                            <span class="accordion-chevron" aria-hidden="true">⌄</span>
+                        </span>
+                    </summary>
+                    <div class="sidebar-accordion-content examples-content">
+                        <div id="functionExamplesContent">
+                            <div class="expression-history" id="expressionHistory" hidden>
+                                <div class="expression-history-heading">
+                                    <span>Récents</span>
+                                    <button id="clearHistoryButton" type="button">Effacer</button>
+                                </div>
+                                <div class="expression-history-chips" id="historyChips"></div>
+                                <p class="expression-history-status" id="historyStatus"
+                                   role="status" aria-live="polite"></p>
+                            </div>
+                            <div class="presets">
+                                <button class="preset" type="button" data-fn="sin(x) * x"><span>sin(x) · x</span><span>↗</span></button>
+                                <button class="preset" type="button" data-fn="x^3 - 3*x"><span>x³ − 3x</span><span>↗</span></button>
+                                <button class="preset" type="button" data-fn="cos(x) / (1 + x^2)"><span>cos(x) / (1 + x²)</span><span>↗</span></button>
+                                <button class="preset" type="button" data-fn="tan(x)"><span>tan(x)</span><span>↗</span></button>
+                                <button class="preset" type="button" data-fn="exp(-0.2*x) * sin(3*x)"><span>Onde amortie</span><span>↗</span></button>
+                            </div>
+                        </div>
+                        <div class="sequence-presets" id="sequenceExamplesContent"
+                             aria-label="Exemples de suites" hidden>
+                            <span class="sequence-presets-title">Exemples rapides</span>
+                            <button class="sequence-preset" type="button"
+                                    data-sequence-preset="inverse">1 / (n + 1)</button>
+                            <button class="sequence-preset" type="button"
+                                    data-sequence-preset="alternating">(-1)^n / (n + 1)</button>
+                            <button class="sequence-preset" type="button"
+                                    data-sequence-preset="recursive">0.5*u + 2, u₀ = 0</button>
+                        </div>
+                    </div>
+                </details>
+                <div class="math-keyboard" id="mathKeyboard" hidden>
+                    <div class="key-group">
+                        <span class="key-group-title">Variables & constantes</span>
+                        <div class="key-grid key-grid-three">
+                            <button type="button" class="math-key" data-insert-variable>x</button>
+                            <button type="button" class="math-key" data-insert="pi">π</button>
+                            <button type="button" class="math-key" data-insert="e">e</button>
+                        </div>
+                    </div>
+                    <div class="key-group">
+                        <span class="key-group-title">Opérateurs</span>
+                        <div class="key-grid">
+                            <button type="button" class="math-key" data-insert="+">+</button>
+                            <button type="button" class="math-key" data-insert="-">−</button>
+                            <button type="button" class="math-key" data-insert="*">×</button>
+                            <button type="button" class="math-key" data-insert="/">÷</button>
+                            <button type="button" class="math-key" data-insert="^">^</button>
+                            <button type="button" class="math-key" data-insert="(">(</button>
+                            <button type="button" class="math-key" data-insert=")">)</button>
+                            <button type="button" class="math-key" data-insert=".">.</button>
+                        </div>
+                    </div>
+                    <div class="key-group">
+                        <span class="key-group-title">Fonctions</span>
+                        <div class="key-grid">
+                            <button type="button" class="math-key function-key" data-insert="sin()" data-caret="4">sin</button>
+                            <button type="button" class="math-key function-key" data-insert="cos()" data-caret="4">cos</button>
+                            <button type="button" class="math-key function-key" data-insert="tan()" data-caret="4">tan</button>
+                            <button type="button" class="math-key function-key" data-insert="sqrt()" data-caret="5">√</button>
+                            <button type="button" class="math-key function-key" data-insert="abs()" data-caret="4">abs</button>
+                            <button type="button" class="math-key function-key" data-insert="ln()" data-caret="3">ln</button>
+                            <button type="button" class="math-key function-key" data-insert="log()" data-caret="4">log</button>
+                            <button type="button" class="math-key function-key" data-insert="exp()" data-caret="4">exp</button>
+                        </div>
+                    </div>
+                    <div class="key-grid keypad-controls">
+                        <button type="button" class="math-key utility-key" data-key-action="backspace" aria-label="Retour arrière">⌫</button>
+                        <button type="button" class="math-key utility-key" data-key-action="clear">C</button>
+                        <button type="button" class="math-key plot-key" data-key-action="plot">= Tracer</button>
+                    </div>
+                </div>
+            </aside>
+
+            <section class="graph-panel" aria-label="Graphe de la fonction">
+                <div class="graph-heading">
+                    <div class="graph-heading-title">
+                        <span class="eyebrow">VISUALISATION</span>
+                        <h2><span id="graphTitle">Graphe</span> <span class="live-mark"></span></h2>
+                    </div>
+                    <div class="graph-toolbar">
+                        <div class="graph-mode-switch" id="graphModeSwitch" role="group"
+                             aria-label="Fonctions affichées" hidden>
+                            <button class="graph-mode-button" type="button" data-mode="f"
+                                    aria-pressed="false">f(x)</button>
+                            <button class="graph-mode-button" type="button" data-mode="g"
+                                    aria-pressed="false">g(x)</button>
+                            <button class="graph-mode-button is-active" type="button" data-mode="both"
+                                    aria-pressed="true">f & g</button>
+                        </div>
+                        <div class="graph-actions">
+                            <button id="valuesTableBtn" class="secondary-btn" type="button"
+                                    aria-haspopup="dialog" aria-controls="valuesDialog">Tableau</button>
+                            <button id="resetBtn" class="secondary-btn" type="button">
+                                <span aria-hidden="true">⟳</span> Réinitialiser
+                            </button>
+                            <button id="fullscreenBtn" class="secondary-btn" type="button"
+                                    aria-pressed="false" title="Plein écran">⛶ Plein écran</button>
+                            <details class="graph-menu" id="displayMenu">
+                                <summary class="graph-menu-summary">Affichage <span aria-hidden="true">▾</span></summary>
+                                <div class="graph-menu-popover">
+                                    <button id="gridToggle" class="secondary-btn graph-toggle is-active"
+                                            type="button" aria-pressed="true">Grille</button>
+                                    <button id="integralToggle" class="secondary-btn graph-toggle is-active"
+                                            type="button" aria-pressed="true">Aire ∫</button>
+                                </div>
+                            </details>
+                            <details class="graph-menu" id="exportMenu">
+                                <summary class="graph-menu-summary">Exporter <span aria-hidden="true">▾</span></summary>
+                                <div class="graph-menu-popover">
+                                    <button id="exportBtn" class="secondary-btn export-button" type="button">
+                                        <span aria-hidden="true">↓</span> Exporter PNG
+                                    </button>
+                                    <button id="exportCsvBtn" class="secondary-btn" type="button">
+                                        Exporter CSV
+                                    </button>
+                                    <button id="shareBtn" class="secondary-btn" type="button">
+                                        Partager le lien
+                                    </button>
+                                </div>
+                            </details>
+                        </div>
+                    </div>
+                </div>
+                <p class="graph-action-status" id="graphActionStatus"
+                   role="status" aria-live="polite"></p>
+
+                <div class="result-bar" id="resultBar">
+                    <div class="result-row function-results-row" id="functionResultsRow">
+                        <span class="result-item function-result-item"><span class="result-label">f(x)</span><strong id="fResult">—</strong></span>
+                        <span class="result-item function-result-item"><span class="result-label">f'(x)</span><strong id="derivativeResult">—</strong></span>
+                        <span class="result-item concavity-result function-result-item">
+                            <span class="result-label">f''(x)</span>
+                            <strong id="secondDerivativeResult">—</strong>
+                            <span class="concavity-badge" id="concavityBadge">—</span>
+                        </span>
+                        <span class="result-item tangent-result-item function-result-item is-hidden"
+                              id="tangentResultItem">
+                            <span class="result-label">Tangente en x₀</span>
+                            <strong id="tangentResult"></strong>
+                        </span>
+                        <span class="result-item integral-result function-result-item"><span class="result-label">∫ f(x) dx</span><strong id="integralResult">—</strong></span>
+                    </div>
+                    <div class="result-row g-results-row" id="gResultsRow" hidden>
+                        <span class="result-item g-result function-result-item is-hidden" id="gResultItem">
+                            <span class="result-label">g(x)</span><strong id="gResult">...</strong>
+                        </span>
+                        <span class="result-item g-result function-result-item is-hidden" id="gDerivativeResultItem">
+                            <span class="result-label">g'(x)</span><strong id="gDerivativeResult"></strong>
+                        </span>
+                        <span class="result-item g-result function-result-item is-hidden" id="gIntegralResultItem">
+                            <span class="result-label">∫ g(x) dx</span><strong id="gIntegralResult"></strong>
+                        </span>
+                    </div>
+                    <div class="result-row sequence-results-row" id="sequenceResultsRow" hidden>
+                        <span class="result-item sequence-result-item">
+                            <span class="result-label">u<sub id="sequenceEvalIndex">5</sub></span>
+                            <strong id="sequenceEvalValue">—</strong>
+                        </span>
+                        <span class="result-item sequence-result-item">
+                            <span class="result-label" id="sequenceLastLabel">Dernier terme</span>
+                            <strong id="sequenceLastValue">—</strong>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="canvas-wrapper">
+                    <canvas id="graph" width="900" height="480" aria-label="Graphe interactif de la fonction"></canvas>
+                    <div class="canvas-zoom-controls" aria-label="Contrôles du zoom">
+                        <button id="zoomInBtn" type="button" aria-label="Zoom avant" title="Zoom avant">+</button>
+                        <button id="zoomOutBtn" type="button" aria-label="Zoom arrière" title="Zoom arrière">−</button>
+                    </div>
+                    <div class="graph-tooltip" id="graphTooltip" role="status" aria-live="polite"></div>
+                    <div class="canvas-loading" id="canvasLoading" aria-live="polite">
+                        <span class="loading-spinner" aria-hidden="true"></span>
+                        <span>Calcul du graphe...</span>
+                    </div>
+                </div>
+                <div class="graph-footer">
+                    <div class="legend">
+                        <span class="f-legend"><i class="legend-line function-line"></i> f(x)</span>
+                        <span class="f-derivative-legend derivative-legend">
+                            <i class="legend-line derivative-line"></i> f'(x)
+                        </span>
+                        <span class="g-legend is-hidden"><i class="legend-line g-line"></i> g(x)</span>
+                        <span class="g-derivative-legend is-hidden">
+                            <i class="legend-line g-derivative-line"></i> g'(x)
+                        </span>
+                        <span class="concavity-legend is-hidden" id="concavityLegend">
+                            <i class="legend-line concavity-line"></i> f''(x) / Inflexion
+                        </span>
+                        <span class="sequence-legend" id="sequenceLegend" hidden>
+                            <i class="legend-line sequence-line"></i> uₙ
+                        </span>
+                    </div>
+                    <span class="graph-hint">Molette ou pincement pour zoomer <span>·</span> Glisser pour déplacer</span>
+                </div>
+            </section>
+        </main>
+
+        <footer class="app-footer" aria-label="Pied de page de C-Math Plotter">
+            <div class="footer-grid">
+                <div class="footer-col footer-brand-col">
+                    <a class="footer-brand" href="./" aria-label="C-Math Plotter — Accueil">
+                        <img class="footer-brand-icon" src="favicon.jpeg?v=3" alt="" width="28" height="28" loading="lazy">
+                        <span>C-Math Plotter</span>
+                    </a>
+                    <p class="footer-tagline">Calculatrice graphique et traceur de fonctions mathématiques et suites en ligne, propulsé par un moteur C natif.</p>
+                </div>
+
+                <nav class="footer-col" aria-label="Navigation du pied de page">
+                    <h3 class="footer-col-title">Produit</h3>
+                    <ul class="footer-link-list">
+                        <li><a class="footer-link" href="./">Accueil</a></li>
+                        <li><button class="footer-link-btn" id="footerGuideBtn" type="button" aria-haspopup="dialog" aria-controls="guideDialog">Guide &amp; Manuel</button></li>
+                        <li><button class="footer-link-btn" id="footerValuesBtn" type="button" aria-haspopup="dialog" aria-controls="valuesDialog">Tableau de valeurs</button></li>
+                    </ul>
+                </nav>
+
+                <div class="footer-col">
+                    <h3 class="footer-col-title">Outils</h3>
+                    <ul class="footer-link-list">
+                        <li><button class="footer-link-btn footer-feature" type="button" data-footer-action="function">Fonctions f(x) &amp; g(x)</button></li>
+                        <li><button class="footer-link-btn footer-feature" type="button" data-footer-action="sequence">Suites numériques uₙ</button></li>
+                        <li><button class="footer-link-btn footer-feature" type="button" data-footer-action="export-png">Exporter PNG</button></li>
+                        <li><button class="footer-link-btn footer-feature" type="button" data-footer-action="export-csv">Exporter CSV</button></li>
+                    </ul>
+                </div>
+
+                <div class="footer-col">
+                    <h3 class="footer-col-title">Analyse</h3>
+                    <ul class="footer-link-list">
+                        <li><button class="footer-link-btn footer-feature" type="button" data-footer-action="derivative">Dérivées f'(x)</button></li>
+                        <li><button class="footer-link-btn footer-feature" type="button" data-footer-action="integral">Intégrales ∫</button></li>
+                        <li><button class="footer-link-btn footer-feature" type="button" data-footer-action="tangent">Tangente en x₀</button></li>
+                        <li><button class="footer-link-btn footer-feature" type="button" data-footer-action="concavity">Concavité &amp; inflexion</button></li>
+                    </ul>
+                </div>
+
+                <div class="footer-col">
+                    <h3 class="footer-col-title">Contact</h3>
+                    <ul class="footer-link-list">
+                        <li><a class="footer-link" href="mailto:c.math.plotter@gmail.com">c.math.plotter@<wbr>gmail.com</a></li>
+                        <li><a class="footer-link" href="https://github.com" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+                        <li><span class="footer-text-item">Version <span class="footer-badge">v2.2.0</span></span></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="footer-bottom-bar">
+                <p class="footer-copy">© 2026 C-Math Plotter. Tous droits réservés.</p>
+                <p class="footer-build-info">Build v2.2.0 <span aria-hidden="true">·</span> Moteur C natif</p>
+            </div>
+
+            <button class="footer-top-btn" id="footerTopBtn" type="button" aria-label="Retour en haut de la page">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            </button>
+        </footer>
+       
+    </div>
+    <script src="script.js?v=22" defer></script>
+</body>
+</html>
