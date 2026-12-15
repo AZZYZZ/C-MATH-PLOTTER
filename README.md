@@ -86,7 +86,7 @@ C-MATH-PLOTTER/
 ├── style.css         # Apple-inspired Light Mode and responsive layout
 ├── script.js         # API client, Canvas rendering, interactions, exports, and persistence
 ├── Dockerfile        # Multi-stage Debian build and minimal runtime image
-├── favicon.jpeg      # Application icon
+├── favicon.png       # Application icon
 └── README.md
 ```
 
@@ -99,7 +99,7 @@ The browser sends `GET /plot` or `GET /sequence` requests to the native C server
 | `GET /` or `GET /index.html` | Serve the application |
 | `GET /style.css` | Serve styles |
 | `GET /script.js` | Serve frontend logic |
-| `GET /favicon.jpeg` or `GET /favicon.ico` | Serve the application icon |
+| `GET /favicon.png` | Serve the application icon |
 | `GET /health` | Return `{"status":"ok","engine":"c-native"}` |
 | `GET /plot` | Evaluate a function and return values, derivatives, integral, and sampled points |
 | `GET /sequence` | Evaluate explicit or recursive numeric sequences |

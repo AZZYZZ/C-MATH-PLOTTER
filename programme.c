@@ -1037,10 +1037,9 @@ int main(void) {
             static_filename = "script.js";
             static_content_type = "text/javascript; charset=utf-8";
        
-             } else if (strcmp(request_path, "/favicon.jpeg") == 0 ||
-                   strcmp(request_path, "/favicon.ico") == 0) {
-            static_filename = "favicon.jpeg";
-            static_content_type = "image/jpeg";
+        } else if (strcmp(request_path, "/favicon.png") == 0) {
+            static_filename = "favicon.png";
+            static_content_type = "image/png";
         }
         if (static_filename) {
             const char *cache_control = strcmp(static_filename, "index.html") == 0
