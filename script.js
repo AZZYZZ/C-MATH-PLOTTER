@@ -120,9 +120,11 @@ const clearHistoryButton = document.getElementById("clearHistoryButton");
 const historyCount = document.getElementById("historyCount");
 const functionExamplesContent = document.getElementById("functionExamplesContent");
 const sequenceExamplesContent = document.getElementById("sequenceExamplesContent");
+const langSwitch = document.getElementById("langSwitch");
 
 const initialView = { xmin: -10, xmax: 10 };
 const expressionHistoryStorageKey = "cMathPlotter.recentExpressions";
+const languageStorageKey = "cmath_lang";
 const MAX_EXPRESSION_LENGTH = 255;
 const plotBounds = { left: 58, right: 18, top: 20, bottom: 42 };
 let currentData = null;
@@ -166,6 +168,315 @@ let shareFeedbackTimer = null;
 let valuesTableRequestId = 0;
 let valuesTableTsv = "";
 let autoPlotTimer = null;
+let currentLanguage = "fr";
+
+const uiTranslations = {
+    fr: {
+        undefined: "Indéfini",
+        sequenceDescriptionExplicit: "uₙ = f(n)",
+        sequenceDescriptionRecursive: "uₙ₊₁ = f(uₙ), à partir de u₀",
+        sequenceIndexError: "Vérifiez les indices (maximum 500 termes).",
+        sequenceCalculationError: "Impossible de calculer la suite. Vérifiez l'expression et le serveur.",
+        historyLoadError: "Impossible de charger l’historique.",
+        historySaveError: "Historique non enregistré sur ce navigateur.",
+        historyClearError: "Impossible d’effacer l’historique enregistré.",
+        invalidValues: "Vérifiez les valeurs saisies",
+        serverError: "Erreur : démarrez server.exe puis réessayez",
+        shareMissingExpression: "Saisissez une expression avant de la partager.",
+        share: "Partager",
+        copied: "Copié ✓",
+        clipboardError: "Copie impossible. Vérifiez les permissions du presse-papiers.",
+        exportMissingData: "Tracez une fonction avant d’exporter les données.",
+        exportDone: "Export CSV téléchargé.",
+        exportError: "Export CSV impossible dans ce navigateur.",
+        valuesInvalid: "Vérifiez l'expression, les bornes et le pas (minimum 0,01).",
+        valuesLoading: "Calcul des valeurs…",
+        valuesError: "Impossible de générer le tableau. Vérifiez le serveur et réessayez.",
+        valuesCopied: "Tableau copié.",
+        valuesResetHint: "Générez pour actualiser le tableau.",
+        valuesLimit: "200 valeurs affichées (limite atteinte).",
+        valuesCount: count => `${count} valeur${count > 1 ? "s" : ""} affichée${count > 1 ? "s" : ""}.`,
+        characterLimit: limit => `Limite : ${limit} caractères`,
+        fullscreen: "Plein écran",
+        exitFullscreen: "Quitter le plein écran",
+        convex: "Convexe (∪)",
+        concave: "Concave (∩)",
+        inflection: "Inflexion / Linéaire",
+        manual: "Manuel",
+        sequenceMode: "Suite numérique",
+        functionMode: "Fonction f(x)",
+        graph: "Graphe",
+        showInspector: "Afficher l’inspecteur",
+        hideInspector: "Masquer l’inspecteur"
+    },
+    en: {
+        undefined: "Undefined",
+        sequenceDescriptionExplicit: "uₙ = f(n)",
+        sequenceDescriptionRecursive: "uₙ₊₁ = f(uₙ), starting from u₀",
+        sequenceIndexError: "Check the indices (maximum 500 terms).",
+        sequenceCalculationError: "Unable to calculate the sequence. Check the expression and server.",
+        historyLoadError: "Unable to load history.",
+        historySaveError: "History could not be saved in this browser.",
+        historyClearError: "Unable to clear saved history.",
+        invalidValues: "Check the entered values",
+        serverError: "Error: start server.exe and try again",
+        shareMissingExpression: "Enter an expression before sharing it.",
+        share: "Share",
+        copied: "Copied ✓",
+        clipboardError: "Copy failed. Check clipboard permissions.",
+        exportMissingData: "Plot a function before exporting data.",
+        exportDone: "CSV export downloaded.",
+        exportError: "CSV export failed in this browser.",
+        valuesInvalid: "Check the expression, bounds, and step (minimum 0.01).",
+        valuesLoading: "Calculating values…",
+        valuesError: "Unable to generate the table. Check the server and try again.",
+        valuesCopied: "Table copied.",
+        valuesResetHint: "Generate to refresh the table.",
+        valuesLimit: "200 values shown (limit reached).",
+        valuesCount: count => `${count} value${count === 1 ? "" : "s"} shown.`,
+        characterLimit: limit => `Limit: ${limit} characters`,
+        fullscreen: "Fullscreen",
+        exitFullscreen: "Exit fullscreen",
+        convex: "Convex (∪)",
+        concave: "Concave (∩)",
+        inflection: "Inflection / Linear",
+        manual: "Manual",
+        sequenceMode: "Numeric sequence",
+        functionMode: "Function f(x)",
+        graph: "Graph",
+        showInspector: "Show inspector",
+        hideInspector: "Hide inspector"
+    }
+};
+
+const staticTextTranslations = {
+    "MANUEL D'UTILISATION": "USER GUIDE",
+    "Guide complet de C-Math Plotter": "Complete C-Math Plotter Guide",
+    "ANALYSE NUMÉRIQUE": "NUMERICAL ANALYSIS",
+    "Tableau de valeurs": "Table of values",
+    "Fonctions f(x)": "Functions f(x)",
+    "Suites (uₙ)": "Sequences (uₙ)",
+    "Tableau": "Table",
+    "Affichage": "Display",
+    "Exporter": "Export",
+    "Grille": "Grid",
+    "Aire ∫": "Area ∫",
+    "Exporter PNG": "Export PNG",
+    "Exporter CSV": "Export CSV",
+    "Partager le lien": "Share link",
+    "Réinitialiser": "Reset",
+    "Guide": "Guide",
+    "Fonction f(x)": "Function f(x)",
+    "Expression": "Expression",
+    "Ajouter g(x)": "Add g(x)",
+    "Paramètres (a, b)": "Parameters (a, b)",
+    "Paramètres dynamiques": "Dynamic parameters",
+    "Calculer & tracer": "Calculate & plot",
+    "Analyse & Courbes": "Analysis & Curves",
+    "Afficher la dérivée": "Show derivative",
+    "Tracer f'(x) en violet": "Plot f'(x) in purple",
+    "Afficher la dérivée de g": "Show g derivative",
+    "Tracer g'(x) en pointillés": "Plot g'(x) with dashes",
+    "Analyser la concavité": "Analyze concavity",
+    "Tracer f''(x) & points d'inflexion": "Plot f''(x) & inflection points",
+    "Points remarquables": "Key points",
+    "Racines f(x)=0 & Intersections f=g": "Roots f(x)=0 & intersections f=g",
+    "Droite tangente": "Tangent line",
+    "Tangente à f(x) au point x": "Tangent to f(x) at x",
+    "Paramètres avancés": "Advanced settings",
+    "Axe Y": "Y-axis",
+    "Mode d'angle": "Angle mode",
+    "Bornes d'intégration": "Integration bounds",
+    "Auto (= vue)": "Auto (= view)",
+    "Expression de la suite": "Sequence expression",
+    "Explicite": "Explicit",
+    "Récurrente": "Recursive",
+    "n minimum": "Minimum n",
+    "n maximum": "Maximum n",
+    "Évaluer pour n =": "Evaluate at n =",
+    "Valeur initiale u₀": "Initial value u₀",
+    "Calculer la suite": "Calculate sequence",
+    "Termes calculés": "Calculated terms",
+    "Exemples & Historique": "Examples & History",
+    "Récents": "Recent",
+    "Effacer": "Clear",
+    "Onde amortie": "Damped wave",
+    "Exemples rapides": "Quick examples",
+    "Variables & constantes": "Variables & constants",
+    "Opérateurs": "Operators",
+    "Fonctions": "Functions",
+    "= Tracer": "= Plot",
+    "Tangente en x₀": "Tangent at x₀",
+    "Dernier terme": "Last term",
+    "Calcul du graphe...": "Calculating graph...",
+    "f''(x) / Inflexion": "f''(x) / Inflection",
+    "Molette ou pincement pour zoomer": "Scroll or pinch to zoom",
+    "Glisser pour déplacer": "Drag to pan",
+    "Produit": "Product",
+    "Accueil": "Home",
+    "Guide & Manuel": "Guide & Manual",
+    "Outils": "Tools",
+    "Fonctions f(x) & g(x)": "Functions f(x) & g(x)",
+    "Suites numériques uₙ": "Numeric sequences uₙ",
+    "Analyse": "Analysis",
+    "Dérivées f'(x)": "Derivatives f'(x)",
+    "Intégrales ∫": "Integrals ∫",
+    "Concavité & inflexion": "Concavity & inflection",
+    "Contact": "Contact",
+    "Tous droits réservés.": "All rights reserved.",
+    "© 2026 C-Math Plotter. Tous droits réservés.": "© 2026 C-Math Plotter. All rights reserved.",
+    "Calculatrice graphique et traceur de fonctions mathématiques et suites en ligne, propulsé par un moteur C natif.": "Online graphing calculator and plotter for mathematical functions and sequences, powered by a native C engine.",
+    "Moteur C natif": "Native C engine",
+    "Y minimum": "Y minimum",
+    "Y maximum": "Y maximum",
+    "Début": "Start",
+    "Fin": "End",
+    "Pas (Δx)": "Step (Δx)",
+    "Générer": "Generate",
+    "Copier": "Copy",
+    "Impossible de charger l’historique.": "Unable to load history.",
+    "Historique non enregistré sur ce navigateur.": "History could not be saved in this browser.",
+    "Impossible d’effacer l’historique enregistré.": "Unable to clear saved history.",
+    "Vérifiez les indices (maximum 500 termes).": "Check the indices (maximum 500 terms).",
+    "Impossible de calculer la suite. Vérifiez l'expression et le serveur.": "Unable to calculate the sequence. Check the expression and server.",
+    "Vérifiez les valeurs saisies": "Check the entered values",
+    "Erreur : démarrez server.exe puis réessayez": "Error: start server.exe and try again",
+    "Saisissez une expression avant de la partager.": "Enter an expression before sharing it.",
+    "Copié ✓": "Copied ✓",
+    "Copie impossible. Vérifiez les permissions du presse-papiers.": "Copy failed. Check clipboard permissions.",
+    "Tracez une fonction avant d’exporter les données.": "Plot a function before exporting data.",
+    "Export CSV téléchargé.": "CSV export downloaded.",
+    "Export CSV impossible dans ce navigateur.": "CSV export failed in this browser.",
+    "Vérifiez l'expression, les bornes et le pas (minimum 0,01).": "Check the expression, bounds, and step (minimum 0.01).",
+    "Calcul des valeurs…": "Calculating values…",
+    "Impossible de générer le tableau. Vérifiez le serveur et réessayez.": "Unable to generate the table. Check the server and try again.",
+    "Tableau copié.": "Table copied.",
+    "Générez pour actualiser le tableau.": "Generate to refresh the table.",
+    "200 valeurs affichées (limite atteinte).": "200 values shown (limit reached).",
+    "Plein écran": "Fullscreen",
+    "Quitter le plein écran": "Exit fullscreen",
+    "Indéfini": "Undefined",
+    "Convexe (∪)": "Convex (∪)",
+    "Concave (∩)": "Concave (∩)",
+    "Inflexion / Linéaire": "Inflection / Linear"
+};
+
+const attributeTranslations = {
+    "C-Math Plotter home": "C-Math Plotter home",
+    "Moteur actif": "Engine active",
+    "Mode de calcul": "Calculation mode",
+    "Clavier mathématique": "Math keyboard",
+    "Retirer g(x)": "Remove g(x)",
+    "Évaluer f(x) pour x": "Evaluate f(x) at x",
+    "Type de suite": "Sequence type",
+    "Calcul de suites": "Sequence calculation",
+    "Exemples de suites": "Sequence examples",
+    "Expression mathématique": "Mathematical expression",
+    "Fonctions affichées": "Displayed functions",
+    "Graphe interactif de la fonction": "Interactive function graph",
+    "Contrôles du zoom": "Zoom controls",
+    "Zoom avant": "Zoom in",
+    "Zoom arrière": "Zoom out",
+    "Pied de page de C-Math Plotter": "C-Math Plotter footer",
+    "Navigation du pied de page": "Footer navigation",
+    "C-Math Plotter — Accueil": "C-Math Plotter — Home",
+    "Retour en haut de la page": "Back to top",
+    "Fermer le guide": "Close guide",
+    "Fermer le tableau": "Close table",
+    "Langue": "Language",
+    "Expression g(x)": "Expression g(x)",
+    "Plein écran": "Fullscreen",
+    "Retour arrière": "Backspace",
+    "Graphe de la fonction": "Function graph",
+    "ex: sin(x) * x": "e.g. sin(x) * x",
+    "ex: cos(x) + 1": "e.g. cos(x) + 1",
+    "ex: 1/n": "e.g. 1/n"
+};
+
+function t(key) {
+    return uiTranslations[currentLanguage][key] ??
+        uiTranslations.fr[key] ??
+        key;
+}
+
+function replaceTranslatedTextNode(node, text) {
+    const normalized = node.nodeValue.trim();
+    if (!normalized) return;
+    const frenchEntry = Object.entries(staticTextTranslations)
+        .find(([french, english]) => french === normalized || english === normalized);
+    if (frenchEntry) {
+        const [french, english] = frenchEntry;
+        node.nodeValue = node.nodeValue.replace(
+            normalized,
+            currentLanguage === "en" ? english : french
+        );
+    }
+}
+
+function applyLanguage() {
+    document.documentElement.lang = currentLanguage;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+        replaceTranslatedTextNode(node);
+    }
+
+    const attributeNames = ["aria-label", "title", "placeholder"];
+    document.querySelectorAll("[aria-label], [title], [placeholder]").forEach(element => {
+        attributeNames.forEach(attribute => {
+            const value = element.getAttribute(attribute);
+            if (!value) return;
+            const entry = Object.entries(attributeTranslations)
+                .find(([french, english]) => french === value || english === value);
+            if (entry) {
+                const [french, english] = entry;
+                element.setAttribute(attribute, currentLanguage === "en" ? english : french);
+            }
+        });
+    });
+
+    langSwitch.querySelectorAll("[data-lang]").forEach(button => {
+        button.setAttribute("aria-pressed", String(button.dataset.lang === currentLanguage));
+    });
+    const valuesCountMatch = valuesStatus.textContent.match(
+        /^(\d+) valeur(?:s)? affichée(?:s)?\.$/
+    );
+    if (valuesCountMatch && currentLanguage === "en") {
+        valuesStatus.textContent =
+            `${valuesCountMatch[1]} value${valuesCountMatch[1] === "1" ? "" : "s"} shown.`;
+    } else if (/^\d+ values? shown\.$/.test(valuesStatus.textContent) &&
+        currentLanguage === "fr") {
+        const count = valuesStatus.textContent.match(/^(\d+)/)[1];
+        valuesStatus.textContent =
+            `${count} valeur${count > 1 ? "s" : ""} affichée${count > 1 ? "s" : ""}.`;
+    }
+    updateWorkspaceModeUI();
+    updateYAxisModeUI();
+    toggleGraphFullscreen(app.classList.contains("graph-fullscreen"));
+    updateConcavityResult(currentData ? currentData.secondDerivative : null,
+        !currentData);
+    updateTangentResult();
+}
+
+function setLanguage(language) {
+    if (!["fr", "en"].includes(language)) language = "fr";
+    currentLanguage = language;
+    try {
+        localStorage.setItem(languageStorageKey, currentLanguage);
+    } catch (error) {
+        console.error("Unable to save language preference.", error);
+    }
+    applyLanguage();
+}
+
+function scrollToGraphOnMobile() {
+    if (!window.matchMedia("(max-width: 860px)").matches) return;
+    document.querySelector(".graph-panel")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+}
+
 const canvasPalette = {
     canvas: "#FFFFFF",
     text: "#0F172A",
@@ -193,14 +504,14 @@ function scheduleAutoPlot() {
 
 function formatNumber(value, digits = 3) {
     return value === null || !Number.isFinite(Number(value))
-        ? "Indéfini"
+        ? t("undefined")
         : Number(value).toFixed(digits);
 }
 
 function formatXValue(value) {
-    if (value === null || value === undefined) return "Indéfini";
+    if (value === null || value === undefined) return t("undefined");
     const number = Number(value);
-    return Number.isFinite(number) ? number.toString() : "Indéfini";
+    return Number.isFinite(number) ? number.toString() : t("undefined");
 }
 
 function isValidExpression(expression) {
@@ -238,7 +549,7 @@ function updateDisplayModeUI() {
 function updateWorkspaceModeUI() {
     const isSequenceMode = workspaceMode === "sequence";
     document.getElementById("inspectorModeTitle").textContent =
-        isSequenceMode ? "Suite numérique" : "Fonction f(x)";
+        isSequenceMode ? t("sequenceMode") : t("functionMode");
     functionModeContent.hidden = isSequenceMode;
     sequenceModeContent.hidden = !isSequenceMode;
     functionExamplesContent.hidden = isSequenceMode;
@@ -249,7 +560,7 @@ function updateWorkspaceModeUI() {
     sequenceResultsRow.hidden = !isSequenceMode;
     gResultsRow.hidden = isSequenceMode || gExpressionRow.hidden ||
         !gExprInput.value.trim();
-    graphTitle.textContent = isSequenceMode ? "Suite numérique" : "Graphe";
+    graphTitle.textContent = isSequenceMode ? t("sequenceMode") : t("graph");
     sequenceLegend.hidden = !isSequenceMode;
     exportCsvButton.hidden = isSequenceMode;
     valuesTableButton.hidden = isSequenceMode;
@@ -266,7 +577,7 @@ function updateWorkspaceModeUI() {
 }
 
 function updateYAxisModeUI() {
-    yAxisModeToggle.textContent = yAxisAuto ? "Auto" : "Manuel";
+    yAxisModeToggle.textContent = yAxisAuto ? "Auto" : t("manual");
     yAxisModeToggle.classList.toggle("is-active", yAxisAuto);
     yAxisModeToggle.setAttribute("aria-pressed", String(yAxisAuto));
     yAxisBounds.hidden = yAxisAuto;
@@ -348,7 +659,7 @@ function loadExpressionHistory() {
             .filter((expression, index, entries) => entries.indexOf(expression) === index)
             .slice(0, 5);
     } catch (error) {
-        historyStatus.textContent = "Impossible de charger l’historique.";
+        historyStatus.textContent = t("historyLoadError");
         console.error("Unable to load expression history.", error);
     }
     renderExpressionHistory();
@@ -371,7 +682,7 @@ function saveExpressionHistory(expressions) {
         );
         historyStatus.textContent = "";
     } catch (error) {
-        historyStatus.textContent = "Historique non enregistré sur ce navigateur.";
+        historyStatus.textContent = t("historySaveError");
         console.error("Unable to save expression history.", error);
     }
     renderExpressionHistory();
@@ -460,8 +771,8 @@ function setSequenceType(type) {
     const isRecursive = sequenceType === "recursive";
     sequenceExpressionPrefix.textContent = isRecursive ? "uₙ₊₁ =" : "uₙ =";
     sequenceTypeDescription.textContent = isRecursive
-        ? "uₙ₊₁ = f(uₙ), à partir de u₀"
-        : "uₙ = f(n)";
+        ? t("sequenceDescriptionRecursive")
+        : t("sequenceDescriptionExplicit");
     sequenceNminGroup.hidden = isRecursive;
     sequenceU0Group.hidden = !isRecursive;
     sequenceEvalNInput.min = isRecursive ? "0" : "";
@@ -560,7 +871,7 @@ async function fetchSequenceAndPlot(fitView = false) {
         (sequenceType === "explicit" && (nmax < nmin || termCount > 500)) ||
         (sequenceType === "recursive" &&
             (nmax < 0 || nmax > 499 || evalN < 0 || evalN > nmax))) {
-        sequenceStatus.textContent = "Vérifiez les indices (maximum 500 termes).";
+        sequenceStatus.textContent = t("sequenceIndexError");
         setLoading(false);
         return;
     }
@@ -586,7 +897,7 @@ async function fetchSequenceAndPlot(fitView = false) {
     } catch (error) {
         if (requestId !== plotRequestId) return;
         sequenceData = null;
-        sequenceStatus.textContent = "Impossible de calculer la suite. Vérifiez l'expression et le serveur.";
+        sequenceStatus.textContent = t("sequenceCalculationError");
         sequenceEvalValue.textContent = "—";
         sequenceLastValue.textContent = "—";
         sequenceTermsBody.replaceChildren();
@@ -681,18 +992,18 @@ function updateConcavityResult(value, clear = false) {
 
     secondDerivativeResult.textContent = formatNumber(value, 3);
     if (value === null || value === undefined || !Number.isFinite(Number(value))) {
-        concavityBadge.textContent = "Indéfini";
+        concavityBadge.textContent = t("undefined");
         return;
     }
     const secondDerivative = Number(value);
     if (secondDerivative > 1e-6) {
-        concavityBadge.textContent = "Convexe (∪)";
+        concavityBadge.textContent = t("convex");
         concavityBadge.classList.add("is-convex");
     } else if (secondDerivative < -1e-6) {
-        concavityBadge.textContent = "Concave (∩)";
+        concavityBadge.textContent = t("concave");
         concavityBadge.classList.add("is-concave");
     } else {
-        concavityBadge.textContent = "Inflexion / Linéaire";
+        concavityBadge.textContent = t("inflection");
         concavityBadge.classList.add("is-inflection");
     }
 }
@@ -768,7 +1079,7 @@ async function fetchAndPlot(options = null) {
     if (!Number.isFinite(xmin) || !Number.isFinite(xmax) ||
         !Number.isFinite(xmax - xmin) || xmin >= xmax ||
         !Number.isFinite(xval) || !Number.isFinite(intMin) || !Number.isFinite(intMax)) {
-        fResult.textContent = "Vérifiez les valeurs saisies";
+        fResult.textContent = t("invalidValues");
         return;
     }
 
@@ -845,7 +1156,7 @@ async function fetchAndPlot(options = null) {
         drawGraph();
     } catch (error) {
         if (requestId !== plotRequestId) return;
-        fResult.textContent = "Erreur : démarrez server.exe puis réessayez";
+        fResult.textContent = t("serverError");
         derivativeResult.textContent = "—";
         integralResult.textContent = "—";
         updateConcavityResult(null, true);
@@ -1761,8 +2072,10 @@ function toggleGraphFullscreen(force = !app.classList.contains("graph-fullscreen
     graphPanel.classList.toggle("graph-fullscreen", force);
     document.body.classList.toggle("graph-focus-mode", force);
     fullscreenButton.setAttribute("aria-pressed", String(force));
-    fullscreenButton.textContent = force ? "⛶ Quitter" : "⛶ Plein écran";
-    fullscreenButton.title = force ? "Quitter le plein écran" : "Plein écran";
+    fullscreenButton.textContent = force
+        ? `⛶ ${t("exitFullscreen")}`
+        : `⛶ ${t("fullscreen")}`;
+    fullscreenButton.title = force ? t("exitFullscreen") : t("fullscreen");
     window.requestAnimationFrame(() => {
         resizeCanvas();
         if (force) window.scrollTo(0, 0);
@@ -1806,28 +2119,27 @@ function buildShareUrl() {
 async function copyShareUrl() {
     if (!exprInput.value.trim() &&
         (gExpressionRow.hidden || !gExprInput.value.trim())) {
-        graphActionStatus.textContent = "Saisissez une expression avant de la partager.";
+        graphActionStatus.textContent = t("shareMissingExpression");
         return;
     }
     try {
         clearTimeout(shareFeedbackTimer);
-        shareButton.textContent = "Partager";
+        shareButton.textContent = t("share");
         await navigator.clipboard.writeText(buildShareUrl());
-        shareButton.textContent = "Copié ✓";
+        shareButton.textContent = t("copied");
         graphActionStatus.textContent = "";
         shareFeedbackTimer = setTimeout(() => {
-            shareButton.textContent = "Partager";
+            shareButton.textContent = t("share");
         }, 2000);
     } catch (error) {
         console.error("Unable to copy the share URL.", error);
-        graphActionStatus.textContent =
-            "Copie impossible. Vérifiez les permissions du presse-papiers.";
+        graphActionStatus.textContent = t("clipboardError");
     }
 }
 
 function exportCsv() {
     if (!currentData || !Array.isArray(currentData.points)) {
-        graphActionStatus.textContent = "Tracez une fonction avant d’exporter les données.";
+        graphActionStatus.textContent = t("exportMissingData");
         return;
     }
     const hasG = !gExpressionRow.hidden && Boolean(gExprInput.value.trim());
@@ -1861,10 +2173,10 @@ function exportCsv() {
         link.download = "c-math-plotter-data.csv";
         link.click();
         window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-        graphActionStatus.textContent = "Export CSV téléchargé.";
+        graphActionStatus.textContent = t("exportDone");
     } catch (error) {
         console.error("Unable to export CSV data.", error);
-        graphActionStatus.textContent = "Export CSV impossible dans ce navigateur.";
+        graphActionStatus.textContent = t("exportError");
     }
 }
 
@@ -1943,8 +2255,8 @@ function renderValuesTable(functionSamples, secondFunctionSamples, start, end, s
     valuesTableTsv = rowCount ? tsvRows.join("\n") : "";
     copyValuesButton.disabled = !valuesTableTsv;
     valuesStatus.textContent = truncated
-        ? `200 valeurs affichées (limite atteinte).`
-        : `${rowCount} valeur${rowCount > 1 ? "s" : ""} affichée${rowCount > 1 ? "s" : ""}.`;
+        ? t("valuesLimit")
+        : t("valuesCount")(rowCount);
 }
 
 async function generateValuesTable() {
@@ -1961,7 +2273,7 @@ async function generateValuesTable() {
         valuesTableBody.replaceChildren();
         valuesTableTsv = "";
         copyValuesButton.disabled = true;
-        valuesStatus.textContent = "Vérifiez l'expression, les bornes et le pas (minimum 0,01).";
+        valuesStatus.textContent = t("valuesInvalid");
         return;
     }
 
@@ -1971,7 +2283,7 @@ async function generateValuesTable() {
     valuesTableHead.replaceChildren();
     valuesTableBody.replaceChildren();
     valuesTableTsv = "";
-    valuesStatus.textContent = "Calcul des valeurs…";
+    valuesStatus.textContent = t("valuesLoading");
 
     try {
         const requests = [
@@ -1993,7 +2305,7 @@ async function generateValuesTable() {
     } catch (error) {
         if (requestId !== valuesTableRequestId) return;
         console.error("Unable to generate the values table.", error);
-        valuesStatus.textContent = "Impossible de générer le tableau. Vérifiez le serveur et réessayez.";
+        valuesStatus.textContent = t("valuesError");
     } finally {
         if (requestId === valuesTableRequestId) {
             valuesGenerateButton.disabled = false;
@@ -2005,11 +2317,10 @@ async function copyValuesTable() {
     if (!valuesTableTsv) return;
     try {
         await navigator.clipboard.writeText(valuesTableTsv);
-        valuesStatus.textContent = "Tableau copié.";
+        valuesStatus.textContent = t("valuesCopied");
     } catch (error) {
         console.error("Unable to copy the values table.", error);
-        valuesStatus.textContent =
-            "Copie impossible. Vérifiez les permissions du presse-papiers.";
+        valuesStatus.textContent = t("clipboardError");
     }
 }
 
@@ -2178,7 +2489,7 @@ function insertAtExpressionSelection(text, caretOffset = text.length) {
         input.value.length - (end - start) + text.length > input.maxLength) {
         focusExpression(input);
         input.setSelectionRange(start, end);
-        fResult.textContent = `Limite : ${input.maxLength} caractères`;
+        fResult.textContent = t("characterLimit")(input.maxLength);
         rememberExpressionSelection(input);
         return;
     }
@@ -2399,7 +2710,10 @@ canvas.addEventListener("pointerleave", event => {
     drawGraph();
 });
 
-document.getElementById("plotBtn").addEventListener("click", fetchAndPlot);
+document.getElementById("plotBtn").addEventListener("click", () => {
+    fetchAndPlot();
+    scrollToGraphOnMobile();
+});
 document.getElementById("resetBtn").addEventListener("click", () => {
     if (workspaceMode === "sequence") {
         fetchSequenceAndPlot(true);
@@ -2447,7 +2761,7 @@ valuesDialog.addEventListener("close", () => {
         valuesTableBody.replaceChildren();
         valuesTableTsv = "";
         copyValuesButton.disabled = true;
-        valuesStatus.textContent = "Générez pour actualiser le tableau.";
+        valuesStatus.textContent = t("valuesResetHint");
     });
 });
 valuesGenerateButton.addEventListener("click", generateValuesTable);
@@ -2469,7 +2783,7 @@ clearHistoryButton.addEventListener("click", () => {
         historyStatus.textContent = "";
     } catch (error) {
         console.error("Unable to clear expression history.", error);
-        historyStatus.textContent = "Impossible d’effacer l’historique enregistré.";
+        historyStatus.textContent = t("historyClearError");
     }
     renderExpressionHistory();
 });
@@ -2541,7 +2855,10 @@ sequenceTypeButtons.forEach(button => {
         if (workspaceMode === "sequence") fetchSequenceAndPlot(true);
     });
 });
-sequencePlotButton.addEventListener("click", () => fetchSequenceAndPlot(true));
+sequencePlotButton.addEventListener("click", () => {
+    fetchSequenceAndPlot(true);
+    scrollToGraphOnMobile();
+});
 angleModeButtons.forEach(button => {
     button.addEventListener("click", () => {
         angleMode = button.dataset.angle;
@@ -2618,6 +2935,7 @@ mathKeyboard.querySelectorAll("button").forEach(button => {
         } else if (action === "plot") {
             focusExpression(activeInput, true);
             fetchAndPlot();
+            scrollToGraphOnMobile();
         } else {
             const text = button.hasAttribute("data-insert-variable")
                 ? (workspaceMode === "sequence"
@@ -2636,6 +2954,7 @@ document.querySelectorAll(".preset").forEach(button => {
         exprInput.value = button.dataset.fn;
         rememberExpressionSelection(exprInput);
         fetchAndPlot();
+        scrollToGraphOnMobile();
     });
 });
 document.querySelectorAll(".sequence-preset").forEach(button => {
@@ -2656,6 +2975,7 @@ document.querySelectorAll(".sequence-preset").forEach(button => {
         sequenceEvalNInput.value = "5";
         rememberExpressionSelection(sequenceExprInput);
         if (workspaceMode === "sequence") fetchSequenceAndPlot(true);
+        scrollToGraphOnMobile();
     });
 });
 
@@ -2704,6 +3024,7 @@ function scheduleSequencePlot() {
         input.addEventListener("keydown", event => {
             if (event.key === "Enter" && workspaceMode === "sequence") {
                 fetchSequenceAndPlot(true);
+                scrollToGraphOnMobile();
             }
         });
     });
@@ -2712,11 +3033,17 @@ exprInput.addEventListener("input", () => {
     scheduleAutoPlot();
 });
 exprInput.addEventListener("keydown", event => {
-    if (event.key === "Enter") fetchAndPlot();
+    if (event.key === "Enter") {
+        fetchAndPlot();
+        scrollToGraphOnMobile();
+    }
 });
 [gExprInput, xminInput, xmaxInput, xvalInput].forEach(input => {
     input.addEventListener("keydown", event => {
-        if (event.key === "Enter") fetchAndPlot();
+        if (event.key === "Enter") {
+            fetchAndPlot();
+            scrollToGraphOnMobile();
+        }
     });
 });
 [xminInput, xmaxInput, xvalInput].forEach(input => {
@@ -2728,7 +3055,7 @@ sidebarToggleButton.addEventListener("click", () => {
     sidebarToggleButton.setAttribute("aria-expanded", String(!isCollapsed));
     sidebarToggleButton.setAttribute(
         "aria-label",
-        isCollapsed ? "Afficher l’inspecteur" : "Masquer l’inspecteur"
+        isCollapsed ? t("showInspector") : t("hideInspector")
     );
     window.requestAnimationFrame(resizeCanvas);
 });
@@ -2769,6 +3096,19 @@ updateAnalysisActiveCount();
 updateAdvancedActiveCount();
 loadExpressionHistory();
 restoreSharedGraphState();
+try {
+    const savedLanguage = localStorage.getItem(languageStorageKey);
+    if (savedLanguage === "fr" || savedLanguage === "en") {
+        currentLanguage = savedLanguage;
+    }
+} catch (error) {
+    console.error("Unable to load language preference.", error);
+}
+applyLanguage();
+langSwitch.addEventListener("click", event => {
+    const button = event.target.closest("[data-lang]");
+    if (button) setLanguage(button.dataset.lang);
+});
 
 /* ---------- Pied de page : boutons du footer ---------- */
 (function initFooter() {

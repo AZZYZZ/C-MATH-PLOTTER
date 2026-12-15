@@ -205,6 +205,37 @@ summary {
     min-width: 0;
 }
 
+.lang-switch {
+    height: 36px;
+    display: inline-grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #f8fafc;
+    vertical-align: middle;
+}
+
+.lang-switch button {
+    min-width: 30px;
+    padding: 0 7px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.lang-switch button[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--accent);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
 .secondary-btn,
 .header-button,
 .graph-menu-summary,
@@ -230,11 +261,20 @@ summary {
 .secondary-btn,
 .header-button,
 .graph-menu-summary {
+    box-sizing: border-box;
+    height: 36px;
     min-height: 36px;
     padding: 0 13px;
+    border-radius: 10px;
     font-size: 0.8125rem;
     font-weight: 500;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     white-space: nowrap;
+    vertical-align: middle;
 }
 
 .secondary-btn:hover,
@@ -261,13 +301,22 @@ summary {
 .header-actions .secondary-btn,
 .header-actions .header-button,
 .header-actions .graph-menu-summary {
+    box-sizing: border-box;
     height: 36px;
+    min-height: 36px;
     padding: 0 13px;
     border-color: #e2e8f0;
     border-radius: 10px;
     background: #f8fafc;
     font-size: 0.8125rem;
     font-weight: 500;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    vertical-align: middle;
 }
 
 .header-actions .secondary-btn:hover,
@@ -301,14 +350,17 @@ summary {
     list-style: none;
 }
 
-.graph-menu-summary::-webkit-details-marker,
-.sidebar-accordion-summary::-webkit-details-marker {
+.graph-menu-summary::-webkit-details-marker {
     display: none;
 }
 
 .graph-menu-summary::marker,
 .sidebar-accordion-summary::marker {
     content: "";
+}
+
+.sidebar-accordion-summary::-webkit-details-marker {
+    display: none;
 }
 
 .graph-menu-popover {
@@ -1412,6 +1464,12 @@ input::placeholder {
     font-size: 0.72rem;
 }
 
+.footer-mobile-brand,
+.footer-mobile-email,
+.footer-mobile-copy {
+    display: none;
+}
+
 .footer-copy,
 .footer-build-info {
     margin: 0;
@@ -1601,12 +1659,6 @@ input::placeholder {
         overflow-y: visible;
     }
 
-    .header-actions .secondary-btn,
-    .header-actions .header-button,
-    .header-actions .graph-menu-summary {
-        padding: 0 10px;
-    }
-
     .header-actions .fullscreen-button {
         display: none;
     }
@@ -1660,7 +1712,6 @@ input::placeholder {
     }
 
     .graph-panel {
-        order: -1;
         width: 100%;
         height: 44dvh;
         min-height: 280px;
@@ -1716,7 +1767,51 @@ input::placeholder {
     }
 
     .app-footer {
-        display: none !important;
+        display: block;
+        margin-top: 12px;
+        padding: 0;
+    }
+
+    .footer-grid {
+        display: none;
+    }
+
+    .footer-bottom-bar {
+        max-width: none;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 0;
+        padding: 16px;
+        border-top: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #64748b;
+        font-size: 0.78rem;
+        text-align: center;
+    }
+
+    .footer-mobile-brand,
+    .footer-mobile-email,
+    .footer-mobile-copy {
+        display: inline;
+    }
+
+    .footer-mobile-email {
+        color: inherit;
+        text-decoration: none;
+    }
+
+    .footer-mobile-email:hover {
+        color: var(--accent);
+    }
+
+    .footer-copy,
+    .footer-build-info {
+        display: none;
+    }
+
+    .footer-top-btn {
+        display: none;
     }
 
     .guide-manual-columns {
