@@ -1,121 +1,152 @@
 # C-Math Plotter
 
-An interactive function plotter powered by a cross-platform C math engine.
+> A high-precision scientific graphing and numerical analysis workbench powered by a native C backend and a zero-dependency, Apple-inspired Light Mode web frontend.
 
-[![C](https://img.shields.io/badge/C-00599C?style=for-the-badge&logo=c&logoColor=white)](https://en.cppreference.com/w/c)
-[![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)](https://developer.mozilla.org/docs/Web/HTML)
-[![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)](https://developer.mozilla.org/docs/Web/CSS)
-[![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=111111)](https://developer.mozilla.org/docs/Web/JavaScript)
-[![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
-[![Live Demo](https://img.shields.io/badge/Live_Demo-Visit-46A546?style=for-the-badge)](https://c-math-plotter.onrender.com)
+[![Live Demo](https://img.shields.io/badge/Live-Demo-0A84FF?style=flat-square)](https://c-math-plotter.onrender.com)
+[![Language](https://img.shields.io/badge/Language-C11%20%7C%20Vanilla%20JS-6E6E73?style=flat-square)](#architecture--project-structure)
+[![Version](https://img.shields.io/badge/Version-v2.2.0-6E6E73?style=flat-square)](#overview)
+[![License](https://img.shields.io/badge/License-Unspecified-lightgrey?style=flat-square)](#license)
+[![Live Status](https://img.shields.io/badge/Live-Online-34C759?style=flat-square)](https://c-math-plotter.onrender.com)
 
-## Live Demo
+**[Open the live demo](https://c-math-plotter.onrender.com)**
 
-**[Open C-Math Plotter](https://c-math-plotter.onrender.com)**
-
-The free Render instance may take about 30 seconds to wake up on the first load.
+The free Render instance may take approximately 30 seconds to wake up after inactivity.
 
 ## Overview
 
-C-Math Plotter combines a hand-written recursive-descent math parser in C with a responsive browser-based graphing interface. The C HTTP server serves the frontend and calculates function values without requiring a separate web server.
+C-Math Plotter v2.2.0 combines a hand-written recursive-descent expression parser in C with a responsive Canvas-based interface. The native server evaluates expressions, computes numerical derivatives and integrals, generates sampled curves and sequences, and serves the complete frontend from the same process.
 
-### Key Features
+## Key Features
 
-- Cross-platform HTTP server using Winsock on Windows and POSIX sockets on Linux.
-- Mathematical expression parser with implicit multiplication, such as `2x`, `3sin(x)`, and `(x+1)(x-1)`.
-- Numerical evaluation of `f(x)` and its derivative `f'(x)`.
-- Definite integral computed with composite Simpson's rule.
-- Interactive HiDPI Canvas with zoom, mouse/touch panning, pinch-to-zoom, hover coordinates, a dashed derivative curve, and shaded integral bounds.
-- Optional second function `g(x)` plotted in cyan with its value shown on hover.
-- Collapsible on-screen math keyboard with cursor-aware insertion.
-- PNG graph export, responsive dark dashboard, and backend connection status.
-- Serves the frontend and `/plot` JSON API from the same server.
+### Functions Workbench: $f(x)$ and $g(x)$
+
+- Plot one or two functions with independent $f(x)$ and $g(x)$ expressions.
+- Evaluate $f'(x)$ and $g'(x)$ numerically, including dashed derivative curves.
+- Analyze $f''(x)$, classify local concavity, and estimate inflection points.
+- Compute signed definite integrals with Simpson's rule and visualize the shaded area.
+- Draw the tangent line at the selected $x$ value.
+- Locate roots of $f(x)=0$ and intersections where $f(x)=g(x)$ within the visible range.
+- Configure dynamic parameters $a$ and $b$, RAD/DEG angle modes, and automatic or manual Y bounds.
+- Render the Y-axis linearly; a logarithmic Y-scale mode is not implemented in v2.2.0.
+- Use automatic integration bounds from the current view or set fixed $x_1$ and $x_2$ bounds.
+
+### Numeric Sequences: $(u_n)$
+
+- Evaluate and plot explicit sequences, $u_n=f(n)$.
+- Evaluate and plot recursive sequences, $u_{n+1}=f(u_n)$, from an initial $u_0$.
+- Inspect the evaluated term, final term, and a scrollable term table.
+- Calculate up to 500 terms per request.
+
+### Interactive Canvas and Workbench Tools
+
+- Pan with a mouse or one finger; zoom with the wheel, zoom buttons, or a two-finger pinch.
+- Use native fullscreen mode with a CSS fallback where the Fullscreen API is unavailable.
+- Open the interactive **Tableau de valeurs** / **Table of values** dialog, with a 200-row display limit and clipboard copy.
+- Enter expressions with the built-in virtual math keyboard.
+- Start from presets and reuse up to five recent expressions stored in browser local storage.
+- Export the current graph as PNG or sampled function data as CSV.
+- Copy a shareable URL that restores the expressions, graph settings, analysis toggles, and display mode.
+- Reset the graph view and toggle the grid or shaded integration area.
+
+### Apple-Inspired Light Mode and Bilingual UI
+
+- Sculpted rounded panels, restrained shadows, and a responsive control-first layout.
+- `Inter` and `JetBrains Mono` typography with tabular numerals.
+- Instant French/English switching with the language preference persisted locally.
+- On mobile widths, plotting actions automatically scroll the workbench to the graph.
+
+### Security and Performance
+
+- Native C HTTP server for both static assets and numerical evaluation.
+- Strict request-line, URL-decoding, parameter, expression, and numeric validation.
+- Request-size limits, socket timeouts, bounded output buffers, and a 500-term sequence cap.
+- Security headers including a restrictive Content Security Policy and anti-framing controls.
+- No npm packages, frontend framework, database, or application secrets.
+- The frontend requests Google Fonts for typography but has system-font fallbacks; its JavaScript and CSS are otherwise self-contained.
 
 ## Supported Math Syntax
 
-| Category | Syntax | Example / Notes |
+| Category | Syntax | Examples |
 | --- | --- | --- |
-| Addition | `+` | `x + 2` |
-| Subtraction and unary signs | `-`, unary `+` | `x - 2`, `-x` |
-| Multiplication | `*` or implicit | `2*x`, `2x`, `3sin(x)`, `(x+1)(x-1)` |
-| Division | `/` | `x/2` |
-| Exponentiation | `^` | `x^2`, `2^3` |
+| Operators | `+`, `-`, `*`, `/`, `^` | `x^2 - 3*x + 2` |
+| Implicit multiplication | Adjacent factors | `2x`, `3sin(x)`, `(x+1)(x-1)` |
 | Grouping | `( )` | `(x+1)^2` |
-| Variable | `x`, `X` | The input value at the selected x-coordinate |
-| Constants | `pi`, `e` | π and Euler's number |
-| Trigonometry | `sin(x)`, `cos(x)`, `tan(x)` | Arguments are in radians |
-| Roots and absolute value | `sqrt(x)`, `abs(x)` | Square root and absolute value |
-| Logarithms | `ln(x)`, `log(x)` | Natural logarithm and base-10 logarithm |
-| Exponential | `exp(x)` | e raised to the given expression |
+| Variables | `x`, `n`, `u`, `a`, `b` | `a*sin(b*x)` |
+| Constants | `pi`, `e` | `sin(pi/2)` |
+| Functions | `sin`, `cos`, `tan`, `sqrt`, `abs`, `ln`, `log`, `exp` | `exp(-x)*sin(x)` |
 
-Use parentheses to make grouping and operator precedence explicit.
+The parser accepts case-insensitive variable names and uses lowercase function names. Decimal values use a period. Trigonometric functions use RAD or DEG according to the selected angle mode.
 
-## Architecture & Project Structure
-
-The browser sends expression and graph-range parameters to the C server's `GET /plot` endpoint. The server returns JSON containing the evaluated value, derivative, integral, and sampled graph points. The frontend renders those results on the Canvas. The same server serves `/`, `/style.css`, `/script.js`, and `/favicon.jpeg`; `/favicon.ico` is an alias for the JPEG favicon.
-
-The server listens on the `PORT` environment variable, defaulting to `8080`. When the page is served by the C server, the frontend uses the same-origin `/plot` path. When opened from `file://` or the default VS Code Live Server ports, it falls back to `http://localhost:8080`.
-
-## Security
-
-- The C server validates and bounds API parameters, rejects duplicate query parameters and control characters, and only emits CORS access for the supported local Live Server origins.
-- The frontend uses text-only DOM updates and validates expression lengths and control characters before requests.
-- Responses include a restrictive CSP and browser security headers; API responses are not cached.
-- There are no authentication credentials, database connections, or application secrets in this project. Configuration is limited to the `PORT` environment variable.
+## Architecture and Project Structure
 
 ```text
 C-MATH-PLOTTER/
-├── programme.c   # Math parser, HTTP server, static files, and /plot API
-├── index.html    # Dashboard and interactive math keyboard
-├── style.css     # Responsive dark theme and dashboard styling
-├── script.js     # API client, canvas rendering, and interactions
-├── favicon.jpeg  # Lime integral mark on a dark background
-├── Dockerfile    # Multi-stage Debian build and runtime image
+├── programme.c       # C11 parser, numerical analysis, HTTP server, and API routes
+├── index.html        # Semantic UI, controls, dialogs, guide, and localized content
+├── style.css         # Apple-inspired Light Mode and responsive layout
+├── script.js         # API client, Canvas rendering, interactions, exports, and persistence
+├── Dockerfile        # Multi-stage Debian build and minimal runtime image
+├── favicon.jpeg      # Application icon
 └── README.md
 ```
 
-## Getting Started
+The browser sends `GET /plot` or `GET /sequence` requests to the native C server. The server validates the query parameters, evaluates the expression, and returns JSON; `script.js` renders curves, derivatives, analysis markers, integration areas, and sequences on the Canvas. The same server serves the frontend assets and health endpoint.
+
+### HTTP Routes
+
+| Route | Purpose |
+| --- | --- |
+| `GET /` or `GET /index.html` | Serve the application |
+| `GET /style.css` | Serve styles |
+| `GET /script.js` | Serve frontend logic |
+| `GET /favicon.jpeg` or `GET /favicon.ico` | Serve the application icon |
+| `GET /health` | Return `{"status":"ok","engine":"c-native"}` |
+| `GET /plot` | Evaluate a function and return values, derivatives, integral, and sampled points |
+| `GET /sequence` | Evaluate explicit or recursive numeric sequences |
+
+The server listens on `0.0.0.0` and reads the `PORT` environment variable, defaulting to `8080`. It accepts only `GET` requests and rejects request bodies.
+
+## Local Build and Run
+
+### Linux / macOS
+
+```sh
+gcc -O2 programme.c -o server -lm && ./server
+```
 
 ### Windows (MinGW/GCC)
 
-From the project directory:
-
 ```powershell
-gcc programme.c -o server.exe -lws2_32 -lm
-.\server.exe
-```
-
-Then open [http://localhost:8080](http://localhost:8080). To use another port, set `PORT` before starting the server:
-
-```powershell
-$env:PORT = "8081"
-.\server.exe
-```
-
-### Linux or macOS (GCC)
-
-```sh
-gcc programme.c -o server -lm
-./server
-```
-
-Then open [http://localhost:8080](http://localhost:8080). A custom port can be set for one run:
-
-```sh
-PORT=8081 ./server
+gcc -O2 programme.c -o server.exe -lws2_32 -lm && server.exe
 ```
 
 ### Docker
 
-Build and run the included multi-stage image:
-
 ```sh
 docker build -t c-math-plotter .
-docker run --rm -p 8080:8080 -e PORT=8080 c-math-plotter
+docker run -p 8080:8080 c-math-plotter
 ```
 
-Open [http://localhost:8080](http://localhost:8080).
+Open [http://localhost:8080](http://localhost:8080) after startup.
 
-## Deployment
+## Interaction Reference
 
-Deploy the repository as a Docker-based Web Service on Render, using the repository root as the build context. Render supplies the `PORT` environment variable; the C server reads it and binds to `0.0.0.0`, while serving both the frontend and API from the same service.
+| Action | Input |
+| --- | --- |
+| Plot a function or sequence | `Enter` in a relevant expression or parameter field, or the plot button |
+| Close a dialog or CSS fullscreen view | `Escape` |
+| Pan the graph | Drag with a mouse or one finger |
+| Zoom around the pointer | Mouse wheel |
+| Zoom or pan on touch devices | Two-finger pinch or one-finger drag |
+| Use the math keyboard | Select a key; the insertion point follows the active expression field |
+
+## Deployment and Contact
+
+The included multi-stage [`Dockerfile`](Dockerfile) builds the C server on Debian and runs it as the unprivileged `nobody` user. The production deployment is hosted on Render as a Docker Web Service at [c-math-plotter.onrender.com](https://c-math-plotter.onrender.com).
+
+- Repository: [AZZYZZ/C-MATH-PLOTTER](https://github.com/AZZYZZ/C-MATH-PLOTTER)
+- Contact: [c.math.plotter@gmail.com](mailto:c.math.plotter@gmail.com)
+
+## License
+
+No license file or license declaration is currently included in this repository. All usage terms remain unspecified until a license is added.
