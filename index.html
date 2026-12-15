@@ -25,7 +25,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=35">
+    <link rel="stylesheet" href="style.css?v=36">
 </head>
 <body>
     <div class="app">
@@ -402,19 +402,6 @@
                     <img class="brand-icon" src="favicon.jpeg?v=3" alt="" width="48" height="48">
                     <span class="brand-title">C-Math Plotter</span>
                 </a>
-                <span class="status-dot" aria-label="Moteur actif"
-                      data-i18n-aria-label="engineActive"></span>
-            </div>
-            <div class="workspace-mode-switch" id="workspaceModeSwitch" role="group"
-                 aria-label="Mode de calcul" data-i18n-aria-label="calculationMode">
-                <button class="workspace-mode-button is-active" id="functionsModeButton"
-                        type="button" data-workspace-mode="function" aria-pressed="true">
-                    <span data-i18n="functionsMode">Fonctions f(x)</span>
-                </button>
-                <button class="workspace-mode-button" id="sequenceModeButton"
-                        type="button" data-workspace-mode="sequence" aria-pressed="false">
-                    <span data-i18n="sequencesMode">Suites (uₙ)</span>
-                </button>
             </div>
             <span id="graphTitle" hidden data-i18n="graph">Graphe</span>
             <div class="header-actions graph-toolbar">
@@ -500,15 +487,28 @@
 
         <main class="dashboard">
             <aside class="controls-panel" id="controlsPanel">
-                <div class="inspector-toolbar">
-                    <span class="inspector-title" id="inspectorModeTitle"
-                          data-i18n="functionMode">Fonction f(x)</span>
+                <div class="controls-top-header">
+                    <div class="workspace-mode-switch" id="workspaceModeSwitch" role="group"
+                         aria-label="Mode de calcul" data-i18n-aria-label="calculationMode">
+                        <button class="workspace-mode-button is-active" id="functionsModeButton"
+                                type="button" data-workspace-mode="function" aria-pressed="true">
+                            <span data-i18n="functionsMode">Fonctions f(x)</span>
+                        </button>
+                        <button class="workspace-mode-button" id="sequenceModeButton"
+                                type="button" data-workspace-mode="sequence" aria-pressed="false">
+                            <span data-i18n="sequencesMode">Suites (uₙ)</span>
+                        </button>
+                    </div>
                     <button class="sidebar-toggle" id="sidebarToggleButton" type="button"
                             aria-label="Masquer l’inspecteur" data-i18n-aria-label="hideInspector"
                             aria-expanded="true"
                             aria-controls="controlsPanel">
                         <span aria-hidden="true">‹</span>
                     </button>
+                </div>
+                <div class="inspector-toolbar">
+                    <span class="inspector-title" id="inspectorModeTitle"
+                          data-i18n="functionMode">Fonction f(x)</span>
                 </div>
                 <div class="inspector-scroll">
                 <div class="function-mode-content" id="functionModeContent">
@@ -1047,6 +1047,6 @@
         </footer>
        
     </div>
-    <script src="script.js?v=25" defer></script>
+    <script src="script.js?v=26" defer></script>
 </body>
 </html>
