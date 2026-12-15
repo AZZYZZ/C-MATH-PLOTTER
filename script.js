@@ -1,5 +1,6 @@
 const canvas = document.getElementById("graph");
 const ctx = canvas.getContext("2d");
+const domainBanner = document.getElementById("domainBanner");
 const controlsPanel = document.getElementById("controlsPanel");
 const sidebarToggleButton = document.getElementById("sidebarToggleButton");
 const exprInput = document.getElementById("expr");
@@ -2415,10 +2416,8 @@ function drawGraph() {
         ctx.restore();
     }
 
-    ctx.fillStyle = canvasPalette.muted;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "top";
-    ctx.fillText(`X: [${formatNumber(view.xmin, 3)}, ${formatNumber(view.xmax, 3)}]`, 12, 8);
+    domainBanner.textContent =
+        `X: [${formatNumber(view.xmin, 3)}, ${formatNumber(view.xmax, 3)}]`;
 }
 
 function resizeCanvas() {

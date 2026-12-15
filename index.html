@@ -11,21 +11,27 @@
     <link rel="canonical" href="https://c-math-plotter.onrender.com/">
     <meta property="og:title" content="C-Math Plotter">
     <meta property="og:description" content="C-Math Plotter : Calculatrice graphique et traceur de fonctions mathématiques en ligne (dérivées, intégrales, zoom interactif) propulsé par un moteur en C.">
-    <meta property="og:image" content="https://c-math-plotter.onrender.com/favicon.png?v=6">
+    <meta property="og:image" content="https://c-math-plotter.onrender.com/favicon.png?v=7">
     <meta property="og:url" content="https://c-math-plotter.onrender.com/">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="C-Math Plotter">
     <meta name="twitter:description" content="C-Math Plotter : Calculatrice graphique et traceur de fonctions mathématiques en ligne (dérivées, intégrales, zoom interactif) propulsé par un moteur en C.">
-    <meta name="twitter:image" content="https://c-math-plotter.onrender.com/favicon.png?v=6">
+    <meta name="twitter:image" content="https://c-math-plotter.onrender.com/favicon.png?v=7">
     <meta name="google-site-verification" content="El6cZrrFEExShqnTZktsKbLR5vGp_fkGGvePpISUlJQ" />
-    <link rel="icon" type="image/png" sizes="512x512" href="favicon.png?v=6">
-    <link rel="shortcut icon" type="image/png" href="favicon.png?v=6">
-    <link rel="apple-touch-icon" href="favicon.png?v=6">
+    <link rel="icon" type="image/png" sizes="192x192" href="favicon.png?v=7">
+    <link rel="shortcut icon" type="image/png" href="favicon.png?v=7">
+    <link rel="apple-touch-icon" href="favicon.png?v=7">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=44">
+    <link rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+          media="print" onload="this.media='all'">
+    <noscript>
+        <link rel="stylesheet"
+              href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+    </noscript>
+    <link rel="stylesheet" href="style.css?v=46">
 </head>
 <body>
     <div class="app">
@@ -443,12 +449,12 @@
             </div>
         </dialog>
 
-        <header class="app-header">
+        <header class="app-header topbar">
             <div class="header-brand">
                 <a class="brand" href="./" aria-label="C-Math Plotter home"
                    data-i18n-aria-label="brandHome">
-                    <img class="brand-icon" src="favicon.png?v=6" alt="C-Math Plotter" width="48" height="48">
-                    <span class="brand-title topbar-brand">C-Math Plotter</span>
+                    <img class="brand-icon" src="favicon.png?v=7" alt="" width="28" height="28" decoding="async">
+                    <h1 class="brand-title topbar-brand">C-Math Plotter</h1>
                 </a>
             </div>
             <span id="graphTitle" hidden data-i18n="graph">Graphe</span>
@@ -986,10 +992,11 @@
                     </div>
                 </div>
 
-                <div class="canvas-wrapper">
+                <div class="canvas-wrapper graph-canvas-wrap" id="graphCanvas">
                     <canvas id="graph" width="900" height="480"
                             aria-label="Graphe interactif de la fonction"
                             data-i18n-aria-label="interactiveGraph"></canvas>
+                    <div class="canvas-domain-banner" id="domainBanner" aria-hidden="true">X: [-10, 10]</div>
                     <div class="canvas-zoom-controls" aria-label="Contrôles du zoom"
                          data-i18n-aria-label="zoomControls">
                         <button id="zoomInBtn" type="button" aria-label="Zoom avant"
@@ -1034,7 +1041,7 @@
                 <div class="footer-col footer-brand-col">
                     <a class="footer-brand" href="./" aria-label="C-Math Plotter — Accueil"
                        data-i18n-aria-label="footerHome">
-                        <img class="footer-brand-icon" src="favicon.png?v=6" alt="C-Math Plotter" width="28" height="28" loading="lazy">
+                        <img class="footer-brand-icon" src="favicon.png?v=7" alt="" width="28" height="28" loading="lazy" decoding="async">
                         <span>C-Math Plotter</span>
                     </a>
                     <p class="footer-tagline" data-i18n="footerTagline">Calculatrice graphique et traceur de fonctions mathématiques et suites en ligne, propulsé par un moteur C natif.</p>
@@ -1096,6 +1103,6 @@
         </footer>
        
     </div>
-    <script src="script.js?v=29" defer></script>
+    <script src="script.js?v=31" defer></script>
 </body>
 </html>

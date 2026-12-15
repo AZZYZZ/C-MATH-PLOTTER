@@ -579,7 +579,7 @@ static int send_text_response(socket_t client, const char *status, const char *b
         "Content-Type: text/plain; charset=utf-8\r\n"
         "Content-Length: %zu\r\n"
         SECURITY_HEADERS
-        "Cache-Control: no-store\r\n"
+        "Cache-Control: no-cache, must-revalidate\r\n"
         "Connection: close\r\n\r\n",
         status, strlen(body));
     if (header_length < 0 || (size_t)header_length >= sizeof(header)) return -1;
@@ -642,7 +642,7 @@ static int build_sequence_response(char *buffer, size_t capacity, size_t *respon
             "Content-Type: application/json\r\n"
             SECURITY_HEADERS
             "%s%s%s"
-            "Cache-Control: no-store\r\n"
+            "Cache-Control: no-cache, must-revalidate\r\n"
             "Connection: close\r\n\r\n"
             "{\"type\":\"%s\",\"terms\":[",
             cors_origin ? "Access-Control-Allow-Origin: " : "",
@@ -719,7 +719,7 @@ static int build_plot_response(char *buffer, size_t capacity, size_t *response_l
         "Content-Type: application/json\r\n"
         SECURITY_HEADERS
         "%s%s%s"
-        "Cache-Control: no-store\r\n"
+        "Cache-Control: no-cache, must-revalidate\r\n"
         "Connection: close\r\n\r\n"
         "{\"xval\":%.10g,\"yval\":",
         cors_origin ? "Access-Control-Allow-Origin: " : "",
@@ -1044,8 +1044,8 @@ int main(void) {
         }
         if (static_filename) {
             const char *cache_control = strcmp(static_filename, "index.html") == 0
-                ? "no-cache"
-                : "public, max-age=604800";
+                ? "no-cache, must-revalidate"
+                : "public, max-age=31536000, immutable";
             (void)serve_static_file(client, static_filename, static_content_type, cache_control);
             close_socket(client);
             continue;
@@ -1059,7 +1059,7 @@ int main(void) {
                 "Content-Type: application/json\r\n"
                 "Content-Length: %zu\r\n"
                 SECURITY_HEADERS
-                "Cache-Control: no-store\r\n"
+                "Cache-Control: no-cache, must-revalidate\r\n"
                 "Connection: close\r\n\r\n",
                 strlen(health_body));
             if (hlen > 0 && (size_t)hlen < sizeof(health_header)) {
