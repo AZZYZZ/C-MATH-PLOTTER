@@ -31,7 +31,7 @@
         <link rel="stylesheet"
               href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
     </noscript>
-    <link rel="stylesheet" href="style.css?v=49">
+    <link rel="stylesheet" href="style.css?v=52">
 </head>
 <body>
     <div class="app">
@@ -47,57 +47,11 @@
                 </div>
                 <div class="guide-scroll" id="guideScroll">
                     <p class="guide-intro" data-i18n="guideIntro">
-                        Tracez, analysez et explorez les mathématiques en quelques gestes.
+                        Ce manuel présente les outils de calcul, d'analyse et de visualisation disponibles.
+                        Les résultats sont numériques : ils dépendent de l'expression, des paramètres et
+                        de l'intervalle que vous choisissez.
                     </p>
-                    <section class="guide-section guide-quick-start">
-                        <h3 data-i18n="guideQuickStart">Démarrage rapide</h3>
-                        <div class="guide-card-grid">
-                            <article class="guide-tip-card">
-                                <span class="guide-tip-number">1</span>
-                                <h4 data-i18n="guidePlotTitle">Tracer f(x) & comparer g(x)</h4>
-                                <p data-i18n="guidePlotText">Saisissez une expression, réglez X min/X max puis choisissez Calculer & tracer. Ajoutez g(x) pour comparer deux courbes.</p>
-                            </article>
-                            <article class="guide-tip-card">
-                                <span class="guide-tip-number">2</span>
-                                <h4 data-i18n="guideAnalyzeTitle">Analyser les courbes</h4>
-                                <p data-i18n="guideAnalyzeText">Activez f'(x), f''(x), les points remarquables ou l'intégrale ∫ f(x) dx dans Analyse & Courbes.</p>
-                            </article>
-                            <article class="guide-tip-card">
-                                <span class="guide-tip-number">3</span>
-                                <h4 data-i18n="guideSequenceTitle">Explorer les suites uₙ</h4>
-                                <p data-i18n="guideSequenceText">Passez à Suites (uₙ), choisissez une suite explicite ou récurrente, puis réglez les indices et la valeur initiale.</p>
-                            </article>
-                        </div>
-                    </section>
-                    <section class="guide-section guide-syntax-section">
-                        <h3 data-i18n="guideSyntaxTitle">Syntaxe mathématique naturelle</h3>
-                        <p data-i18n="guideSyntaxText">Utilisez les symboles ci-dessous. C-Math Plotter les traduit automatiquement pour le moteur C.</p>
-                        <div class="guide-syntax-grid">
-                            <div><code>π</code><span data-i18n="guidePi">Constante pi</span></div>
-                            <div><code>e^x</code><span data-i18n="guideExponent">Exponentielle</span></div>
-                            <div><code>x²</code><span data-i18n="guideSquare">Carré</span></div>
-                            <div><code>x^n</code><span data-i18n="guidePower">Puissance</span></div>
-                            <div><code>√x</code><span data-i18n="guideRoot">Racine carrée</span></div>
-                            <div><code>|x|</code><span data-i18n="guideAbsolute">Valeur absolue</span></div>
-                            <div><code>×</code><span data-i18n="guideMultiply">Multiplier</span></div>
-                            <div><code>÷</code><span data-i18n="guideDivide">Diviser</span></div>
-                            <div><code>sin · cos · tan</code><span data-i18n="guideTrig">Trigonométrie</span></div>
-                            <div><code>ln · log</code><span data-i18n="guideLogs">Logarithmes</span></div>
-                        </div>
-                        <div class="guide-example-row">
-                            <code>2π × sin(x²)</code>
-                            <code>e^(-x) + √x</code>
-                        </div>
-                    </section>
-                    <section class="guide-section guide-navigation-section">
-                        <h3 data-i18n="guideNavigationTitle">Navigation & outils</h3>
-                        <ul class="guide-manual-list">
-                            <li data-i18n="guideNavigationZoom">Molette ou pincement pour zoomer, glisser pour déplacer, puis Réinitialiser pour retrouver la vue initiale.</li>
-                            <li data-i18n="guideNavigationTable">Ouvrez Tableau pour générer ou copier une table de valeurs dans l'intervalle choisi.</li>
-                            <li data-i18n="guideNavigationExport">Exporter propose PNG ou CSV. Plein écran agrandit uniquement le graphe.</li>
-                        </ul>
-                    </section>
-                    <div class="guide-manual" hidden>
+                    <div class="guide-manual" id="guideContent">
                     <section class="guide-section guide-manual-section">
                         <h3 data-i18n="guideSection1">1. Présentation & prise en main rapide</h3>
                         <p>
@@ -1096,6 +1050,6 @@
         </footer>
        
     </div>
-    <script src="script.js?v=32" defer></script>
+    <script src="script.js?v=34" defer></script>
 </body>
 </html>

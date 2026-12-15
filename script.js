@@ -117,6 +117,7 @@ const guideDialog = document.getElementById("guideDialog");
 const guideOpenButton = document.getElementById("guideOpenButton");
 const guideCloseButton = document.getElementById("guideCloseButton");
 const guideScroll = document.getElementById("guideScroll");
+const guideContent = document.getElementById("guideContent");
 const expressionHistory = document.getElementById("expressionHistory");
 const historyChips = document.getElementById("historyChips");
 const historyStatus = document.getElementById("historyStatus");
@@ -177,6 +178,118 @@ let valuesTableRequestId = 0;
 let valuesTableTsv = "";
 let autoPlotTimer = null;
 let currentLanguage = "fr";
+const guideFrenchContent = guideContent.innerHTML;
+
+const GUIDE_EN_HTML = `
+<section class="guide-section guide-manual-section">
+    <h3 data-i18n="guideSection1">1. Overview & quick start</h3>
+    <p>C-Math Plotter can plot one or two functions, inspect their values, and explore several numerical properties. The browser sends the expression and parameters to the native C calculation engine, which evaluates a series of x-values and returns results for the interactive canvas.</p>
+    <ol class="guide-manual-list">
+        <li>In <strong>Functions f(x)</strong>, enter an example such as <code>x^2</code>.</li>
+        <li>Choose <strong>X min</strong> and <strong>X max</strong> to set the visible horizontal interval, for example <code>-5</code> and <code>5</code>. The minimum must be lower than the maximum.</li>
+        <li>Enter a value in <strong>x =</strong>, such as <code>2</code>, then choose <strong>Calculate & plot</strong> or <strong>= Plot</strong> in the math keyboard.</li>
+        <li>Read <code>f(x)</code> and the other results above the graph. For <code>f(x) = x^2</code>, <code>x = 2</code> gives the point <code>(2, 4)</code>.</li>
+    </ol>
+    <p class="guide-callout">The X interval sets the visible window; <code>x =</code> sets the point used for evaluation. They have distinct roles.</p>
+</section>
+<section class="guide-section guide-manual-section">
+    <h3 data-i18n="guideSection2">2. Complete mathematical syntax & writing rules</h3>
+    <p>Write expressions in standard notation and use a point for decimals, for example <code>0.5</code>. Function names are lowercase and should be followed by their argument, preferably in parentheses.</p>
+    <div class="guide-manual-columns">
+        <div>
+            <h4>Operators and precedence</h4>
+            <ul class="guide-manual-list">
+                <li><code>+</code> and <code>-</code>: addition and subtraction.</li>
+                <li><code>*</code> and <code>/</code>: multiplication and division.</li>
+                <li><code>^</code>: power, for example <code>x^3</code> or <code>2^(x+1)</code>.</li>
+                <li>Parentheses group calculations: <code>(x+1)(x-1)</code> represents <code>x^2-1</code>.</li>
+                <li>Powers are evaluated before additions. Use parentheses to make order explicit; <code>-(x^2)</code> is the negative of the square.</li>
+            </ul>
+            <p>Implicit multiplication is supported: <code>2x</code> means <code>2*x</code>, <code>3sin(x)</code> means <code>3*sin(x)</code>, and <code>(x+1)(x-1)</code> multiplies both groups. Explicit <code>*</code> remains supported.</p>
+        </div>
+        <div>
+            <h4>Available functions</h4>
+            <ul class="guide-manual-list">
+                <li><code>sin(x)</code>, <code>cos(x)</code>, <code>tan(x)</code>: trigonometric functions; units depend on RAD/DEG mode.</li>
+                <li><code>sqrt(x)</code>: real square root, defined for <code>x >= 0</code>.</li>
+                <li><code>abs(x)</code>: absolute value, defined for every real number.</li>
+                <li><code>ln(x)</code>: natural logarithm, defined for <code>x > 0</code>.</li>
+                <li><code>log(x)</code>: base-10 logarithm, defined for <code>x > 0</code>.</li>
+                <li><code>exp(x)</code>: exponential <code>e^x</code>; extreme values may exceed the numeric range.</li>
+            </ul>
+            <h4>Variables and constants</h4>
+            <p><code>x</code> is the function variable. <code>pi</code> is approximately 3.14159 and <code>e</code> is approximately 2.71828. In sequence mode, <code>n</code> is the index and <code>u</code> is the previous term in a recurrence. Parameters <code>a</code> and <code>b</code> can also be used.</p>
+        </div>
+    </div>
+    <h4>Expression examples</h4>
+    <ul class="guide-manual-list">
+        <li>Polynomial: <code>x^3 - 3*x</code>.</li>
+        <li>Rational function: <code>(x^2 - 1)/(x + 2)</code>, undefined at <code>x = -2</code>.</li>
+        <li>Trigonometric composition: <code>sin(2*x + pi/4)</code>.</li>
+        <li>Damped exponential: <code>exp(-0.2*x)*sin(3*x)</code>.</li>
+    </ul>
+</section>
+<section class="guide-section guide-manual-section">
+    <h3 data-i18n="guideSection3">3. Comparing functions f(x) and g(x)</h3>
+    <p>Enter <code>f(x)</code> first, then use <strong>+ Add g(x)</strong> to show a second field. Enter another expression, such as <code>cos(x)</code>. Both functions share the same horizontal interval and evaluation point, making direct comparison easier.</p>
+    <p>The selector above the graph displays <code>f(x)</code>, <code>g(x)</code>, or both functions with the <strong>f & g</strong> button. The selected mode determines visible curves and vertical scaling. Colored readouts show <code>f(x)</code>, <code>f'(x)</code>, the integral, then corresponding <code>g(x)</code>, <code>g'(x)</code>, and integral values when g is present.</p>
+</section>
+<section class="guide-section guide-manual-section">
+    <h3 data-i18n="guideSection4">4. Advanced mathematical analysis — “Analysis & Curves”</h3>
+    <h4>Derivatives f'(x) and g'(x)</h4>
+    <p>Enable derivative switches to plot <code>f'(x)</code> or <code>g'(x)</code>. The engine estimates derivatives numerically around the selected point; it does not transform the formula symbolically. Derivative curves are dashed and have their own legend entry. A positive value means the function rises locally, a negative value means it falls, and a value near zero means it is locally horizontal.</p>
+    <h4>Concavity f''(x) and inflection points</h4>
+    <p><strong>Analyze concavity</strong> adds <code>f''(x)</code> and searches for sign changes in the second derivative. A positive value indicates convex behavior <strong>Convex (∪)</strong>; a negative value indicates concave behavior <strong>Concave (∩)</strong>. Near zero, the badge indicates <strong>Inflection / Linear</strong>. Detected changes are interpolated and marked on <code>f(x)</code> with approximate coordinates.</p>
+    <p>These markers are numerical estimates over the sampled window. Tangency to zero without a sign change, discontinuities, or very narrow regions may not be detected as inflection points.</p>
+    <h4>Key points: roots and intersections</h4>
+    <p>Enable <strong>Key points</strong> to find roots of <code>f(x) = 0</code> and, when g exists, intersections where <code>f(x) = g(x)</code>. Markers and coordinates are numerical approximations inside the visible interval. Zoom into a region or narrow the X bounds to locate a point; a root outside the interval cannot appear.</p>
+    <h4>Tangent line</h4>
+    <p>Enable <strong>Tangent line</strong> to plot the tangent to <code>f</code> at <code>x = x₀</code>. Its equation is <code>T : y = f'(x₀)(x - x₀) + f(x₀)</code>. Near <code>x₀</code>, it provides a linear approximation: <code>f(x₀ + h) ≈ f(x₀) + f'(x₀)h</code>. It is less reliable far from <code>x₀</code> or where the function is not differentiable.</p>
+</section>
+<section class="guide-section guide-manual-section">
+    <h3 data-i18n="guideSection5">5. Advanced settings & customization</h3>
+    <h4>Angle mode: RAD or DEG</h4>
+    <p>Choose <strong>RAD</strong> when angles are in radians, the usual convention in analysis (for example <code>sin(pi/2) = 1</code>). Choose <strong>DEG</strong> for degrees, common in geometry, physics, and engineering (for example <code>sin(90) = 1</code>). The setting applies to <code>sin</code>, <code>cos</code>, and <code>tan</code>.</p>
+    <h4>Dynamic parameters a and b</h4>
+    <p>Insert <code>a</code> or <code>b</code> into <code>f(x)</code> or <code>g(x)</code>, for example <code>a*sin(b*x)</code>. Their sliders appear automatically. Move them to change values and observe the curve. Here <code>a</code> scales amplitude and <code>b</code> changes horizontal frequency; in other formulas their effect depends on position.</p>
+    <h4>Integration bounds x₁ and x₂</h4>
+    <p>By default, <strong>Auto (= view)</strong> uses the current X bounds to calculate the numerical integral. Disable Auto to enter fixed bounds <code>x₁</code> and <code>x₂</code>, such as <code>0</code> and <code>2</code>. They remain independent of pan and zoom. Reversing the bounds reverses the signed integral.</p>
+    <h4>Y-axis: Auto or Manual</h4>
+    <p><strong>Auto</strong> adjusts the vertical scale to visible values. Manual mode fixes <strong>Y minimum</strong> and <strong>Y maximum</strong>. This is useful for functions with vertical asymptotes, such as <code>1/x</code> or <code>tan(x)</code>, whose large values can compress the rest of the curve.</p>
+</section>
+<section class="guide-section guide-manual-section">
+    <h3 data-i18n="guideSection6">6. Numeric sequences uₙ mode</h3>
+    <p>Switch to <strong>Sequences (uₙ)</strong> to calculate and plot discrete terms. Unlike a continuous function, a sequence is defined term by term, so the graph uses stems and markers at integer indices.</p>
+    <h4>Explicit sequence: uₙ = f(n)</h4>
+    <p>Choose <strong>Explicit</strong> when a term is calculated directly from its index. For example, <code>1/(n+1)</code> gives <code>u₀ = 1</code>, <code>u₁ = 1/2</code>, and <code>u₂ = 1/3</code>. <code>(-1)^n/(n+1)</code> alternates signs while approaching zero. Set <strong>n minimum</strong>, <strong>n maximum</strong>, and <strong>Evaluate at n =</strong>.</p>
+    <h4>Recursive sequence: uₙ₊₁ = f(uₙ)</h4>
+    <p>Choose <strong>Recursive</strong> when each term depends on the previous one. Use <code>u</code> for the current term and enter <code>u₀</code>. With <code>0.5*u + 2</code> and <code>u₀ = 0</code>, the terms are <code>u₁ = 2</code>, <code>u₂ = 3</code>, and <code>u₃ = 3.5</code>, approaching <code>4</code>.</p>
+    <p>The table lists calculated terms, while the result highlights the requested index and final term. On the graph, observe convergence, alternating limits, or divergence. Each calculation is limited to 500 terms.</p>
+</section>
+<section class="guide-section guide-manual-section">
+    <h3 data-i18n="guideSection7">7. Navigation, tools, export & tips</h3>
+    <ul class="guide-manual-list">
+        <li><strong>Zoom:</strong> use the mouse wheel or touch pinch on the graph, or the floating <strong>+</strong> and <strong>−</strong> buttons. Zoom is centered on the graph or pointer depending on the gesture.</li>
+        <li><strong>Pan:</strong> click and drag the canvas. <strong>Reset</strong> restores the entered X bounds.</li>
+        <li><strong>Inspection:</strong> hover a curve for a crosshair and coordinate tooltip. With two functions, the display mode determines which curve is inspected.</li>
+        <li><strong>Table:</strong> open <strong>Table</strong>, choose start, end, and Δx step, then choose <strong>Generate</strong>. <strong>Copy</strong> places the table in the clipboard for spreadsheets.</li>
+        <li><strong>Fullscreen:</strong> enlarges the graph area. Use the button again or press <kbd>Escape</kbd> to exit.</li>
+        <li><strong>Display:</strong> show or hide the grid and integral-area shading with the corresponding options.</li>
+        <li><strong>Export:</strong> <strong>Export PNG</strong> downloads a graph image, <strong>Export CSV</strong> downloads sampled data, and <strong>Share link</strong> creates a URL containing the view settings.</li>
+        <li><strong>Math keyboard:</strong> open <strong>Keyboard</strong> to insert operators and functions at the cursor. For <code>sin()</code>, the cursor is placed inside parentheses; <kbd>⌫</kbd> deletes and <kbd>C</kbd> clears the active expression.</li>
+    </ul>
+</section>
+<section class="guide-section guide-manual-section">
+    <h3 data-i18n="guideSection8">8. Troubleshooting & tips</h3>
+    <ul class="guide-manual-list">
+        <li><strong>Expression rejected or curve missing:</strong> check parentheses, operators, and lowercase function names. Use a point for decimals: <code>0.25*x</code>, not <code>0,25*x</code>.</li>
+        <li><strong>Missing values near a singularity:</strong> a function may be undefined at a point or become extremely large. Adjust the interval or Y bounds to inspect the remaining branches.</li>
+        <li><strong>Unexpected integral result:</strong> verify the integration bounds and whether Auto is enabled. The signed integral changes sign when bounds are reversed.</li>
+        <li><strong>Unclear graph:</strong> narrow the X interval or switch Y to Manual to inspect each branch separately.</li>
+        <li><strong>Keyboard:</strong> click the field to edit before using the math keyboard. You can also type a formula directly and press <kbd>Enter</kbd>.</li>
+        <li><strong>Graph does not update:</strong> check that the C calculation server is running. Locally, the API is usually available at <code>localhost:8080</code>.</li>
+    </ul>
+</section>`;
 
 function normalizeMathExpression(raw) {
     if (typeof raw !== "string") return "";
@@ -267,30 +380,7 @@ const TRANSLATIONS = {
     fr: {
         guideEyebrow: "MANUEL D'UTILISATION",
         guideTitle: "Guide complet de C-Math Plotter",
-        guideIntro: "Tracez, analysez et explorez les mathématiques en quelques gestes.",
-        guideQuickStart: "Démarrage rapide",
-        guidePlotTitle: "Tracer f(x) & comparer g(x)",
-        guidePlotText: "Saisissez une expression, réglez X min/X max puis choisissez Calculer & tracer. Ajoutez g(x) pour comparer deux courbes.",
-        guideAnalyzeTitle: "Analyser les courbes",
-        guideAnalyzeText: "Activez f'(x), f''(x), les points remarquables ou l'intégrale ∫ f(x) dx dans Analyse & Courbes.",
-        guideSequenceTitle: "Explorer les suites uₙ",
-        guideSequenceText: "Passez à Suites (uₙ), choisissez une suite explicite ou récurrente, puis réglez les indices et la valeur initiale.",
-        guideSyntaxTitle: "Syntaxe mathématique naturelle",
-        guideSyntaxText: "Utilisez les symboles ci-dessous. C-Math Plotter les traduit automatiquement pour le moteur C.",
-        guidePi: "Constante pi",
-        guideExponent: "Exponentielle",
-        guideSquare: "Carré",
-        guidePower: "Puissance",
-        guideRoot: "Racine carrée",
-        guideAbsolute: "Valeur absolue",
-        guideMultiply: "Multiplier",
-        guideDivide: "Diviser",
-        guideTrig: "Trigonométrie",
-        guideLogs: "Logarithmes",
-        guideNavigationTitle: "Navigation & outils",
-        guideNavigationZoom: "Molette ou pincement pour zoomer, glisser pour déplacer, puis Réinitialiser pour retrouver la vue initiale.",
-        guideNavigationTable: "Ouvrez Tableau pour générer ou copier une table de valeurs dans l'intervalle choisi.",
-        guideNavigationExport: "Exporter propose PNG ou CSV. Plein écran agrandit uniquement le graphe.",
+        guideIntro: "Ce manuel présente les outils de calcul, d'analyse et de visualisation disponibles. Les résultats sont numériques : ils dépendent de l'expression, des paramètres et de l'intervalle que vous choisissez.",
         guideSection1: "1. Présentation & prise en main rapide",
         guideSection2: "2. Syntaxe mathématique complète & règles d'écriture",
         guideSection3: "3. Comparaison de fonctions f(x) et g(x)",
@@ -455,30 +545,7 @@ const TRANSLATIONS = {
     en: {
         guideEyebrow: "USER GUIDE",
         guideTitle: "Complete C-Math Plotter Guide",
-        guideIntro: "Plot, analyze, and explore mathematics in a few simple gestures.",
-        guideQuickStart: "Quick start",
-        guidePlotTitle: "Plot f(x) & compare g(x)",
-        guidePlotText: "Enter an expression, set X min/X max, then choose Calculate & plot. Add g(x) to compare two curves.",
-        guideAnalyzeTitle: "Analyze curves",
-        guideAnalyzeText: "Enable f'(x), f''(x), key points, or the integral ∫ f(x) dx in Analysis & Curves.",
-        guideSequenceTitle: "Explore sequences uₙ",
-        guideSequenceText: "Switch to Sequences (uₙ), choose explicit or recursive mode, then set indices and the initial value.",
-        guideSyntaxTitle: "Natural mathematical syntax",
-        guideSyntaxText: "Use the symbols below. C-Math Plotter translates them automatically for the C engine.",
-        guidePi: "Pi constant",
-        guideExponent: "Exponential",
-        guideSquare: "Square",
-        guidePower: "Power",
-        guideRoot: "Square root",
-        guideAbsolute: "Absolute value",
-        guideMultiply: "Multiply",
-        guideDivide: "Divide",
-        guideTrig: "Trigonometry",
-        guideLogs: "Logarithms",
-        guideNavigationTitle: "Navigation & tools",
-        guideNavigationZoom: "Scroll or pinch to zoom, drag to pan, and use Reset to restore the initial view.",
-        guideNavigationTable: "Open Table to generate or copy a values table for the selected interval.",
-        guideNavigationExport: "Export offers PNG or CSV. Fullscreen enlarges the graph only.",
+        guideIntro: "This manual describes the calculation, analysis, and visualization tools available. Results are numerical and depend on the expression, parameters, and interval you choose.",
         guideSection1: "1. Overview & quick start",
         guideSection2: "2. Complete mathematical syntax & writing rules",
         guideSection3: "3. Comparing functions f(x) and g(x)",
@@ -796,6 +863,7 @@ function applyLanguage(lang) {
     if (!["fr", "en"].includes(lang)) lang = "fr";
     currentLanguage = lang;
     document.documentElement.lang = currentLanguage;
+    guideContent.innerHTML = currentLanguage === "en" ? GUIDE_EN_HTML : guideFrenchContent;
     try {
         localStorage.setItem(languageStorageKey, currentLanguage);
     } catch (error) {
