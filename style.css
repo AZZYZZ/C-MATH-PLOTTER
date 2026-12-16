@@ -595,6 +595,29 @@ summary {
     transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.engine-badge {
+    min-height: 24px;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    margin-left: auto;
+    padding: 3px 8px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #f8fafc;
+    color: var(--text-secondary);
+    font-size: 0.64rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.engine-badge.is-wasm {
+    border-color: #A7F3D0;
+    background: #ECFDF5;
+    color: #047857;
+}
+
 .sidebar-toggle {
     width: 32px;
     height: 32px;

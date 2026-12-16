@@ -70,6 +70,7 @@ const valuesTableBody = document.getElementById("valuesTableBody");
 const valuesStatus = document.getElementById("valuesStatus");
 const copyValuesButton = document.getElementById("copyValuesButton");
 const graphActionStatus = document.getElementById("graphActionStatus");
+const engineBadge = document.getElementById("engineBadge");
 const functionResultsRow = document.getElementById("functionResultsRow");
 const gResultsRow = document.getElementById("gResultsRow");
 const sequenceResultsRow = document.getElementById("sequenceResultsRow");
@@ -181,6 +182,7 @@ let valuesTableRequestId = 0;
 let valuesTableTsv = "";
 let autoPlotTimer = null;
 let currentLanguage = "fr";
+let engineMode = "server";
 const guideFrenchContent = guideContent.innerHTML;
 
 const GUIDE_EN_HTML = `
@@ -468,7 +470,7 @@ const TRANSLATIONS = {
         concavityLegend: "f''(x) / Inflexion",
         zoomHint: "Molette ou pincement pour zoomer",
         panHint: "Glisser pour déplacer",
-        footerTagline: "Calculatrice graphique et traceur de fonctions mathématiques et suites en ligne, propulsé par un moteur C natif.",
+        footerTagline: "Calculatrice graphique de fonctions et suites, exécutée localement en WebAssembly avec repli sur le serveur C.",
         product: "Produit",
         home: "Accueil",
         guideManual: "Guide & Manuel",
@@ -483,11 +485,16 @@ const TRANSLATIONS = {
         version: "Version",
         copyright: "© 2026 C-Math Plotter. Tous droits réservés.",
         build: "Build",
-        nativeEngine: "Moteur C natif",
+        nativeEngine: "Moteur hybride C/WASM",
         closeGuide: "Fermer le guide",
         closeValues: "Fermer le tableau",
         brandHome: "C-Math Plotter home",
         engineActive: "Moteur actif",
+        engineBadgeLabel: "Moteur de calcul",
+        engineServerName: "Serveur C",
+        engineServerTitle: "Calcul via le serveur C",
+        engineWasmName: "⚡ C-WASM · 0ms",
+        engineWasmTitle: "Calcul local via WebAssembly, sans latence réseau",
         calculationMode: "Mode de calcul",
         language: "Langue",
         expressionAria: "Expression mathématique",
@@ -638,7 +645,7 @@ const TRANSLATIONS = {
         concavityLegend: "f''(x) / Inflection",
         zoomHint: "Scroll or pinch to zoom",
         panHint: "Drag to pan",
-        footerTagline: "Online graphing calculator and plotter for mathematical functions and sequences, powered by a native C engine.",
+        footerTagline: "Online graphing calculator for functions and sequences, powered locally by WebAssembly with a C-server fallback.",
         product: "Product",
         home: "Home",
         guideManual: "Guide & Manual",
@@ -653,11 +660,16 @@ const TRANSLATIONS = {
         version: "Version",
         copyright: "© 2026 C-Math Plotter. All rights reserved.",
         build: "Build",
-        nativeEngine: "Native C engine",
+        nativeEngine: "Hybrid C/WASM engine",
         closeGuide: "Close guide",
         closeValues: "Close table",
         brandHome: "C-Math Plotter home",
         engineActive: "Engine active",
+        engineBadgeLabel: "Calculation engine",
+        engineServerName: "C-Server",
+        engineServerTitle: "Calculations via the C server",
+        engineWasmName: "⚡ C-WASM · 0ms",
+        engineWasmTitle: "Local WebAssembly calculation with no network latency",
         calculationMode: "Calculation mode",
         language: "Language",
         expressionAria: "Mathematical expression",
@@ -798,8 +810,8 @@ const staticTextTranslations = {
     "Contact": "Contact",
     "Tous droits réservés.": "All rights reserved.",
     "© 2026 C-Math Plotter. Tous droits réservés.": "© 2026 C-Math Plotter. All rights reserved.",
-    "Calculatrice graphique et traceur de fonctions mathématiques et suites en ligne, propulsé par un moteur C natif.": "Online graphing calculator and plotter for mathematical functions and sequences, powered by a native C engine.",
-    "Moteur C natif": "Native C engine",
+    "Calculatrice graphique de fonctions et suites, exécutée localement en WebAssembly avec repli sur le serveur C.": "Online graphing calculator for functions and sequences, powered locally by WebAssembly with a C-server fallback.",
+    "Moteur hybride C/WASM": "Hybrid C/WASM engine",
     "Y minimum": "Y minimum",
     "Y maximum": "Y maximum",
     "Début": "Start",
@@ -872,6 +884,15 @@ function t(key) {
         key;
 }
 
+function updateEngineBadge() {
+    const isWasm = engineMode === "wasm";
+    const name = t(isWasm ? "engineWasmName" : "engineServerName");
+    engineBadge.textContent = name;
+    engineBadge.title = t(isWasm ? "engineWasmTitle" : "engineServerTitle");
+    engineBadge.setAttribute("aria-label", `${t("engineBadgeLabel")}: ${name}`);
+    engineBadge.classList.toggle("is-wasm", isWasm);
+}
+
 function applyLanguage(lang) {
     if (!["fr", "en"].includes(lang)) lang = "fr";
     currentLanguage = lang;
@@ -916,6 +937,7 @@ function applyLanguage(lang) {
     updateWorkspaceModeUI();
     updateYAxisModeUI();
     syncFullscreenUI();
+    updateEngineBadge();
     updateConcavityResult(currentData ? currentData.secondDerivative : null,
         !currentData);
     updateTangentResult();
@@ -1341,9 +1363,17 @@ async function fetchSequenceAndPlot(fitView = false) {
     sequenceStatus.textContent = "";
     setLoading(true);
     try {
-        const response = await fetch(makeSequenceRequestUrl(nmin, nmax, evalN, u0));
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const result = await response.json();
+        const result = await MathEngine.sequence({
+            expression: expr,
+            type: sequenceType,
+            nmin,
+            nmax,
+            evalN,
+            u0,
+            a: Number(parameterAInput.value),
+            b: Number(parameterBInput.value),
+            angleDegrees: angleMode === "deg"
+        });
         if (requestId !== plotRequestId) return;
         if (!Array.isArray(result.terms) || !result.terms.length) {
             throw new Error("Invalid sequence response");
@@ -1516,6 +1546,334 @@ function makeRequestUrl(xmin, xmax, xval, valueOnly = false, expression = exprIn
     return `${getApiBaseUrl()}/plot?${params.toString()}`;
 }
 
+const MathEngine = {
+    mode: "server",
+    module: null,
+    evalPoint: null,
+    evalPointParams: null,
+    evalBatchParams: null,
+    expressionPointer: 0,
+    expressionCapacity: 0,
+    batchPointer: 0,
+    batchCapacity: 0,
+
+    initialize() {
+        if (!window.mathWasmReady ||
+            typeof window.mathWasmReady.then !== "function") return;
+        window.mathWasmReady.then(module => {
+            if (!module) return;
+            try {
+                if (typeof module._wasm_eval_point !== "function" ||
+                    typeof module._wasm_eval_point_params !== "function" ||
+                    typeof module._wasm_eval_batch_params !== "function" ||
+                    typeof module._malloc !== "function" ||
+                    typeof module._free !== "function" ||
+                    typeof module.lengthBytesUTF8 !== "function" ||
+                    typeof module.stringToUTF8 !== "function" ||
+                    !(module.HEAPF64 instanceof Float64Array)) {
+                    throw new TypeError("The C-WASM exports are incomplete.");
+                }
+                this.module = module;
+                this.evalPoint = module._wasm_eval_point;
+                this.evalPointParams = module._wasm_eval_point_params;
+                this.evalBatchParams = module._wasm_eval_batch_params;
+                this.mode = "wasm";
+                engineMode = "wasm";
+                updateEngineBadge();
+            } catch (error) {
+                this.disable(error);
+            }
+        }).catch(error => {
+            this.disable(error);
+        });
+    },
+
+    disable(error) {
+        if (error) console.error("C-WASM engine failed; falling back to the C server.", error);
+        this.releaseBuffers();
+        this.module = null;
+        this.evalPoint = null;
+        this.evalPointParams = null;
+        this.evalBatchParams = null;
+        this.mode = "server";
+        engineMode = "server";
+        updateEngineBadge();
+    },
+
+    releaseBuffers() {
+        if (this.module) {
+            try {
+                if (this.expressionPointer) this.module._free(this.expressionPointer);
+                if (this.batchPointer) this.module._free(this.batchPointer);
+            } catch (error) {
+                console.warn("Unable to release C-WASM buffers.", error);
+            }
+        }
+        this.expressionPointer = 0;
+        this.expressionCapacity = 0;
+        this.batchPointer = 0;
+        this.batchCapacity = 0;
+    },
+
+    getExpressionPointer(expression) {
+        const module = this.module;
+        const required = module.lengthBytesUTF8(expression) + 1;
+        if (required > this.expressionCapacity) {
+            const pointer = module._malloc(required);
+            if (!pointer) throw new RangeError("Unable to allocate WASM expression memory.");
+            if (this.expressionPointer) module._free(this.expressionPointer);
+            this.expressionPointer = pointer;
+            this.expressionCapacity = required;
+        }
+        module.stringToUTF8(expression, this.expressionPointer, this.expressionCapacity);
+        return this.expressionPointer;
+    },
+
+    ensureBatchBuffer(count) {
+        if (count <= this.batchCapacity) return;
+        const pointer = this.module._malloc(count * Float64Array.BYTES_PER_ELEMENT);
+        if (!pointer) throw new RangeError("Unable to allocate WASM sample memory.");
+        if (this.batchPointer) this.module._free(this.batchPointer);
+        this.batchPointer = pointer;
+        this.batchCapacity = count;
+    },
+
+    evaluatePoint(expression, x, a, b, angleDegrees) {
+        const pointer = this.getExpressionPointer(expression);
+        if (a === 1 && b === 1) {
+            return this.evalPoint(pointer, x, angleDegrees ? 1 : 0);
+        }
+        return this.evalPointParams(pointer, x, a, b, angleDegrees ? 1 : 0);
+    },
+
+    samplePoints(expression, xmin, xmax, count, a, b, angleDegrees) {
+        if (!Number.isSafeInteger(count) || count < 1 || count > 65536) {
+            throw new RangeError("Invalid WASM sample count.");
+        }
+        this.ensureBatchBuffer(count);
+        const expressionPointer = this.getExpressionPointer(expression);
+        this.evalBatchParams(
+            expressionPointer, xmin, xmax, count, a, b,
+            angleDegrees ? 1 : 0, this.batchPointer
+        );
+        const heap = this.module.HEAPF64;
+        const offset = this.batchPointer / Float64Array.BYTES_PER_ELEMENT;
+        const step = count > 1 ? (xmax - xmin) / (count - 1) : 0;
+        return Array.from({ length: count }, (_, index) => {
+            const y = heap[offset + index];
+            return {
+                x: count > 1 ? xmin + index * step : xmin,
+                y: Number.isFinite(y) ? y : null
+            };
+        });
+    },
+
+    runWithFallback(wasmTask, serverTask) {
+        if (this.mode === "wasm") {
+            try {
+                return Promise.resolve(wasmTask());
+            } catch (error) {
+                this.disable(error);
+            }
+        }
+        return serverTask();
+    },
+
+    async fetchPlot(options) {
+        const response = await fetch(makeRequestUrl(
+            options.xmin, options.xmax, options.xval,
+            Boolean(options.valueOnly), options.expression
+        ));
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+    },
+
+    async plot(options) {
+        const expression = normalizeMathExpression(options.expression);
+        const values = [options.xmin, options.xmax, options.xval, options.a, options.b]
+            .map(Number);
+        const validBounds = Number.isFinite(values[0]) &&
+            Number.isFinite(values[1]) &&
+            Number.isFinite(values[1] - values[0]) &&
+            values[0] < values[1];
+        const validParameters = values.slice(2).every(Number.isFinite);
+        const validIntegrationBounds = options.valueOnly ||
+            (Number.isFinite(Number(options.intMin)) &&
+                Number.isFinite(Number(options.intMax)));
+        const serverTask = () => this.fetchPlot({ ...options, expression });
+        if (!isValidExpression(expression) || !validBounds ||
+            !validParameters || !validIntegrationBounds) {
+            return serverTask();
+        }
+        return this.runWithFallback(
+            () => this.plotWasm({ ...options, expression }),
+            serverTask
+        );
+    },
+
+    plotWasm(options) {
+        const expression = normalizeMathExpression(options.expression);
+        if (!isValidExpression(expression)) throw new TypeError("Invalid function expression");
+        const xmin = Number(options.xmin);
+        const xmax = Number(options.xmax);
+        const xval = Number(options.xval);
+        const a = Number(options.a);
+        const b = Number(options.b);
+        const angleDegrees = Boolean(options.angleDegrees);
+        if (!Number.isFinite(xmin) || !Number.isFinite(xmax) ||
+            !Number.isFinite(xmax - xmin) || xmin >= xmax ||
+            !Number.isFinite(xval) || !Number.isFinite(a) || !Number.isFinite(b)) {
+            throw new TypeError("Invalid function parameters");
+        }
+
+        const yAt = x => this.evaluatePoint(expression, x, a, b, angleDegrees);
+        const finiteOrNull = value => Number.isFinite(value) ? value : null;
+        const yval = finiteOrNull(yAt(xval));
+        if (options.valueOnly) return { xval, yval };
+
+        const points = this.samplePoints(expression, xmin, xmax, 501, a, b, angleDegrees);
+        const derivativeAt = x => {
+            const h = 1e-5 * Math.max(1, Math.abs(x));
+            return (yAt(x + h) - yAt(x - h)) / (2 * h);
+        };
+        const secondDerivativeAt = x => {
+            const h = 1e-4 * Math.max(1, Math.abs(x));
+            return (yAt(x + h) - 2 * yAt(x) + yAt(x - h)) / (h * h);
+        };
+        const derivative = finiteOrNull(derivativeAt(xval));
+        const secondDerivative = finiteOrNull(secondDerivativeAt(xval));
+        const intMin = Number(options.intMin);
+        const intMax = Number(options.intMax);
+        if (!options.valueOnly &&
+            (!Number.isFinite(intMin) || !Number.isFinite(intMax))) {
+            throw new TypeError("Invalid integration bounds");
+        }
+        const steps = 1000;
+        const dx = (intMax - intMin) / steps;
+        let integral = NaN;
+        if (Number.isFinite(dx) && dx !== 0) {
+            let sum = yAt(intMin) + yAt(intMax);
+            if (Number.isFinite(sum)) {
+                let valid = true;
+                for (let index = 1; index < steps; index++) {
+                    const value = yAt(intMin + index * dx);
+                    if (!Number.isFinite(value)) {
+                        valid = false;
+                        break;
+                    }
+                    sum += (index % 2 ? 4 : 2) * value;
+                }
+                if (valid) integral = sum * dx / 3;
+            }
+        }
+
+        const derivativePoints = points.map(point => ({
+            x: point.x,
+            y: finiteOrNull(derivativeAt(point.x))
+        }));
+        const secondDerivativePoints = points.map(point => ({
+            x: point.x,
+            y: finiteOrNull(secondDerivativeAt(point.x))
+        }));
+        return {
+            xval,
+            yval,
+            intMin,
+            intMax,
+            derivative,
+            secondDerivative,
+            integral: finiteOrNull(integral),
+            points,
+            derivativePoints,
+            secondDerivativePoints
+        };
+    },
+
+    async value(expression, x, xmin, xmax) {
+        const options = {
+            expression,
+            xval: x,
+            xmin,
+            xmax,
+            valueOnly: true,
+            a: Number(parameterAInput.value),
+            b: Number(parameterBInput.value),
+            angleDegrees: angleMode === "deg"
+        };
+        return this.plot(options);
+    },
+
+    async sequence(options) {
+        const expression = normalizeMathExpression(options.expression);
+        const serverTask = async () => {
+            const response = await fetch(makeSequenceRequestUrl(
+                options.nmin, options.nmax, options.evalN, options.u0
+            ));
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.json();
+        };
+        if (!isValidExpression(expression) ||
+            !Number.isFinite(Number(options.a)) ||
+            !Number.isFinite(Number(options.b))) {
+            return serverTask();
+        }
+        return this.runWithFallback(
+            () => this.sequenceWasm({ ...options, expression }),
+            serverTask
+        );
+    },
+
+    sequenceWasm(options) {
+        const expression = normalizeMathExpression(options.expression);
+        if (!isValidExpression(expression)) throw new TypeError("Invalid sequence expression");
+        const a = Number(options.a);
+        const b = Number(options.b);
+        if (!Number.isFinite(a) || !Number.isFinite(b)) {
+            throw new TypeError("Invalid sequence parameters");
+        }
+        const angleDegrees = Boolean(options.angleDegrees);
+        const evaluate = x =>
+            this.evaluatePoint(expression, x, a, b, angleDegrees);
+        const rawValues = [];
+        let terms;
+        let evalU;
+        if (options.type === "explicit") {
+            const count = options.nmax - options.nmin + 1;
+            if (!Number.isSafeInteger(count) || count < 1 || count > 500) {
+                throw new RangeError("Sequence range exceeds 500 terms.");
+            }
+            for (let index = 0; index < count; index++) {
+                rawValues.push(evaluate(options.nmin + index));
+            }
+            terms = rawValues.map((value, index) => ({
+                n: options.nmin + index,
+                u: Number.isFinite(value) ? value : null
+            }));
+            evalU = evaluate(options.evalN);
+        } else if (options.type === "recursive") {
+            rawValues.push(Number(options.u0));
+            for (let index = 1; index <= options.nmax; index++) {
+                rawValues.push(evaluate(rawValues[index - 1]));
+            }
+            terms = rawValues.map((value, index) => ({
+                n: index,
+                u: Number.isFinite(value) ? value : null
+            }));
+            evalU = rawValues[options.evalN];
+        } else {
+            throw new TypeError("Invalid sequence type.");
+        }
+        const last = rawValues[rawValues.length - 1];
+        return {
+            type: options.type,
+            terms,
+            last: Number.isFinite(last) ? last : null,
+            evalN: options.evalN,
+            evalU: Number.isFinite(evalU) ? evalU : null
+        };
+    }
+};
+
 async function fetchAndPlot(options = null) {
     if (workspaceMode === "sequence") {
         return fetchSequenceAndPlot(Boolean(options && options.fitSequence));
@@ -1566,16 +1924,32 @@ async function fetchAndPlot(options = null) {
     setLoading(true);
     try {
         const requests = [
-            fetch(makeRequestUrl(xmin, xmax, xval, false, functionExpression))
+            MathEngine.plot({
+                expression: functionExpression,
+                xmin,
+                xmax,
+                xval,
+                intMin,
+                intMax,
+                a: Number(parameterAInput.value),
+                b: Number(parameterBInput.value),
+                angleDegrees: angleMode === "deg"
+            })
         ];
         if (gExpression) {
-            requests.push(fetch(makeRequestUrl(xmin, xmax, xval, false, gExpression)));
+            requests.push(MathEngine.plot({
+                expression: gExpression,
+                xmin,
+                xmax,
+                xval,
+                intMin,
+                intMax,
+                a: Number(parameterAInput.value),
+                b: Number(parameterBInput.value),
+                angleDegrees: angleMode === "deg"
+            }));
         }
-        const responses = await Promise.all(requests);
-        for (const response of responses) {
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        }
-        const results = await Promise.all(responses.map(response => response.json()));
+        const results = await Promise.all(requests);
         if (requestId !== plotRequestId) return;
 
         currentData = results[0];
@@ -2830,17 +3204,22 @@ async function generateValuesTable() {
     valuesStatus.textContent = t("valuesLoading");
 
     try {
-        const requests = [
-            fetch(makeRequestUrl(start, end, start, false, expression))
-        ];
+        const plotOptions = targetExpression => ({
+            expression: targetExpression,
+            xmin: start,
+            xmax: end,
+            xval: start,
+            intMin: getIntegrationBounds().min,
+            intMax: getIntegrationBounds().max,
+            a: Number(parameterAInput.value),
+            b: Number(parameterBInput.value),
+            angleDegrees: angleMode === "deg"
+        });
+        const requests = [MathEngine.plot(plotOptions(expression))];
         if (secondExpression) {
-            requests.push(fetch(makeRequestUrl(start, end, start, false, secondExpression)));
+            requests.push(MathEngine.plot(plotOptions(secondExpression)));
         }
-        const responses = await Promise.all(requests);
-        for (const response of responses) {
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        }
-        const samples = await Promise.all(responses.map(response => response.json()));
+        const samples = await Promise.all(requests);
         if (requestId !== valuesTableRequestId) return;
         renderValuesTable(
             samples[0], secondExpression ? samples[1] : null, start, end, step,
@@ -3053,12 +3432,8 @@ function requestHover(point) {
     const modeAtRequest = displayMode;
     hoverTimer = setTimeout(async () => {
         try {
-            const fetchValue = expression => fetch(
-                makeRequestUrl(view.xmin, view.xmax, x, true, expression)
-            ).then(response => {
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                return response.json();
-            });
+            const fetchValue = expression =>
+                MathEngine.value(expression, x, view.xmin, view.xmax);
             const requests = [];
             const requestTypes = [];
             const fExpression = exprInput.value.trim();
@@ -3798,6 +4173,8 @@ updateAnalysisActiveCount();
 updateAdvancedActiveCount();
 loadExpressionHistory();
 restoreSharedGraphState();
+MathEngine.initialize();
+window.addEventListener("pagehide", () => MathEngine.releaseBuffers());
 try {
     const savedLanguage = localStorage.getItem(languageStorageKey);
     if (savedLanguage === "fr" || savedLanguage === "en") {

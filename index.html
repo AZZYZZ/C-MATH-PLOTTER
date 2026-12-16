@@ -31,7 +31,7 @@
         <link rel="stylesheet"
               href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
     </noscript>
-    <link rel="stylesheet" href="style.css?v=55">
+    <link rel="stylesheet" href="style.css?v=56">
 </head>
 <body>
     <div class="app">
@@ -519,6 +519,8 @@
                 <div class="inspector-toolbar">
                     <h2 class="inspector-title" id="inspectorModeTitle"
                         data-i18n="functionMode">Fonction f(x)</h2>
+                    <span class="engine-badge" id="engineBadge" role="status"
+                          aria-live="polite">Serveur C</span>
                 </div>
                 <div class="inspector-scroll">
                 <div class="function-mode-content" id="functionModeContent">
@@ -1085,6 +1087,7 @@
         </footer>
        
     </div>
-    <script src="script.js?v=38" defer></script>
+    <script src="wasm_loader.js?v=1" defer></script>
+    <script src="script.js?v=39" defer></script>
 </body>
 </html>
