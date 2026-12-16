@@ -108,7 +108,6 @@ const sequenceTermCount = document.getElementById("sequenceTermCount");
 const sequenceTermsBody = document.getElementById("sequenceTermsBody");
 const sequenceLegend = document.getElementById("sequenceLegend");
 const secondDerivativeResult = document.getElementById("secondDerivativeResult");
-const concavityBadge = document.getElementById("concavityBadge");
 const showConcavityInput = document.getElementById("showConcavity");
 const concavityLegend = document.getElementById("concavityLegend");
 const analysisActiveCount = document.getElementById("analysisActiveCount");
@@ -545,9 +544,6 @@ const TRANSLATIONS = {
         characterLimit: limit => `Limite : ${limit} caractères`,
         fullscreen: "Plein écran",
         exitFullscreen: "Quitter le plein écran",
-        convex: "Convexe (∪)",
-        concave: "Concave (∩)",
-        inflection: "Inflexion / Linéaire",
         manual: "Manuel",
         sequenceMode: "Suite numérique",
         functionMode: "Fonction f(x)",
@@ -718,9 +714,6 @@ const TRANSLATIONS = {
         characterLimit: limit => `Limit: ${limit} characters`,
         fullscreen: "Fullscreen",
         exitFullscreen: "Exit fullscreen",
-        convex: "Convex (∪)",
-        concave: "Concave (∩)",
-        inflection: "Inflection / Linear",
         manual: "Manual",
         sequenceMode: "Numeric sequence",
         functionMode: "Function f(x)",
@@ -985,6 +978,11 @@ function isValidExpression(expression) {
 
 function setLoading(isLoading) {
     canvasLoading.classList.toggle("is-visible", isLoading);
+}
+
+function setGraphActionStatus(message, isError = false) {
+    graphActionStatus.textContent = message;
+    graphActionStatus.classList.toggle("is-error", isError);
 }
 
 function updateGResultPending() {
@@ -1451,29 +1449,12 @@ function updateParameterOutputs() {
 }
 
 function updateConcavityResult(value, clear = false) {
-    concavityBadge.className = "concavity-badge";
     if (clear) {
         secondDerivativeResult.textContent = "—";
-        concavityBadge.textContent = "—";
         return;
     }
 
     secondDerivativeResult.textContent = formatNumber(value, 3);
-    if (value === null || value === undefined || !Number.isFinite(Number(value))) {
-        concavityBadge.textContent = t("undefined");
-        return;
-    }
-    const secondDerivative = Number(value);
-    if (secondDerivative > 1e-6) {
-        concavityBadge.textContent = t("convex");
-        concavityBadge.classList.add("is-convex");
-    } else if (secondDerivative < -1e-6) {
-        concavityBadge.textContent = t("concave");
-        concavityBadge.classList.add("is-concave");
-    } else {
-        concavityBadge.textContent = t("inflection");
-        concavityBadge.classList.add("is-inflection");
-    }
 }
 
 function updateTangentResult() {
@@ -1555,6 +1536,7 @@ async function fetchAndPlot(options = null) {
     if (!exprInput.value.trim()) {
         ++plotRequestId;
         setView(xmin, xmax);
+        setGraphActionStatus("");
         currentData = null;
         gData = null;
         plottedFunctionExpression = "";
@@ -1622,6 +1604,7 @@ async function fetchAndPlot(options = null) {
         integralResult.textContent = formatNumber(currentData.integral);
         updateConcavityResult(currentData.secondDerivative);
         updateTangentResult();
+        setGraphActionStatus("");
         saveExpressionHistory([
             functionExpression,
             gData ? gExpression : ""
@@ -2591,7 +2574,7 @@ function buildShareUrl() {
 async function copyShareUrl() {
     if (!exprInput.value.trim() &&
         (gExpressionRow.hidden || !gExprInput.value.trim())) {
-        graphActionStatus.textContent = t("shareMissingExpression");
+        setGraphActionStatus(t("shareMissingExpression"), true);
         return;
     }
     try {
@@ -2599,19 +2582,19 @@ async function copyShareUrl() {
         shareButton.textContent = t("share");
         await navigator.clipboard.writeText(buildShareUrl());
         shareButton.textContent = t("copied");
-        graphActionStatus.textContent = "";
+        setGraphActionStatus("");
         shareFeedbackTimer = setTimeout(() => {
             shareButton.textContent = t("share");
         }, 2000);
     } catch (error) {
         console.error("Unable to copy the share URL.", error);
-        graphActionStatus.textContent = t("clipboardError");
+        setGraphActionStatus(t("clipboardError"), true);
     }
 }
 
 function exportCsv() {
     if (!currentData || !Array.isArray(currentData.points)) {
-        graphActionStatus.textContent = t("exportMissingData");
+        setGraphActionStatus(t("exportMissingData"), true);
         return;
     }
     const hasG = !gExpressionRow.hidden && Boolean(gExprInput.value.trim());
@@ -2645,10 +2628,10 @@ function exportCsv() {
         link.download = "c-math-plotter-data.csv";
         link.click();
         window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-        graphActionStatus.textContent = t("exportDone");
+        setGraphActionStatus(t("exportDone"));
     } catch (error) {
         console.error("Unable to export CSV data.", error);
-        graphActionStatus.textContent = t("exportError");
+        setGraphActionStatus(t("exportError"), true);
     }
 }
 
@@ -2684,7 +2667,7 @@ function hasRenderablePlotData() {
 
 function exportPng() {
     if (!hasRenderablePlotData()) {
-        graphActionStatus.textContent = t("exportPngMissing");
+        setGraphActionStatus(t("exportPngMissing"), true);
         return;
     }
 
@@ -2724,7 +2707,7 @@ function exportPng() {
 
         exportCanvas.toBlob(blob => {
             if (!blob) {
-                graphActionStatus.textContent = t("exportPngError");
+                setGraphActionStatus(t("exportPngError"), true);
                 return;
             }
             const url = URL.createObjectURL(blob);
@@ -2733,11 +2716,11 @@ function exportPng() {
             link.href = url;
             link.click();
             window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-            graphActionStatus.textContent = t("exportPngDone");
+            setGraphActionStatus(t("exportPngDone"));
         }, "image/png");
     } catch (error) {
         console.error("Unable to export PNG data.", error);
-        graphActionStatus.textContent = t("exportPngError");
+        setGraphActionStatus(t("exportPngError"), true);
     }
 }
 

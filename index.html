@@ -31,7 +31,7 @@
         <link rel="stylesheet"
               href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
     </noscript>
-    <link rel="stylesheet" href="style.css?v=54">
+    <link rel="stylesheet" href="style.css?v=55">
 </head>
 <body>
     <div class="app">
@@ -928,19 +928,27 @@
                                 aria-pressed="true">f & g</button>
                     </div>
                     <div class="result-row function-results-row" id="functionResultsRow">
-                        <span class="result-item function-result-item"><span class="result-label">f(x)</span><strong id="fResult">—</strong></span>
-                        <span class="result-item function-result-item"><span class="result-label">f'(x)</span><strong id="derivativeResult">—</strong></span>
-                        <span class="result-item concavity-result function-result-item">
+                        <span class="result-item function-result-item">
+                            <span class="result-label">f(x)</span>
+                            <strong id="fResult">—</strong>
+                        </span>
+                        <span class="result-item function-result-item">
+                            <span class="result-label">f'(x)</span>
+                            <strong id="derivativeResult">—</strong>
+                        </span>
+                        <span class="result-item function-result-item">
                             <span class="result-label">f''(x)</span>
                             <strong id="secondDerivativeResult">—</strong>
-                            <span class="concavity-badge" id="concavityBadge">—</span>
                         </span>
                         <span class="result-item tangent-result-item function-result-item is-hidden"
                               id="tangentResultItem">
                             <span class="result-label" data-i18n="tangentAtX0">Tangente en x₀</span>
                             <strong id="tangentResult"></strong>
                         </span>
-                        <span class="result-item integral-result function-result-item"><span class="result-label">∫ f(x) dx</span><strong id="integralResult">—</strong></span>
+                        <span class="result-item function-result-item">
+                            <span class="result-label">∫ f(x) dx</span>
+                            <strong id="integralResult">—</strong>
+                        </span>
                     </div>
                     <div class="result-row g-results-row" id="gResultsRow" hidden>
                         <span class="result-item g-result function-result-item is-hidden" id="gResultItem">
@@ -1077,6 +1085,6 @@
         </footer>
        
     </div>
-    <script src="script.js?v=37" defer></script>
+    <script src="script.js?v=38" defer></script>
 </body>
 </html>
