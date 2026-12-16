@@ -133,10 +133,13 @@ const initialView = { xmin: -10, xmax: 10 };
 const expressionHistoryStorageKey = "cMathPlotter.recentExpressions";
 const languageStorageKey = "cmath_lang";
 const MAX_EXPRESSION_LENGTH = 255;
-const plotBounds = { left: 58, right: 18, top: 20, bottom: 42 };
+const plotBounds = { left: 58, right: 18, top: 42, bottom: 42 };
 let currentData = null;
 let gData = null;
 let sequenceData = null;
+let plottedFunctionExpression = "";
+let plottedSecondFunctionExpression = "";
+let plottedSequenceExpression = "";
 let workspaceMode = "function";
 let sequenceType = "explicit";
 let displayMode = "both";
@@ -1304,6 +1307,7 @@ async function fetchSequenceAndPlot(fitView = false) {
     const expr = sequenceExprInput.value.trim();
     if (!expr) {
         sequenceData = null;
+        plottedSequenceExpression = "";
         sequenceStatus.textContent = "";
         sequenceEvalValue.textContent = "—";
         sequenceLastValue.textContent = "—";
@@ -1347,6 +1351,7 @@ async function fetchSequenceAndPlot(fitView = false) {
             throw new Error("Invalid sequence response");
         }
         sequenceData = result;
+        plottedSequenceExpression = expr;
         sequenceEvalIndex.textContent = String(result.evalN);
         sequenceEvalValue.textContent = formatNumber(result.evalU, 6);
         sequenceLastValue.textContent = formatNumber(result.last, 6);
@@ -1395,6 +1400,9 @@ function setDisplayMode(mode) {
 }
 
 function setView(xmin, xmax) {
+    const range = xmax - xmin;
+    if (!Number.isFinite(xmin) || !Number.isFinite(xmax) ||
+        !Number.isFinite(range) || range <= 0) return;
     view = { xmin, xmax };
     if (workspaceMode === "function") {
         xminInput.value = Number(xmin.toPrecision(10));
@@ -1549,6 +1557,8 @@ async function fetchAndPlot(options = null) {
         setView(xmin, xmax);
         currentData = null;
         gData = null;
+        plottedFunctionExpression = "";
+        plottedSecondFunctionExpression = "";
         fResult.textContent = "—";
         derivativeResult.textContent = "—";
         integralResult.textContent = "—";
@@ -1587,8 +1597,10 @@ async function fetchAndPlot(options = null) {
         if (requestId !== plotRequestId) return;
 
         currentData = results[0];
+        plottedFunctionExpression = functionExpression;
         const currentGExpression = gExpressionRow.hidden ? "" : gExprInput.value.trim();
         gData = gExpression && currentGExpression === gExpression ? results[1] : null;
+        plottedSecondFunctionExpression = gData ? gExpression : "";
         const hasCurrentGExpression = Boolean(currentGExpression);
         gResultItem.classList.toggle("is-hidden", !hasCurrentGExpression);
         gDerivativeResultItem.classList.toggle("is-hidden", !hasCurrentGExpression);
@@ -1680,6 +1692,20 @@ function getValidYValues(points) {
         .map(point => point.y);
 }
 
+function getMedianMagnitude(points, getValue = point => point && point.y) {
+    if (!Array.isArray(points)) return 0;
+    const magnitudes = [];
+    for (const point of points) {
+        const value = getValue(point);
+        if (Number.isFinite(value) && Math.abs(value) < 1e6) {
+            magnitudes.push(Math.abs(value));
+        }
+    }
+    if (!magnitudes.length) return 0;
+    magnitudes.sort((left, right) => left - right);
+    return magnitudes[Math.floor(magnitudes.length / 2)];
+}
+
 function getInflectionPoints(secondDerivativePoints, functionPoints) {
     if (!Array.isArray(secondDerivativePoints) || !Array.isArray(functionPoints)) return [];
     const points = [];
@@ -1725,6 +1751,10 @@ function getZeroCrossings(points, getDifference, interpolateY = () => 0) {
     if (!Array.isArray(points)) return [];
     const crossings = [];
     const tolerance = 1e-6;
+    const typicalMagnitude = getMedianMagnitude(
+        points,
+        point => point ? getDifference(point) : NaN
+    );
     let previous = null;
     let inZeroRun = false;
 
@@ -1748,7 +1778,10 @@ function getZeroCrossings(points, getDifference, interpolateY = () => 0) {
             continue;
         }
 
-        if (previous && !inZeroRun &&
+        const isLargeSignJump = previous && typicalMagnitude > tolerance &&
+            Math.sign(previous.difference) !== Math.sign(difference) &&
+            Math.abs(previous.difference) + Math.abs(difference) > typicalMagnitude * 30;
+        if (previous && !inZeroRun && !isLargeSignJump &&
             Math.sign(previous.difference) !== Math.sign(difference)) {
             const ratio = -previous.difference / (difference - previous.difference);
             const x = previous.point.x + (point.x - previous.point.x) * ratio;
@@ -1764,6 +1797,7 @@ function getZeroCrossings(points, getDifference, interpolateY = () => 0) {
 
 function getYIntercept(points) {
     if (!Array.isArray(points) || !points.length) return null;
+    const typicalMagnitude = getMedianMagnitude(points);
     let previous = null;
 
     for (const point of points) {
@@ -1772,9 +1806,15 @@ function getYIntercept(points) {
             continue;
         }
         if (Math.abs(point.x) <= 1e-9) {
+            if (typicalMagnitude > 1e-6 &&
+                Math.abs(point.y) > typicalMagnitude * 30) return null;
             return { x: 0, y: point.y };
         }
         if (previous && previous.x < 0 && point.x > 0) {
+            if (previous.y * point.y < 0 && typicalMagnitude > 1e-6 &&
+                Math.abs(previous.y) + Math.abs(point.y) > typicalMagnitude * 30) {
+                return null;
+            }
             const ratio = -previous.x / (point.x - previous.x);
             return {
                 x: 0,
@@ -1828,13 +1868,19 @@ function drawKeyPointMarkers(roots, intersections, intercept, toX, toY, xAxisY, 
     ctx.beginPath();
     ctx.rect(plotBounds.left, plotBounds.top, plotWidth, plotHeight);
     ctx.clip();
-    ctx.font = '10px "JetBrains Mono", ui-monospace, monospace';
-    ctx.textBaseline = "middle";
-    const labels = [];
-
-    markers.forEach((point, index) => {
-        const px = toX(point.x);
-        const py = point.type === "root" ? xAxisY : toY(point.y);
+    markers.forEach(point => {
+        if (!Number.isFinite(point.x) || !Number.isFinite(point.y) ||
+            point.x < view.xmin || point.x > view.xmax) return;
+        const radius = point.type === "intersection" ? 5 : 4.5;
+        const px = Math.max(
+            plotBounds.left + radius,
+            Math.min(toX(point.x), plotBounds.left + plotWidth - radius)
+        );
+        const rawY = point.type === "root" ? xAxisY : toY(point.y);
+        const py = Math.max(
+            plotBounds.top + radius,
+            Math.min(rawY, plotBounds.top + plotHeight - radius)
+        );
         if (!Number.isFinite(px) || !Number.isFinite(py)) return;
 
         ctx.beginPath();
@@ -1859,51 +1905,6 @@ function drawKeyPointMarkers(roots, intersections, intercept, toX, toY, xAxisY, 
             ctx.arc(px, py, 5, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
-        }
-        const labelPrefix = point.type === "intercept" ? "Y: " : "";
-        const label = `${labelPrefix}(${formatNumber(point.x, 2)}, ${formatNumber(point.y, 2)})`;
-        const labelWidth = ctx.measureText(label).width;
-        const labelHeight = 12;
-        const minX = plotBounds.left + 3;
-        const maxX = plotBounds.left + plotWidth - labelWidth - 3;
-        const minY = plotBounds.top + labelHeight / 2;
-        const maxY = plotBounds.top + plotHeight - labelHeight / 2;
-        const offsets = [-15, 15, -29, 29, -43, 43, 0];
-        let labelBounds = null;
-
-        for (const offset of offsets) {
-            for (const side of index % 2 === 0 ? [1, -1] : [-1, 1]) {
-                const proposedX = side > 0 ? px + 8 : px - labelWidth - 8;
-                const left = Math.max(minX, Math.min(proposedX, maxX));
-                const middleY = Math.max(minY, Math.min(py + offset, maxY));
-                const bounds = {
-                    left,
-                    right: left + labelWidth,
-                    top: middleY - labelHeight / 2,
-                    bottom: middleY + labelHeight / 2
-                };
-                const overlaps = labels.some(existing =>
-                    bounds.left < existing.right + 3 &&
-                    bounds.right + 3 > existing.left &&
-                    bounds.top < existing.bottom + 3 &&
-                    bounds.bottom + 3 > existing.top
-                );
-                if (!overlaps) {
-                    labelBounds = bounds;
-                    break;
-                }
-            }
-            if (labelBounds) break;
-        }
-
-        if (labelBounds) {
-            labels.push(labelBounds);
-            ctx.textAlign = "left";
-            ctx.lineWidth = 3;
-            ctx.strokeStyle = canvasPalette.canvas;
-            ctx.strokeText(label, labelBounds.left, (labelBounds.top + labelBounds.bottom) / 2);
-            ctx.fillStyle = canvasPalette.text;
-            ctx.fillText(label, labelBounds.left, (labelBounds.top + labelBounds.bottom) / 2);
         }
     });
     ctx.restore();
@@ -1940,48 +1941,10 @@ function drawInflectionPoints(points, toX, toY, plotWidth, plotHeight) {
     ctx.beginPath();
     ctx.rect(plotBounds.left, plotBounds.top, plotWidth, plotHeight);
     ctx.clip();
-    ctx.font = '10px "JetBrains Mono", ui-monospace, monospace';
-    ctx.textBaseline = "middle";
-    const labels = [];
-    points.forEach((point, index) => {
+    points.forEach(point => {
         const px = toX(point.x);
         const py = toY(point.y);
         if (!Number.isFinite(px) || !Number.isFinite(py)) return;
-        const label = `(${formatNumber(point.x, 2)}, ${formatNumber(point.y, 2)})`;
-        const labelWidth = ctx.measureText(label).width;
-        const labelHeight = 12;
-        const minX = plotBounds.left + 3;
-        const maxX = plotBounds.left + plotWidth - labelWidth - 3;
-        const minY = plotBounds.top + labelHeight / 2;
-        const maxY = plotBounds.top + plotHeight - labelHeight / 2;
-        const offsets = [-15, 15, -29, 29, -43, 43, 0];
-        let labelBounds = null;
-
-        for (const offset of offsets) {
-            for (const side of index % 2 === 0 ? [1, -1] : [-1, 1]) {
-                const proposedX = side > 0 ? px + 8 : px - labelWidth - 8;
-                const left = Math.max(minX, Math.min(proposedX, maxX));
-                const middleY = Math.max(minY, Math.min(py + offset, maxY));
-                const bounds = {
-                    left,
-                    right: left + labelWidth,
-                    top: middleY - labelHeight / 2,
-                    bottom: middleY + labelHeight / 2
-                };
-                const overlaps = labels.some(existing =>
-                    bounds.left < existing.right + 3 &&
-                    bounds.right + 3 > existing.left &&
-                    bounds.top < existing.bottom + 3 &&
-                    bounds.bottom + 3 > existing.top
-                );
-                if (!overlaps) {
-                    labelBounds = bounds;
-                    break;
-                }
-            }
-            if (labelBounds) break;
-        }
-
         ctx.fillStyle = canvasPalette.canvas;
         ctx.strokeStyle = canvasPalette.orange;
         ctx.lineWidth = 2;
@@ -1989,15 +1952,6 @@ function drawInflectionPoints(points, toX, toY, plotWidth, plotHeight) {
         ctx.arc(px, py, 4.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        if (labelBounds) {
-            labels.push(labelBounds);
-            ctx.textAlign = "left";
-            ctx.lineWidth = 3;
-            ctx.strokeStyle = canvasPalette.canvas;
-            ctx.strokeText(label, labelBounds.left, (labelBounds.top + labelBounds.bottom) / 2);
-            ctx.fillStyle = canvasPalette.orange;
-            ctx.fillText(label, labelBounds.left, (labelBounds.top + labelBounds.bottom) / 2);
-        }
     });
     ctx.restore();
 }
@@ -2090,6 +2044,7 @@ function drawSeries(points, color, lineWidth, dashed = false) {
     const xmax = view.xmax;
     const ymin = drawGraph.ymin;
     const ymax = drawGraph.ymax;
+    const typicalMagnitude = getMedianMagnitude(points);
     const toX = x => plotBounds.left + ((x - xmin) / (xmax - xmin)) * width;
     const toY = y => plotBounds.top + height - ((y - ymin) / (ymax - ymin)) * height;
 
@@ -2103,16 +2058,23 @@ function drawSeries(points, color, lineWidth, dashed = false) {
     ctx.beginPath();
     let drawing = false;
     let previousY = null;
+    let previousValue = null;
 
     for (const point of points) {
         if (!point || !Number.isFinite(point.x) || point.y === null ||
             !Number.isFinite(point.y) || Math.abs(point.y) > 1e6) {
             drawing = false;
+            previousValue = null;
             continue;
         }
         const px = toX(point.x);
         const py = toY(point.y);
-        if (drawing && Math.abs(py - previousY) > height * 0.6) drawing = false;
+        const largeSignJump = drawing && typicalMagnitude > 1e-6 &&
+            Math.sign(previousValue) !== Math.sign(point.y) &&
+            Math.abs(previousValue) + Math.abs(point.y) > typicalMagnitude * 30;
+        if (drawing && (Math.abs(py - previousY) > height * 0.6 || largeSignJump)) {
+            drawing = false;
+        }
         if (!drawing) {
             ctx.moveTo(px, py);
             drawing = true;
@@ -2120,6 +2082,7 @@ function drawSeries(points, color, lineWidth, dashed = false) {
             ctx.lineTo(px, py);
         }
         previousY = py;
+        previousValue = point.y;
     }
     ctx.stroke();
     ctx.restore();
@@ -2266,10 +2229,8 @@ function drawSequenceGraph() {
     }
     ctx.restore();
 
-    ctx.fillStyle = canvasPalette.muted;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "top";
-    ctx.fillText(`n: [${formatNumber(view.xmin, 3)}, ${formatNumber(view.xmax, 3)}]`, 12, 8);
+    domainBanner.textContent =
+        `n: [${formatNumber(view.xmin, 3)}, ${formatNumber(view.xmax, 3)}]`;
 }
 
 function drawGraph() {
@@ -2458,34 +2419,9 @@ function drawGraph() {
     }
     if (hasFDerivative) {
         drawSeries(currentData.derivativePoints, canvasPalette.purple, 2, true);
-        ctx.save();
-        ctx.setLineDash([8, 6]);
-        ctx.strokeStyle = canvasPalette.purple;
-        ctx.beginPath();
-        ctx.moveTo(width - 135, 18);
-        ctx.lineTo(width - 110, 18);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = canvasPalette.purple;
-        ctx.textAlign = "left";
-        ctx.fillText("f'(x)", width - 104, 18);
-        ctx.restore();
     }
     if (hasGDerivative) {
-        const legendY = hasFDerivative ? 36 : 18;
         drawSeries(gData.derivativePoints, canvasPalette.pink, 2, true);
-        ctx.save();
-        ctx.setLineDash([8, 6]);
-        ctx.strokeStyle = canvasPalette.pink;
-        ctx.beginPath();
-        ctx.moveTo(width - 135, legendY);
-        ctx.lineTo(width - 110, legendY);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = canvasPalette.pink;
-        ctx.textAlign = "left";
-        ctx.fillText("g'(x)", width - 104, legendY);
-        ctx.restore();
     }
     if (hasConcavity) {
         drawSeries(currentData.secondDerivativePoints, canvasPalette.orange, 2, [3, 4]);
@@ -2716,6 +2652,95 @@ function exportCsv() {
     }
 }
 
+function hasRenderableFunctionData(data) {
+    if (!data || !Array.isArray(data.points) ||
+        !Number.isFinite(drawGraph.ymin) || !Number.isFinite(drawGraph.ymax)) return false;
+    let visiblePoints = 0;
+    for (const point of data.points) {
+        if (point && Number.isFinite(point.x) && Number.isFinite(point.y) &&
+            point.x >= view.xmin && point.x <= view.xmax &&
+            point.y >= drawGraph.ymin && point.y <= drawGraph.ymax) {
+            visiblePoints++;
+            if (visiblePoints >= 2) return true;
+        }
+    }
+    return false;
+}
+
+function hasRenderablePlotData() {
+    if (workspaceMode === "sequence") {
+        return Boolean(sequenceData && Array.isArray(sequenceData.terms) &&
+            sequenceData.terms.some(term => term &&
+                Number.isFinite(Number(term.n)) &&
+                Number(term.n) >= view.xmin && Number(term.n) <= view.xmax &&
+                term.u !== null && Number.isFinite(Number(term.u)) &&
+                Number(term.u) >= drawSequenceGraph.ymin &&
+                Number(term.u) <= drawSequenceGraph.ymax));
+    }
+    const hasF = displayMode !== "g" && hasRenderableFunctionData(currentData);
+    const hasG = displayMode !== "f" && hasRenderableFunctionData(gData);
+    return hasF || hasG;
+}
+
+function exportPng() {
+    if (!hasRenderablePlotData()) {
+        graphActionStatus.textContent = t("exportPngMissing");
+        return;
+    }
+
+    try {
+        const exportCanvas = document.createElement("canvas");
+        exportCanvas.width = canvas.width;
+        exportCanvas.height = canvas.height;
+        const exportContext = exportCanvas.getContext("2d");
+        if (!exportContext) throw new Error("Unable to create the PNG canvas context.");
+        exportContext.fillStyle = "#FFFFFF";
+        exportContext.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+        exportContext.drawImage(canvas, 0, 0);
+
+        const equations = workspaceMode === "sequence"
+            ? [`uₙ = ${plottedSequenceExpression}`]
+            : [
+                displayMode === "g" || !plottedFunctionExpression
+                    ? ""
+                    : `f(x) = ${plottedFunctionExpression}`,
+                displayMode === "f" || !plottedSecondFunctionExpression
+                    ? ""
+                    : `g(x) = ${plottedSecondFunctionExpression}`
+            ].filter(Boolean);
+        const watermark = `C-Math Plotter • ${equations.join("  |  ")}`;
+        const scale = Math.max(1, pixelRatio);
+        const fontSize = Math.round(13 * scale);
+        exportContext.font = `500 ${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
+        exportContext.textAlign = "right";
+        exportContext.textBaseline = "bottom";
+        exportContext.fillStyle = "#475569";
+        const maxWidth = exportCanvas.width - 24 * scale;
+        const measuredWidth = exportContext.measureText(watermark).width;
+        const label = measuredWidth > maxWidth
+            ? `${watermark.slice(0, Math.max(12, Math.floor(watermark.length * maxWidth / measuredWidth)))}…`
+            : watermark;
+        exportContext.fillText(label, exportCanvas.width - 12 * scale, exportCanvas.height - 12 * scale);
+
+        exportCanvas.toBlob(blob => {
+            if (!blob) {
+                graphActionStatus.textContent = t("exportPngError");
+                return;
+            }
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.download = "c-math-plotter-graph.png";
+            link.href = url;
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            graphActionStatus.textContent = t("exportPngDone");
+        }, "image/png");
+    } catch (error) {
+        console.error("Unable to export PNG data.", error);
+        graphActionStatus.textContent = t("exportPngError");
+    }
+}
+
 function interpolateSampledValue(points, x) {
     if (!Array.isArray(points) || !points.length || !Number.isFinite(x)) return null;
     const tolerance = 1e-9 * Math.max(1, Math.abs(x));
@@ -2860,19 +2885,118 @@ async function copyValuesTable() {
     }
 }
 
-function canvasPoint(event) {
+function canvasPoint(event, touch = false) {
     const rect = canvas.getBoundingClientRect();
     return {
         x: event.clientX - rect.left,
         y: event.clientY - rect.top,
         clientX: event.clientX,
-        clientY: event.clientY
+        clientY: event.clientY,
+        touch
     };
+}
+
+function showGraphTooltip(text, point) {
+    const wrapper = canvas.parentElement;
+    const wrapperRect = wrapper.getBoundingClientRect();
+    tooltip.textContent = text;
+    tooltip.style.display = "block";
+    const tooltipRect = tooltip.getBoundingClientRect();
+    const pointerX = point.clientX - wrapperRect.left;
+    const pointerY = point.clientY - wrapperRect.top;
+    const gap = 12;
+    const margin = 6;
+    let left = pointerX + gap;
+    let top = pointerY + gap;
+    if (left + tooltipRect.width > wrapperRect.width - margin) {
+        left = pointerX - tooltipRect.width - gap;
+    }
+    if (top + tooltipRect.height > wrapperRect.height - margin) {
+        top = pointerY - tooltipRect.height - gap;
+    }
+    tooltip.style.left = `${Math.max(margin, Math.min(left, wrapperRect.width - tooltipRect.width - margin))}px`;
+    tooltip.style.top = `${Math.max(margin, Math.min(top, wrapperRect.height - tooltipRect.height - margin))}px`;
+}
+
+function findHoverSnap(point) {
+    if (!canvasSize.width || !canvasSize.height) return null;
+    const plotWidth = canvasSize.width - plotBounds.left - plotBounds.right;
+    const plotHeight = canvasSize.height - plotBounds.top - plotBounds.bottom;
+    const yRange = drawGraph.ymax - drawGraph.ymin;
+    const xRange = view.xmax - view.xmin;
+    if (plotWidth <= 0 || plotHeight <= 0 || !Number.isFinite(yRange) ||
+        yRange <= 0 || !Number.isFinite(xRange) || xRange <= 0) return null;
+    const toX = x => plotBounds.left + ((x - view.xmin) / xRange) * plotWidth;
+    const toY = y => plotBounds.top + plotHeight -
+        ((y - drawGraph.ymin) / yRange) * plotHeight;
+    let closestKeyPoint = null;
+    let closestCurvePoint = null;
+    const showF = displayMode !== "g" && currentData &&
+        Array.isArray(currentData.points);
+    const showG = displayMode !== "f" && gData && Array.isArray(gData.points);
+    const addCandidate = (candidate, series, keyPoint) => {
+        if (!candidate || !Number.isFinite(candidate.x) || !Number.isFinite(candidate.y) ||
+            candidate.x < view.xmin || candidate.x > view.xmax) return;
+        const px = Math.max(
+            plotBounds.left,
+            Math.min(toX(candidate.x), plotBounds.left + plotWidth)
+        );
+        const py = Math.max(
+            plotBounds.top,
+            Math.min(toY(candidate.y), plotBounds.top + plotHeight)
+        );
+        const distance = Math.hypot(point.x - px, point.y - py);
+        const closest = keyPoint ? closestKeyPoint : closestCurvePoint;
+        if (!closest || distance < closest.distance) {
+            const result = { x: candidate.x, y: candidate.y, series, keyPoint, distance };
+            if (keyPoint) closestKeyPoint = result;
+            else closestCurvePoint = result;
+        }
+    };
+
+    if (showKeyPointsInput.checked && showF) {
+        getZeroCrossings(currentData.points, sample => sample.y)
+            .forEach(candidate => addCandidate({ x: candidate.x, y: 0 }, "f", true));
+        const intercept = getYIntercept(currentData.points);
+        if (intercept) addCandidate(intercept, "f", true);
+        if (showG) {
+            getFunctionIntersections(currentData.points, gData.points)
+                .forEach(candidate => addCandidate(candidate, "f", true));
+        }
+    }
+    if (showConcavityInput.checked && showF &&
+        Array.isArray(currentData.secondDerivativePoints)) {
+        getInflectionPoints(currentData.secondDerivativePoints, currentData.points)
+            .forEach(candidate => addCandidate(candidate, "f", true));
+    }
+
+    const addSeries = (data, series) => {
+        if (!data || !Array.isArray(data.points)) return;
+        for (const sample of data.points) {
+            if (!sample || !Number.isFinite(sample.x) || !Number.isFinite(sample.y) ||
+                Math.abs(sample.y) >= 1e6 || sample.y < drawGraph.ymin ||
+                sample.y > drawGraph.ymax) continue;
+            addCandidate(sample, series, false);
+        }
+    };
+    if (showF) addSeries(currentData, "f");
+    if (showG) addSeries(gData, "g");
+
+    const tolerance = point.touch ? 28 : 18;
+    if (closestKeyPoint && closestKeyPoint.distance <= tolerance) return closestKeyPoint;
+    return closestCurvePoint && closestCurvePoint.distance <= tolerance
+        ? closestCurvePoint
+        : null;
 }
 
 function requestSequenceHover(point) {
     const plotWidth = canvas.clientWidth - plotBounds.left - plotBounds.right;
     const plotHeight = canvas.clientHeight - plotBounds.top - plotBounds.bottom;
+    if (plotWidth <= 0 || plotHeight <= 0) {
+        hoverPoint = null;
+        tooltip.style.display = "none";
+        return;
+    }
     const ratio = (point.x - plotBounds.left) / plotWidth;
     if (ratio < 0 || ratio > 1 || !sequenceData || !Array.isArray(sequenceData.terms)) {
         hoverPoint = null;
@@ -2909,13 +3033,7 @@ function requestSequenceHover(point) {
         return;
     }
     hoverPoint = { sequenceN: n, sequenceU: Number(term.u) };
-    const wrapperRect = canvas.parentElement.getBoundingClientRect();
-    const mouseX = point.clientX - wrapperRect.left;
-    const mouseY = point.clientY - wrapperRect.top;
-    tooltip.textContent = `(n, uₙ) = (${n}, ${formatNumber(term.u, 6)})`;
-    tooltip.style.left = `${Math.max(4, Math.min(mouseX, wrapperRect.width - 210))}px`;
-    tooltip.style.top = `${Math.max(4, Math.min(mouseY, wrapperRect.height - 42))}px`;
-    tooltip.style.display = "block";
+    showGraphTooltip(`(${n}, ${formatNumber(term.u, 6)})`, point);
     drawGraph();
 }
 
@@ -2928,9 +3046,23 @@ function requestHover(point) {
     const requestId = ++hoverRequestId;
     const plotWidth = canvas.clientWidth - plotBounds.left - plotBounds.right;
     const ratio = (point.x - plotBounds.left) / plotWidth;
-    if (ratio < 0 || ratio > 1) {
+    if (plotWidth <= 0 || !Number.isFinite(ratio) || ratio < 0 || ratio > 1) {
         hoverPoint = null;
         tooltip.style.display = "none";
+        drawGraph();
+        return;
+    }
+    const snap = findHoverSnap(point);
+    if (snap) {
+        hoverPoint = {
+            x: snap.x,
+            fY: snap.series === "f" ? snap.y : null,
+            gY: snap.series === "g" ? snap.y : null
+        };
+        showGraphTooltip(
+            `(${formatNumber(snap.x, 6)}, ${formatNumber(snap.y, 6)})`,
+            point
+        );
         drawGraph();
         return;
     }
@@ -2963,26 +3095,38 @@ function requestHover(point) {
             requestTypes.forEach((type, index) => {
                 values[type] = results[index];
             });
-            const xval = (values.f || values.g).xval;
+            const available = Object.entries(values)
+                .filter(([, value]) => Number.isFinite(value.xval) &&
+                    Number.isFinite(value.yval));
+            if (!available.length) return;
+            const yRange = drawGraph.ymax - drawGraph.ymin;
+            const plotHeight = canvas.clientHeight - plotBounds.top - plotBounds.bottom;
+            const selected = available.reduce((best, candidate) => {
+                if (!best) return candidate;
+                const candidateDistance = Math.abs(
+                    plotBounds.top + plotHeight -
+                    ((candidate[1].yval - drawGraph.ymin) / yRange) * plotHeight -
+                    point.y
+                );
+                const bestDistance = Math.abs(
+                    plotBounds.top + plotHeight -
+                    ((best[1].yval - drawGraph.ymin) / yRange) * plotHeight -
+                    point.y
+                );
+                return candidateDistance < bestDistance ? candidate : best;
+            }, null);
+            const selectedType = selected[0];
+            const selectedValue = selected[1];
+            const xval = selectedValue.xval;
             hoverPoint = {
                 x: xval,
-                fY: values.f ? values.f.yval : null,
-                gY: values.g ? values.g.yval : null
+                fY: selectedType === "f" ? selectedValue.yval : null,
+                gY: selectedType === "g" ? selectedValue.yval : null
             };
-            const wrapperRect = canvas.parentElement.getBoundingClientRect();
-            const mouseX = point.clientX - wrapperRect.left;
-            const mouseY = point.clientY - wrapperRect.top;
-            const tooltipLines = [];
-            if (values.f) {
-                tooltipLines.push(`f(x): (${formatNumber(values.f.xval, 6)}, ${formatNumber(values.f.yval, 6)})`);
-            }
-            if (values.g) {
-                tooltipLines.push(`g(x): (${formatNumber(values.g.xval, 6)}, ${formatNumber(values.g.yval, 6)})`);
-            }
-            tooltip.textContent = tooltipLines.join("\n");
-            tooltip.style.left = `${Math.max(4, Math.min(mouseX, wrapperRect.width - 210))}px`;
-            tooltip.style.top = `${Math.max(4, Math.min(mouseY, wrapperRect.height - (tooltipLines.length > 1 ? 60 : 42)))}px`;
-            tooltip.style.display = "block";
+            showGraphTooltip(
+                `(${formatNumber(xval, 6)}, ${formatNumber(selectedValue.yval, 6)})`,
+                point
+            );
             drawGraph();
         } catch (error) {
             if (requestId === hoverRequestId) {
@@ -3077,6 +3221,7 @@ function beginTouchGesture(touches) {
         touchGesture = {
             type: "pan",
             startX: touches[0].clientX - rect.left,
+            startY: touches[0].clientY - rect.top,
             xmin: view.xmin,
             xmax: view.xmax
         };
@@ -3142,7 +3287,6 @@ function flushPendingTouchMove() {
 }
 
 canvas.addEventListener("touchstart", event => {
-    event.preventDefault();
     flushPendingTouchMove();
     if (!touchGesture) touchViewChanged = false;
     beginTouchGesture(event.touches);
@@ -3156,6 +3300,17 @@ canvas.addEventListener("touchstart", event => {
 
 canvas.addEventListener("touchmove", event => {
     if (!touchGesture || !event.touches.length) return;
+    if (touchGesture.type === "pan" && event.touches.length === 1) {
+        const touch = event.touches[0];
+        const deltaX = touch.clientX - (canvas.getBoundingClientRect().left + touchGesture.startX);
+        const deltaY = touch.clientY - (canvas.getBoundingClientRect().top + touchGesture.startY);
+        if (Math.abs(deltaY) > 8 && Math.abs(deltaY) > Math.abs(deltaX) * 1.15) {
+            touchGesture.type = "page-scroll";
+            touchWasTap = false;
+            return;
+        }
+    }
+    if (touchGesture.type === "page-scroll") return;
     event.preventDefault();
     if (event.touches.length > 1 || touchGesture?.type === "pinch") {
         touchWasTap = false;
@@ -3179,7 +3334,7 @@ canvas.addEventListener("touchend", event => {
     }
     const wasTap = touchWasTap && touchGesture?.type === "pan" && !touchViewChanged;
     const tapPoint = wasTap && event.changedTouches.length
-        ? canvasPoint(event.changedTouches[0])
+        ? canvasPoint(event.changedTouches[0], true)
         : null;
     touchGesture = null;
     touchWasTap = false;
@@ -3200,7 +3355,9 @@ canvas.addEventListener("wheel", event => {
     event.preventDefault();
     const point = canvasPoint(event);
     const plotWidth = canvas.clientWidth - plotBounds.left - plotBounds.right;
+    if (plotWidth <= 0) return;
     const ratio = Math.max(0, Math.min(1, (point.x - plotBounds.left) / plotWidth));
+    if (!Number.isFinite(ratio)) return;
     const oldRange = view.xmax - view.xmin;
     const anchorX = view.xmin + ratio * oldRange;
     const factor = event.deltaY < 0 ? 0.8 : 1.25;
@@ -3230,6 +3387,7 @@ canvas.addEventListener("pointermove", event => {
     const point = canvasPoint(event);
     if (drag) {
         const plotWidth = canvas.clientWidth - plotBounds.left - plotBounds.right;
+        if (plotWidth <= 0) return;
         const shift = (point.x - drag.startX) / plotWidth * (drag.xmax - drag.xmin);
         setView(drag.xmin - shift, drag.xmax - shift);
         drawGraph();
@@ -3270,54 +3428,7 @@ document.getElementById("resetBtn").addEventListener("click", () => {
     fetchAndPlot();
 });
 document.getElementById("exportBtn").addEventListener("click", () => {
-    if (workspaceMode === "function" && !currentData) {
-        graphActionStatus.textContent = t("exportPngMissing");
-        return;
-    }
-    if (workspaceMode === "sequence" && !sequenceData) {
-        graphActionStatus.textContent = t("exportPngMissing");
-        return;
-    }
-
-    const exportCanvas = document.createElement("canvas");
-    exportCanvas.width = canvas.width;
-    exportCanvas.height = canvas.height;
-    const exportContext = exportCanvas.getContext("2d");
-    exportContext.fillStyle = "#FFFFFF";
-    exportContext.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
-    exportContext.drawImage(canvas, 0, 0);
-
-    const expressions = workspaceMode === "sequence"
-        ? [`uₙ = ${sequenceExprInput.value.trim()}`]
-        : [exprInput.value.trim(), gExpressionRow.hidden ? "" : gExprInput.value.trim()]
-            .filter(Boolean);
-    const watermark = `C-Math Plotter • ${expressions.join("  |  ")}`;
-    const scale = Math.max(1, pixelRatio);
-    const fontSize = Math.round(13 * scale);
-    exportContext.font = `500 ${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
-    exportContext.textAlign = "right";
-    exportContext.textBaseline = "bottom";
-    exportContext.fillStyle = "#475569";
-    const maxWidth = exportCanvas.width - 24 * scale;
-    const measuredWidth = exportContext.measureText(watermark).width;
-    const label = measuredWidth > maxWidth
-        ? `${watermark.slice(0, Math.max(12, Math.floor(watermark.length * maxWidth / measuredWidth)))}…`
-        : watermark;
-    exportContext.fillText(label, exportCanvas.width - 12 * scale, exportCanvas.height - 12 * scale);
-
-    exportCanvas.toBlob(blob => {
-        if (!blob) {
-            graphActionStatus.textContent = t("exportPngError");
-            return;
-        }
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.download = "c-math-plotter-graph.png";
-        link.href = url;
-        link.click();
-        URL.revokeObjectURL(url);
-        graphActionStatus.textContent = t("exportPngDone");
-    }, "image/png");
+    exportPng();
 });
 fullscreenButton.addEventListener("click", () => toggleGraphFullscreen());
 document.addEventListener("fullscreenchange", () => {

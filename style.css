@@ -1384,16 +1384,21 @@ body:has(.graph-panel:fullscreen) .app-footer {
 
 .canvas-domain-banner {
     position: absolute;
-    top: 4px;
-    left: 12px;
+    top: 5px;
+    left: 10px;
     z-index: 2;
-    min-height: 24px;
+    min-height: 22px;
     display: flex;
     align-items: center;
+    padding: 2px 7px;
+    border: 1px solid rgba(203, 213, 225, 0.9);
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.97);
     color: #334155;
     font-family: var(--font-mono);
     font-size: 0.72rem;
     font-variant-numeric: tabular-nums;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
     pointer-events: none;
 }
 
@@ -1458,7 +1463,7 @@ body:has(.graph-panel:fullscreen) .app-footer {
     width: 100%;
     height: 100%;
     display: block;
-    touch-action: none;
+    touch-action: pan-y;
     cursor: crosshair;
 }
 
@@ -1499,16 +1504,17 @@ body:has(.graph-panel:fullscreen) .app-footer {
     position: absolute;
     z-index: 9;
     display: none;
-    max-width: 260px;
+    max-width: calc(100% - 12px);
     padding: 7px 9px;
     border: 1px solid var(--line);
-    border-radius: 7px;
-    background: rgba(255, 255, 255, 0.96);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.98);
     color: var(--text);
     box-shadow: var(--shadow);
     font-family: var(--font-mono);
     font-size: 0.72rem;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
     pointer-events: none;
 }
 
@@ -1554,7 +1560,6 @@ body:has(.graph-panel:fullscreen) .app-footer {
     justify-content: space-between;
     gap: 20px;
     padding: 0 20px;
-    border-top: 1px solid var(--line);
     border-radius: 0 0 18px 18px;
     background: var(--surface);
     color: var(--text-muted);
@@ -2098,7 +2103,8 @@ body:has(.graph-panel:fullscreen) .app-footer {
     .graph-heading .graph-menu-summary {
         flex: 1 1 auto;
         min-width: 0;
-        height: 32px;
+        height: 40px;
+        min-height: 40px;
         padding: 0 8px;
         font-size: 12px;
         white-space: nowrap;
@@ -2109,8 +2115,8 @@ body:has(.graph-panel:fullscreen) .app-footer {
     .graph-heading #displayMenu summary,
     .graph-heading #exportMenu summary,
     .graph-heading #resetBtn {
-        height: 32px !important;
-        min-height: 32px !important;
+        height: 40px !important;
+        min-height: 40px !important;
         padding: 0 8px !important;
         font-size: 12px !important;
     }
@@ -2139,9 +2145,10 @@ body:has(.graph-panel:fullscreen) .app-footer {
     }
 
     .graph-heading #resetBtn {
-        width: 32px;
-        height: 32px;
-        flex: 0 0 32px;
+        width: 40px;
+        min-width: 40px;
+        height: 40px;
+        flex: 0 0 40px;
         flex-shrink: 0;
         padding: 0;
     }
@@ -2156,9 +2163,12 @@ body:has(.graph-panel:fullscreen) .app-footer {
         align-items: center;
         gap: 5px;
         width: 100%;
-        padding: 8px 12px;
+        padding: 8px 16px 8px 12px;
         overflow-x: auto;
         overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        scroll-padding-inline: 12px;
         scrollbar-width: none;
     }
 
@@ -2167,13 +2177,15 @@ body:has(.graph-panel:fullscreen) .app-footer {
     }
 
     .result-row {
-        min-width: 0;
+        width: max-content;
+        min-width: max-content;
+        flex: 0 0 auto;
         flex-wrap: nowrap;
         gap: 5px;
     }
 
     .result-item {
-        flex: 1 0 auto;
+        flex: 0 0 auto;
         height: 28px;
         min-height: 28px;
         gap: 3px;
@@ -2197,8 +2209,22 @@ body:has(.graph-panel:fullscreen) .app-footer {
     }
 
     .canvas-zoom-controls button {
-        width: 36px;
-        height: 36px;
+        width: 42px;
+        height: 42px;
+    }
+
+    .graph-footer {
+        align-items: flex-start;
+        gap: 8px;
+        padding: 8px 4px 2px;
+        border-top: 0;
+    }
+
+    .graph-hint {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 0;
+        line-height: 1.45;
     }
 
     .range-grid {
@@ -2303,11 +2329,11 @@ body:has(.graph-panel:fullscreen) .app-footer {
 
     .graph-footer {
         height: auto;
-        min-height: 38px;
+        min-height: 0;
         align-items: flex-start;
         flex-direction: column;
-        gap: 4px;
-        padding-block: 8px;
+        gap: 6px;
+        padding-block: 8px 4px;
     }
 
     .graph-hint {

@@ -1061,7 +1061,7 @@ int main(void) {
 
         if (strcmp(request_path, "/health") == 0) {
             const char *health_body = "{\"status\":\"ok\"}";
-            char health_header[512];
+            char health_header[2048];
             int hlen = snprintf(health_header, sizeof(health_header),
                 "HTTP/1.1 200 OK\r\n"
                 "Content-Type: application/json\r\n"
@@ -1070,9 +1070,12 @@ int main(void) {
                 "Cache-Control: no-cache, must-revalidate\r\n"
                 "Connection: close\r\n\r\n",
                 strlen(health_body));
-            if (hlen > 0 && (size_t)hlen < sizeof(health_header)) {
-                (void)send_all(client, health_header, (size_t)hlen);
-                (void)send_all(client, health_body, strlen(health_body));
+            if (hlen < 0 || (size_t)hlen >= sizeof(health_header) || hlen < 4 ||
+                memcmp(health_header + hlen - 4, "\r\n\r\n", 4) != 0) {
+                fprintf(stderr, "Unable to format health response headers.\n");
+            } else if (send_all(client, health_header, (size_t)hlen) != 0 ||
+                       send_all(client, health_body, strlen(health_body)) != 0) {
+                fprintf(stderr, "Unable to send health response.\n");
             }
             close_socket(client);
             continue;
