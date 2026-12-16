@@ -18,9 +18,6 @@ const integrationAutoButton = document.getElementById("integrationAutoBtn");
 const angleModeButtons = document.querySelectorAll(".angle-mode-button");
 const parameterAInput = document.getElementById("parameterA");
 const parameterBInput = document.getElementById("parameterB");
-const parameterAValue = document.getElementById("parameterAValue");
-const parameterBValue = document.getElementById("parameterBValue");
-const parametersToggle = document.getElementById("parametersToggle");
 const parameterControls = document.getElementById("parameterControls");
 const parameterSection = document.querySelector(".parameter-section");
 const showDerivativeInput = document.getElementById("showDerivative");
@@ -183,6 +180,12 @@ let valuesTableTsv = "";
 let autoPlotTimer = null;
 let currentLanguage = "fr";
 let engineMode = "server";
+const parameterStates = new Map();
+let detectedParameterNames = [];
+let parameterAnimationFrame = 0;
+let lastAnimationTimestamp = null;
+let lastServerAnimationPlot = 0;
+let serverAnimationInFlight = false;
 const guideFrenchContent = guideContent.innerHTML;
 
 const GUIDE_EN_HTML = `
@@ -255,8 +258,8 @@ const GUIDE_EN_HTML = `
     <h3 data-i18n="guideSection5">5. Advanced settings & customization</h3>
     <h4>Angle mode: RAD or DEG</h4>
     <p>Choose <strong>RAD</strong> when angles are in radians, the usual convention in analysis (for example <code>sin(pi/2) = 1</code>). Choose <strong>DEG</strong> for degrees, common in geometry, physics, and engineering (for example <code>sin(90) = 1</code>). The setting applies to <code>sin</code>, <code>cos</code>, and <code>tan</code>.</p>
-    <h4>Dynamic parameters a and b</h4>
-    <p>Insert <code>a</code> or <code>b</code> into <code>f(x)</code> or <code>g(x)</code>, for example <code>a*sin(b*x)</code>. Their sliders appear automatically. Move them to change values and observe the curve. Here <code>a</code> scales amplitude and <code>b</code> changes horizontal frequency; in other formulas their effect depends on position.</p>
+    <h4>Dynamic parameters</h4>
+    <p>Use a free variable such as <code>a</code>, <code>b</code>, or <code>c</code> in <code>f(x)</code> or <code>g(x)</code>, for example <code>a*sin(b*x)</code>. Sliders appear automatically. Type an exact value or drag a slider, then press <strong>▶</strong> to animate it between customizable bounds. Values and bounds are preserved when you edit the expression.</p>
     <h4>Integration bounds x₁ and x₂</h4>
     <p>By default, <strong>Auto (= view)</strong> uses the current X bounds to calculate the numerical integral. Disable Auto to enter fixed bounds <code>x₁</code> and <code>x₂</code>, such as <code>0</code> and <code>2</code>. They remain independent of pan and zoom. Reversing the bounds reverses the signed integral.</p>
     <h4>Y-axis: Auto or Manual</h4>
@@ -336,7 +339,8 @@ function normalizeMathExpression(raw) {
 
     const functionNames = new Set([
         "sin", "cos", "tan", "asin", "acos", "atan",
-        "sinh", "cosh", "tanh", "ln", "log", "exp", "sqrt", "abs", "pi"
+        "sinh", "cosh", "tanh", "sqrt", "log", "ln", "exp", "abs",
+        "floor", "ceil", "round", "sign", "min", "max", "pi"
     ]);
     const tokens = expression.match(/[A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?|[()+\-*/]/g) || [];
     let normalized = "";
@@ -419,6 +423,15 @@ const TRANSLATIONS = {
         expression: "Expression",
         addG: "Ajouter g(x)",
         parameters: "Paramètres (a, b)",
+        parametersTitle: "Paramètres",
+        animateParameter: "Animer le paramètre {name}",
+        pauseParameter: "Mettre en pause le paramètre {name}",
+        parameterValue: "Valeur du paramètre {name}",
+        parameterSlider: "Curseur du paramètre {name}",
+        parameterMinimum: "Minimum du paramètre {name}",
+        parameterMaximum: "Maximum du paramètre {name}",
+        invalidParameterValue: "Saisissez une valeur numérique comprise entre les bornes.",
+        invalidParameterBounds: "Saisissez des bornes numériques valides, avec un minimum inférieur au maximum.",
         parameterA: "Paramètre a",
         parameterB: "Paramètre b",
         xMin: "X min",
@@ -594,6 +607,15 @@ const TRANSLATIONS = {
         expression: "Expression",
         addG: "Add g(x)",
         parameters: "Parameters (a, b)",
+        parametersTitle: "Parameters",
+        animateParameter: "Animate parameter {name}",
+        pauseParameter: "Pause parameter {name}",
+        parameterValue: "Value of parameter {name}",
+        parameterSlider: "Slider for parameter {name}",
+        parameterMinimum: "Minimum for parameter {name}",
+        parameterMaximum: "Maximum for parameter {name}",
+        invalidParameterValue: "Enter a numeric value within the parameter bounds.",
+        invalidParameterBounds: "Enter valid numeric bounds with a minimum below the maximum.",
         parameterA: "Parameter a",
         parameterB: "Parameter b",
         xMin: "X min",
@@ -907,6 +929,7 @@ function applyLanguage(lang) {
     document.querySelectorAll("[data-i18n]").forEach(element => {
         element.textContent = t(element.dataset.i18n);
     });
+    renderParameterControls();
     [
         ["data-i18n-placeholder", "placeholder", "i18nPlaceholder"],
         ["data-i18n-title", "title", "i18nTitle"],
@@ -1074,11 +1097,31 @@ function updateGraphToggle(button, isActive) {
 }
 
 function updateParameterAvailability() {
-    const usesParameters = workspaceMode === "function" &&
-        (expressionUsesParameters(exprInput.value) ||
-            (!gExpressionRow.hidden && expressionUsesParameters(gExprInput.value)));
-    parameterSection.hidden = !usesParameters;
-    setParameterControlsExpanded(usesParameters);
+    const hadPlayingParameters = hasPlayingParameters();
+    const expressions = workspaceMode === "function"
+        ? [exprInput.value, !gExpressionRow.hidden ? gExprInput.value : ""]
+        : [];
+    const names = [...new Set(expressions.flatMap(getFreeParameterNames))];
+    const namesChanged = names.length !== detectedParameterNames.length ||
+        names.some((name, index) => name !== detectedParameterNames[index]);
+
+    names.forEach(ensureParameterState);
+    for (const [name, state] of parameterStates) {
+        if (!names.includes(name) && state.playing) {
+            state.playing = false;
+        }
+    }
+
+    detectedParameterNames = names;
+    parameterSection.hidden = names.length === 0;
+    if (namesChanged) renderParameterControls();
+    syncLegacyParameterValues();
+    if (!names.length) {
+        if (hadPlayingParameters) ++plotRequestId;
+        stopParameterAnimations();
+    } else if (!hasPlayingParameters()) {
+        stopParameterAnimationFrame();
+    }
 }
 
 function updateAnalysisActiveCount() {
@@ -1236,7 +1279,6 @@ function restoreSharedGraphState() {
     updateGraphToggle(gridToggle, showGrid);
     updateGraphToggle(integralToggle, showIntegralArea);
     updateAngleModeUI();
-    updateParameterOutputs();
     updateParameterAvailability();
     updateAnalysisActiveCount();
     updateAdvancedActiveCount();
@@ -1460,22 +1502,382 @@ function updateAngleModeUI() {
     });
 }
 
-function setParameterControlsExpanded(expanded) {
-    parametersToggle.setAttribute("aria-expanded", String(expanded));
-    parameterControls.hidden = !expanded;
+const BUILT_IN_IDENTIFIERS = new Set([
+    "x", "e", "pi", "sin", "cos", "tan", "asin", "acos", "atan",
+    "sinh", "cosh", "tanh", "sqrt", "log", "ln", "exp", "abs",
+    "floor", "ceil", "round", "sign", "min", "max"
+]);
+
+function getFreeParameterNames(expression) {
+    const identifiers = normalizeMathExpression(expression)
+        .match(/[A-Za-z_][A-Za-z0-9_]*/g) || [];
+    return [...new Set(identifiers.filter(identifier =>
+        !BUILT_IN_IDENTIFIERS.has(identifier.toLowerCase())
+    ))];
 }
 
-function expressionUsesParameters(expression) {
-    const withoutFunctions = expression.replace(
-        /sin|cos|tan|sqrt|abs|exp|log|ln|pi/gi,
-        ""
-    );
-    return /[ab]/i.test(withoutFunctions);
+function ensureParameterState(name) {
+    if (parameterStates.has(name)) return;
+    const legacyInput = name === "a" ? parameterAInput
+        : name === "b" ? parameterBInput
+            : null;
+    const legacyValue = legacyInput ? Number(legacyInput.value) : 1;
+    const value = Number.isFinite(legacyValue) ? legacyValue : 1;
+    parameterStates.set(name, {
+        value,
+        min: Math.min(-5, value),
+        max: Math.max(5, value),
+        step: 0.1,
+        playing: false,
+        direction: 1
+    });
 }
 
-function updateParameterOutputs() {
-    parameterAValue.value = Number(parameterAInput.value).toFixed(1);
-    parameterBValue.value = Number(parameterBInput.value).toFixed(1);
+function syncLegacyParameterValues() {
+    for (const [name, input] of [["a", parameterAInput], ["b", parameterBInput]]) {
+        const state = parameterStates.get(name);
+        if (state && input.value !== String(state.value)) input.value = String(state.value);
+    }
+}
+
+function localizedParameterLabel(key, name) {
+    return t(key).replace("{name}", name);
+}
+
+function renderParameterControls() {
+    parameterControls.replaceChildren();
+    for (const name of detectedParameterNames) {
+        const state = parameterStates.get(name);
+        if (!state) continue;
+
+        const row = document.createElement("div");
+        row.className = "parameter-row";
+        row.dataset.parameter = name;
+
+        const playButton = document.createElement("button");
+        playButton.className = "parameter-play-button";
+        playButton.type = "button";
+        playButton.setAttribute("aria-pressed", String(state.playing));
+
+        const control = document.createElement("div");
+        control.className = "parameter-control";
+
+        const heading = document.createElement("div");
+        heading.className = "parameter-control-heading";
+        const parameterName = document.createElement("span");
+        parameterName.className = "parameter-name";
+        parameterName.textContent = `${name} =`;
+
+        const valueInput = document.createElement("input");
+        valueInput.className = "parameter-value";
+        valueInput.type = "number";
+        valueInput.step = "any";
+        valueInput.value = String(state.value);
+        valueInput.setAttribute("aria-label", localizedParameterLabel("parameterValue", name));
+        heading.append(parameterName, valueInput);
+
+        const slider = document.createElement("input");
+        slider.className = "parameter-slider";
+        slider.type = "range";
+        slider.min = String(state.min);
+        slider.max = String(state.max);
+        slider.step = String(state.step);
+        slider.value = String(state.value);
+        slider.setAttribute("aria-label", localizedParameterLabel("parameterSlider", name));
+
+        const bounds = document.createElement("div");
+        bounds.className = "parameter-bounds";
+        const minField = createParameterBoundField(
+            name, state.min, "parameterMinimum", "Min"
+        );
+        const maxField = createParameterBoundField(
+            name, state.max, "parameterMaximum", "Max"
+        );
+        bounds.append(minField.label, maxField.label);
+        control.append(heading, slider, bounds);
+        row.append(playButton, control);
+        parameterControls.appendChild(row);
+
+        const updatePlayButton = () => {
+            const labelKey = state.playing ? "pauseParameter" : "animateParameter";
+            const label = localizedParameterLabel(labelKey, name);
+            playButton.textContent = state.playing ? "⏸" : "▶";
+            playButton.setAttribute("aria-label", label);
+            playButton.title = label;
+            playButton.setAttribute("aria-pressed", String(state.playing));
+        };
+        updatePlayButton();
+        playButton.addEventListener("click", () => {
+            state.playing = !state.playing;
+            updatePlayButton();
+            if (state.playing) startParameterAnimation();
+            else if (!hasPlayingParameters()) stopParameterAnimationFrame();
+        });
+
+        const pauseWhileEditing = () => {
+            if (!state.playing) return;
+            state.playing = false;
+            updatePlayButton();
+            if (!hasPlayingParameters()) stopParameterAnimationFrame();
+        };
+        [valueInput, slider, minField.input, maxField.input].forEach(input => {
+            input.addEventListener("focus", pauseWhileEditing);
+        });
+
+        valueInput.addEventListener("input", () => {
+            const value = Number(valueInput.value);
+            const isValid = valueInput.value.trim() !== "" &&
+                Number.isFinite(value) && value >= state.min && value <= state.max;
+            valueInput.setAttribute("aria-invalid", String(!isValid));
+            valueInput.setCustomValidity(isValid ? "" : t("invalidParameterValue"));
+            if (!isValid) return;
+            state.value = value;
+            slider.value = String(value);
+            syncLegacyParameterValues();
+            scheduleParameterPlot();
+        });
+        valueInput.addEventListener("change", () => {
+            if (valueInput.validity.valid) valueInput.value = String(state.value);
+        });
+        slider.addEventListener("input", () => {
+            state.value = Number(slider.value);
+            valueInput.value = state.value.toFixed(2);
+            valueInput.removeAttribute("aria-invalid");
+            valueInput.setCustomValidity("");
+            syncLegacyParameterValues();
+            scheduleParameterPlot();
+        });
+
+        const updateBounds = () => {
+            const min = parseNumericBound(minField.input.value);
+            const max = parseNumericBound(maxField.input.value);
+            const valid = min !== null && max !== null && min < max;
+            [minField.input, maxField.input].forEach(input => {
+                input.setAttribute("aria-invalid", String(!valid));
+                input.setCustomValidity(valid ? "" : t("invalidParameterBounds"));
+            });
+            if (!valid) return false;
+            state.min = min;
+            state.max = max;
+            state.value = Math.max(min, Math.min(max, state.value));
+            slider.min = String(min);
+            slider.max = String(max);
+            slider.value = String(state.value);
+            valueInput.value = state.value.toFixed(2);
+            syncLegacyParameterValues();
+            scheduleParameterPlot();
+            return true;
+        };
+        [minField.input, maxField.input].forEach(input => {
+            input.addEventListener("input", updateBounds);
+            input.addEventListener("change", () => {
+                if (!updateBounds()) input.reportValidity();
+            });
+        });
+    }
+}
+
+function createParameterBoundField(name, value, labelKey, shortLabel) {
+    const label = document.createElement("label");
+    label.className = "parameter-bound";
+    const text = document.createElement("span");
+    text.textContent = shortLabel;
+    const input = document.createElement("input");
+    input.className = "parameter-bound-input";
+    input.type = "text";
+    input.inputMode = "decimal";
+    input.value = String(value);
+    input.setAttribute("aria-label", localizedParameterLabel(labelKey, name));
+    label.append(text, input);
+    return { label, input };
+}
+
+function parseNumericBound(raw) {
+    const literal = raw.trim();
+    if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(literal)) {
+        const value = Number(literal);
+        return Number.isFinite(value) ? value : null;
+    }
+    const expression = normalizeMathExpression(raw).toLowerCase();
+    if (!expression) return null;
+    const tokens = expression.match(
+        /(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|pi|e|[()+\-*/^]/g
+    ) || [];
+    if (tokens.join("") !== expression.replace(/\s+/g, "")) return null;
+
+    let position = 0;
+    const parsePrimary = () => {
+        const token = tokens[position++];
+        if (token === "(") {
+            const value = parseExpression();
+            if (tokens[position++] !== ")") throw new TypeError("Unclosed bound expression.");
+            return value;
+        }
+        if (token === "pi") return Math.PI;
+        if (token === "e") return Math.E;
+        if (/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/.test(token || "")) {
+            return Number(token);
+        }
+        throw new TypeError("Invalid bound expression.");
+    };
+    const parsePower = () => {
+        const value = parsePrimary();
+        return tokens[position] === "^"
+            ? (position++, Math.pow(value, parseUnary()))
+            : value;
+    };
+    const parseUnary = () => {
+        if (tokens[position] === "+") {
+            position++;
+            return parseUnary();
+        }
+        if (tokens[position] === "-") {
+            position++;
+            return -parseUnary();
+        }
+        return parsePower();
+    };
+    const parseTerm = () => {
+        let value = parseUnary();
+        while (tokens[position] === "*" || tokens[position] === "/") {
+            const operator = tokens[position++];
+            const next = parseUnary();
+            value = operator === "*" ? value * next : value / next;
+        }
+        return value;
+    };
+    const parseExpression = () => {
+        let value = parseTerm();
+        while (tokens[position] === "+" || tokens[position] === "-") {
+            const operator = tokens[position++];
+            const next = parseTerm();
+            value = operator === "+" ? value + next : value - next;
+        }
+        return value;
+    };
+
+    try {
+        const value = parseExpression();
+        return position === tokens.length && Number.isFinite(value) ? value : null;
+    } catch (error) {
+        return null;
+    }
+}
+
+function substituteParameters(expression) {
+    return expression.replace(/[A-Za-z_][A-Za-z0-9_]*/g, identifier => {
+        const state = parameterStates.get(identifier);
+        return state ? `(${String(state.value)})` : identifier;
+    });
+}
+
+function updateParameterRow(name, updateBounds = false) {
+    const row = [...parameterControls.querySelectorAll(".parameter-row")]
+        .find(candidate => candidate.dataset.parameter === name);
+    const state = parameterStates.get(name);
+    if (!row || !state) return;
+    const slider = row.querySelector(".parameter-slider");
+    const valueInput = row.querySelector(".parameter-value");
+    slider.min = String(state.min);
+    slider.max = String(state.max);
+    slider.value = String(state.value);
+    if (document.activeElement !== valueInput) {
+        valueInput.value = state.value.toFixed(2);
+        valueInput.removeAttribute("aria-invalid");
+        valueInput.setCustomValidity("");
+    }
+    if (updateBounds) {
+        const boundInputs = row.querySelectorAll(".parameter-bound-input");
+        boundInputs[0].value = String(state.min);
+        boundInputs[1].value = String(state.max);
+    }
+}
+
+function hasPlayingParameters() {
+    return detectedParameterNames.some(name => parameterStates.get(name)?.playing);
+}
+
+function scheduleParameterPlot() {
+    clearTimeout(parameterPlotTimer);
+    parameterPlotTimer = setTimeout(() => fetchAndPlot(), 60);
+}
+
+function startParameterAnimation() {
+    if (document.hidden) {
+        stopParameterAnimations();
+        return;
+    }
+    if (parameterAnimationFrame) return;
+    lastAnimationTimestamp = null;
+    setLoading(false);
+    parameterAnimationFrame = requestAnimationFrame(animateParameters);
+}
+
+function stopParameterAnimationFrame() {
+    if (parameterAnimationFrame) cancelAnimationFrame(parameterAnimationFrame);
+    parameterAnimationFrame = 0;
+    lastAnimationTimestamp = null;
+}
+
+function stopParameterAnimations() {
+    for (const [name, state] of parameterStates) {
+        if (!state.playing) continue;
+        state.playing = false;
+        updateParameterRow(name);
+        const row = [...parameterControls.querySelectorAll(".parameter-row")]
+            .find(candidate => candidate.dataset.parameter === name);
+        const button = row && row.querySelector(".parameter-play-button");
+        if (button) {
+            const label = localizedParameterLabel("animateParameter", name);
+            button.textContent = "▶";
+            button.setAttribute("aria-label", label);
+            button.title = label;
+            button.setAttribute("aria-pressed", "false");
+        }
+    }
+    stopParameterAnimationFrame();
+}
+
+function animateParameters(timestamp) {
+    parameterAnimationFrame = 0;
+    if (document.hidden || !hasPlayingParameters()) return;
+    const dt = lastAnimationTimestamp === null
+        ? 0
+        : Math.min(0.05, Math.max(0, (timestamp - lastAnimationTimestamp) / 1000));
+    lastAnimationTimestamp = timestamp;
+
+    detectedParameterNames.forEach(name => {
+        const state = parameterStates.get(name);
+        if (!state || !state.playing) return;
+        const span = state.max - state.min;
+        if (!(span > 0)) return;
+        const phase = state.direction > 0
+            ? state.value - state.min
+            : 2 * span - (state.value - state.min);
+        const speed = Math.min(Math.max(0.5, state.step * 12), span * 0.25);
+        const nextPhase = (phase + dt * speed) % (2 * span);
+        if (nextPhase <= span) {
+            state.value = state.min + nextPhase;
+            state.direction = 1;
+        } else {
+            state.value = state.max - (nextPhase - span);
+            state.direction = -1;
+        }
+        updateParameterRow(name);
+    });
+    syncLegacyParameterValues();
+
+    if (engineMode === "wasm") {
+        fetchAndPlot({ animation: true });
+    } else if (!serverAnimationInFlight &&
+        timestamp - lastServerAnimationPlot >= 1000 / 15) {
+        lastServerAnimationPlot = timestamp;
+        serverAnimationInFlight = true;
+        fetchAndPlot({ animation: true }).finally(() => {
+            serverAnimationInFlight = false;
+        });
+    }
+    parameterAnimationFrame = requestAnimationFrame(animateParameters);
 }
 
 function updateConcavityResult(value, clear = false) {
@@ -1689,7 +2091,9 @@ const MathEngine = {
     },
 
     async plot(options) {
-        const expression = normalizeMathExpression(options.expression);
+        const expression = normalizeMathExpression(
+            substituteParameters(options.expression)
+        );
         const values = [options.xmin, options.xmax, options.xval, options.a, options.b]
             .map(Number);
         const validBounds = Number.isFinite(values[0]) &&
@@ -1875,6 +2279,7 @@ const MathEngine = {
 };
 
 async function fetchAndPlot(options = null) {
+    const isAnimationFrame = Boolean(options && options.animation);
     if (workspaceMode === "sequence") {
         return fetchSequenceAndPlot(Boolean(options && options.fitSequence));
     }
@@ -1918,10 +2323,12 @@ async function fetchAndPlot(options = null) {
 
     const functionExpression = exprInput.value.trim();
     const gExpression = gExpressionRow.hidden ? "" : gExprInput.value.trim();
-    updateGResultPending();
-    setView(xmin, xmax);
+    if (!isAnimationFrame) {
+        updateGResultPending();
+        setView(xmin, xmax);
+    }
     const requestId = ++plotRequestId;
-    setLoading(true);
+    if (!isAnimationFrame) setLoading(true);
     try {
         const requests = [
             MathEngine.plot({
@@ -1957,6 +2364,10 @@ async function fetchAndPlot(options = null) {
         const currentGExpression = gExpressionRow.hidden ? "" : gExprInput.value.trim();
         gData = gExpression && currentGExpression === gExpression ? results[1] : null;
         plottedSecondFunctionExpression = gData ? gExpression : "";
+        if (isAnimationFrame) {
+            drawGraph();
+            return;
+        }
         const hasCurrentGExpression = Boolean(currentGExpression);
         gResultItem.classList.toggle("is-hidden", !hasCurrentGExpression);
         gDerivativeResultItem.classList.toggle("is-hidden", !hasCurrentGExpression);
@@ -1986,6 +2397,12 @@ async function fetchAndPlot(options = null) {
         drawGraph();
     } catch (error) {
         if (requestId !== plotRequestId) return;
+        if (isAnimationFrame) {
+            console.error("Parameter animation plotting failed.", error);
+            stopParameterAnimations();
+            setGraphActionStatus(t("serverError"), true);
+            return;
+        }
         fResult.textContent = t("serverError");
         derivativeResult.textContent = "—";
         integralResult.textContent = "—";
@@ -2001,7 +2418,7 @@ async function fetchAndPlot(options = null) {
         updateDisplayModeUI();
         drawGraph();
     } finally {
-        if (requestId === plotRequestId) setLoading(false);
+        if (!isAnimationFrame && requestId === plotRequestId) setLoading(false);
     }
 }
 
@@ -3976,16 +4393,6 @@ yAxisModeToggle.addEventListener("click", () => {
         if (event.key === "Enter") fetchAndPlot();
     });
 });
-parametersToggle.addEventListener("click", () => {
-    setParameterControlsExpanded(parametersToggle.getAttribute("aria-expanded") !== "true");
-});
-[parameterAInput, parameterBInput].forEach(input => {
-    input.addEventListener("input", () => {
-        updateParameterOutputs();
-        clearTimeout(parameterPlotTimer);
-        parameterPlotTimer = setTimeout(fetchAndPlot, 60);
-    });
-});
 graphModeButtons.forEach(button => {
     button.addEventListener("click", () => setDisplayMode(button.dataset.mode));
 });
@@ -4163,7 +4570,6 @@ if (typeof ResizeObserver !== "undefined") {
 }
 resizeCanvas();
 updateAngleModeUI();
-updateParameterOutputs();
 updateWorkspaceModeUI();
 setSequenceType("explicit");
 updateYAxisModeUI();
@@ -4175,6 +4581,12 @@ loadExpressionHistory();
 restoreSharedGraphState();
 MathEngine.initialize();
 window.addEventListener("pagehide", () => MathEngine.releaseBuffers());
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) return;
+    const wasPlaying = hasPlayingParameters();
+    stopParameterAnimations();
+    if (wasPlaying) ++plotRequestId;
+});
 try {
     const savedLanguage = localStorage.getItem(languageStorageKey);
     if (savedLanguage === "fr" || savedLanguage === "en") {
