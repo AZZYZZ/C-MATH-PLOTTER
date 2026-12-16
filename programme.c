@@ -7,6 +7,9 @@
 #include <limits.h>
 #include <stdarg.h>
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
+#else
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -25,11 +28,13 @@ typedef int socket_t;
 #define SOCKET_ERROR (-1)
 #endif
 #include <time.h>
+#endif
 
 #define DEFAULT_PORT 8080
 #define RESPONSE_BUFFER_SIZE (2 * 1024 * 1024)
 #define MAX_HTTP_REQUEST_SIZE 8192
 #define MAX_EXPRESSION_LENGTH 255
+#define MAX_WASM_BATCH_POINTS 65536
 #define MAX_PARSE_DEPTH 32
 #define CLIENT_RECEIVE_TIMEOUT_SECONDS 2
 #define CLIENT_SEND_TIMEOUT_SECONDS 5
@@ -44,7 +49,7 @@ typedef int socket_t;
     "Cross-Origin-Opener-Policy: same-origin\r\n" \
     "X-Permitted-Cross-Domain-Policies: none\r\n" \
     "Strict-Transport-Security: max-age=31536000; includeSubDomains\r\n" \
-    "Content-Security-Policy: default-src 'self'; script-src 'self'; " \
+    "Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; " \
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " \
         "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; " \
         "connect-src 'self' http://localhost:8080 http://127.0.0.1:8080; " \
@@ -274,6 +279,72 @@ double integrate_function(const char *expr, double xmin, double xmax,
     return sum * dx / 3.0;
 }
 
+#ifdef __EMSCRIPTEN__
+static int wasm_expression_is_valid(const char *expr) {
+    if (!expr || !*expr) return 0;
+    size_t length = 0;
+    while (length <= MAX_EXPRESSION_LENGTH && expr[length]) length++;
+    return length > 0 && length <= MAX_EXPRESSION_LENGTH;
+}
+
+EMSCRIPTEN_KEEPALIVE
+double wasm_eval_point(const char *expr, double x, int angle_degrees) {
+    if (!wasm_expression_is_valid(expr) || isnan(x)) return NAN;
+    return eval_function(expr, x, 1.0, 1.0, angle_degrees != 0);
+}
+
+EMSCRIPTEN_KEEPALIVE
+double wasm_eval_point_params(const char *expr, double x, double a, double b,
+                              int angle_degrees) {
+    if (!wasm_expression_is_valid(expr) || isnan(x) ||
+        !isfinite(a) || !isfinite(b)) return NAN;
+    return eval_function(expr, x, a, b, angle_degrees != 0);
+}
+
+EMSCRIPTEN_KEEPALIVE
+void wasm_eval_batch(const char *expr, double x_min, double x_max, int num_points,
+                     int angle_degrees, double *out_y) {
+    if (!out_y || num_points <= 0 || num_points > MAX_WASM_BATCH_POINTS) return;
+    if (!wasm_expression_is_valid(expr) || !isfinite(x_min) || !isfinite(x_max) ||
+        x_min > x_max || !isfinite(x_max - x_min)) {
+        for (int i = 0; i < num_points; i++) out_y[i] = NAN;
+        return;
+    }
+
+    const double dx = num_points > 1
+        ? (x_max - x_min) / (double)(num_points - 1)
+        : 0.0;
+    for (int i = 0; i < num_points; i++) {
+        const double x = num_points > 1 ? x_min + i * dx : x_min;
+        const double y = eval_function(expr, x, 1.0, 1.0, angle_degrees != 0);
+        out_y[i] = isfinite(y) ? y : NAN;
+    }
+}
+
+EMSCRIPTEN_KEEPALIVE
+void wasm_eval_batch_params(const char *expr, double x_min, double x_max,
+                            int num_points, double a, double b, int angle_degrees,
+                            double *out_y) {
+    if (!out_y || num_points <= 0 || num_points > MAX_WASM_BATCH_POINTS) return;
+    if (!wasm_expression_is_valid(expr) || !isfinite(x_min) || !isfinite(x_max) ||
+        !isfinite(a) || !isfinite(b) || x_min > x_max ||
+        !isfinite(x_max - x_min)) {
+        for (int i = 0; i < num_points; i++) out_y[i] = NAN;
+        return;
+    }
+
+    const double dx = num_points > 1
+        ? (x_max - x_min) / (double)(num_points - 1)
+        : 0.0;
+    for (int i = 0; i < num_points; i++) {
+        const double x = num_points > 1 ? x_min + i * dx : x_min;
+        const double y = eval_function(expr, x, a, b, angle_degrees != 0);
+        out_y[i] = isfinite(y) ? y : NAN;
+    }
+}
+#endif
+
+#ifndef __EMSCRIPTEN__
 // --- 2. OUTILS URL & HTTP ---
 static int url_decode(const char *src, size_t src_len, char *dest, size_t max_len) {
     if (max_len == 0) return -1;
@@ -1037,7 +1108,15 @@ int main(void) {
         } else if (strcmp(request_path, "/script.js") == 0) {
             static_filename = "script.js";
             static_content_type = "text/javascript; charset=utf-8";
-       
+        } else if (strcmp(request_path, "/wasm_loader.js") == 0) {
+            static_filename = "wasm_loader.js";
+            static_content_type = "text/javascript; charset=utf-8";
+        } else if (strcmp(request_path, "/wasm_engine.js") == 0) {
+            static_filename = "wasm_engine.js";
+            static_content_type = "application/javascript; charset=utf-8";
+        } else if (strcmp(request_path, "/wasm_engine.wasm") == 0) {
+            static_filename = "wasm_engine.wasm";
+            static_content_type = "application/wasm";
         } else if (strcmp(request_path, "/favicon.png") == 0) {
             static_filename = "favicon.png";
             static_content_type = "image/png";
@@ -1051,7 +1130,10 @@ int main(void) {
         if (static_filename) {
             const char *cache_control = strcmp(static_filename, "index.html") == 0 ||
                     strcmp(static_filename, "robots.txt") == 0 ||
-                    strcmp(static_filename, "sitemap.xml") == 0
+                    strcmp(static_filename, "sitemap.xml") == 0 ||
+                    strcmp(static_filename, "wasm_loader.js") == 0 ||
+                    strcmp(static_filename, "wasm_engine.js") == 0 ||
+                    strcmp(static_filename, "wasm_engine.wasm") == 0
                 ? "no-cache, must-revalidate"
                 : "public, max-age=31536000, immutable";
             (void)serve_static_file(client, static_filename, static_content_type, cache_control);
@@ -1144,3 +1226,4 @@ int main(void) {
 #endif
     return 0;
 }
+#endif
