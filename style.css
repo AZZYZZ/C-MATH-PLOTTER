@@ -1,7 +1,8 @@
 :root {
     color-scheme: light;
     --app: #ffffff;
-    --workspace: #f2f4f8;
+    --bg-page: #F5F7FA;
+    --workspace: var(--bg-page);
     --surface: #ffffff;
     --surface-hover: #f1f5f9;
     --text: #0f172a;
@@ -50,7 +51,7 @@ body {
 
 html {
     min-width: 0;
-    background: var(--app);
+    background: var(--bg-page);
     scroll-behavior: smooth;
     overflow-x: clip;
 }
@@ -60,7 +61,7 @@ body {
     min-height: 100vh;
     margin: 0;
     overflow-x: clip;
-    background: var(--app);
+    background: var(--bg-page);
     color: var(--text);
     font-size: 16px;
     line-height: 1.45;
@@ -500,9 +501,15 @@ summary {
     display: flex;
     gap: 16px;
     margin: 0 auto;
-    padding: 16px 20px 0;
+    padding: 16px 20px 32px;
     overflow: visible;
     background: var(--workspace);
+}
+
+@media (min-width: 960px) {
+    .dashboard {
+        align-items: start;
+    }
 }
 
 .controls-panel {
@@ -1346,6 +1353,14 @@ input::placeholder {
         0 6px 16px rgba(15, 23, 42, 0.03);
 }
 
+@media (min-width: 960px) {
+    .graph-panel {
+        position: sticky;
+        top: 84px;
+        align-self: start;
+    }
+}
+
 .graph-panel:fullscreen,
 .graph-panel.is-fullscreen,
 .app.is-fullscreen .graph-panel {
@@ -1705,9 +1720,9 @@ body:has(.graph-panel:fullscreen) .app-footer {
 
 .app-footer {
     position: relative;
-    margin-top: 32px;
+    margin-top: 0;
     padding: 32px 20px 24px;
-    border-top: 1px solid rgba(15, 23, 42, 0.07);
+    border-top: 1px solid #E5E7EB;
     background: #ffffff;
     color: var(--text-secondary);
 }
@@ -2067,6 +2082,29 @@ body:has(.graph-panel:fullscreen) .app-footer {
     }
 }
 
+@media (max-width: 959px) {
+    .dashboard {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .controls-panel,
+    .controls-panel.is-collapsed {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        height: auto;
+        max-height: none;
+    }
+
+    .graph-panel {
+        position: static;
+        align-self: stretch;
+        width: 100%;
+        flex: 0 0 auto;
+    }
+}
+
 @media (max-width: 860px) {
     .app-header,
     .topbar {
@@ -2098,7 +2136,7 @@ body:has(.graph-panel:fullscreen) .app-footer {
         min-height: calc(100dvh - 52px);
         flex-direction: column;
         gap: 16px;
-        padding: 16px 14px 0;
+        padding: 16px 14px 32px;
         overflow: visible;
     }
 
@@ -2350,7 +2388,7 @@ body:has(.graph-panel:fullscreen) .app-footer {
 
     .app-footer {
         display: block;
-        margin-top: 24px;
+        margin-top: 0;
         padding: 0 14px;
     }
 
