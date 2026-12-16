@@ -67,7 +67,6 @@ const valuesTableBody = document.getElementById("valuesTableBody");
 const valuesStatus = document.getElementById("valuesStatus");
 const copyValuesButton = document.getElementById("copyValuesButton");
 const graphActionStatus = document.getElementById("graphActionStatus");
-const engineBadge = document.getElementById("engineBadge");
 const functionResultsRow = document.getElementById("functionResultsRow");
 const gResultsRow = document.getElementById("gResultsRow");
 const sequenceResultsRow = document.getElementById("sequenceResultsRow");
@@ -502,12 +501,6 @@ const TRANSLATIONS = {
         closeGuide: "Fermer le guide",
         closeValues: "Fermer le tableau",
         brandHome: "C-Math Plotter home",
-        engineActive: "Moteur actif",
-        engineBadgeLabel: "Moteur de calcul",
-        engineServerName: "Serveur C",
-        engineServerTitle: "Calcul via le serveur C",
-        engineWasmName: "⚡ C-WASM · 0ms",
-        engineWasmTitle: "Calcul local via WebAssembly, sans latence réseau",
         calculationMode: "Mode de calcul",
         language: "Langue",
         expressionAria: "Expression mathématique",
@@ -686,12 +679,6 @@ const TRANSLATIONS = {
         closeGuide: "Close guide",
         closeValues: "Close table",
         brandHome: "C-Math Plotter home",
-        engineActive: "Engine active",
-        engineBadgeLabel: "Calculation engine",
-        engineServerName: "C-Server",
-        engineServerTitle: "Calculations via the C server",
-        engineWasmName: "⚡ C-WASM · 0ms",
-        engineWasmTitle: "Local WebAssembly calculation with no network latency",
         calculationMode: "Calculation mode",
         language: "Language",
         expressionAria: "Mathematical expression",
@@ -906,15 +893,6 @@ function t(key) {
         key;
 }
 
-function updateEngineBadge() {
-    const isWasm = engineMode === "wasm";
-    const name = t(isWasm ? "engineWasmName" : "engineServerName");
-    engineBadge.textContent = name;
-    engineBadge.title = t(isWasm ? "engineWasmTitle" : "engineServerTitle");
-    engineBadge.setAttribute("aria-label", `${t("engineBadgeLabel")}: ${name}`);
-    engineBadge.classList.toggle("is-wasm", isWasm);
-}
-
 function applyLanguage(lang) {
     if (!["fr", "en"].includes(lang)) lang = "fr";
     currentLanguage = lang;
@@ -960,7 +938,6 @@ function applyLanguage(lang) {
     updateWorkspaceModeUI();
     updateYAxisModeUI();
     syncFullscreenUI();
-    updateEngineBadge();
     updateConcavityResult(currentData ? currentData.secondDerivative : null,
         !currentData);
     updateTangentResult();
@@ -1981,7 +1958,6 @@ const MathEngine = {
                 this.evalBatchParams = module._wasm_eval_batch_params;
                 this.mode = "wasm";
                 engineMode = "wasm";
-                updateEngineBadge();
             } catch (error) {
                 this.disable(error);
             }
@@ -1999,7 +1975,6 @@ const MathEngine = {
         this.evalBatchParams = null;
         this.mode = "server";
         engineMode = "server";
-        updateEngineBadge();
     },
 
     releaseBuffers() {
