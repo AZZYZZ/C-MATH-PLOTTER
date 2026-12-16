@@ -173,6 +173,7 @@ let touchGesture = null;
 let pendingTouchPoints = null;
 let touchFrameId = 0;
 let touchViewChanged = false;
+let touchWasTap = false;
 let shareFeedbackTimer = null;
 let valuesTableRequestId = 0;
 let valuesTableTsv = "";
@@ -407,12 +408,15 @@ const TRANSLATIONS = {
         exportCsv: "Exporter CSV",
         shareLink: "Partager le lien",
         reset: "Réinitialiser",
+        resetView: "Réinitialiser la vue",
         guide: "Guide",
         functionMode: "Fonction f(x)",
         sequenceMode: "Suite numérique",
         expression: "Expression",
         addG: "Ajouter g(x)",
         parameters: "Paramètres (a, b)",
+        parameterA: "Paramètre a",
+        parameterB: "Paramètre b",
         xMin: "X min",
         xMax: "X max",
         xValue: "x =",
@@ -434,6 +438,8 @@ const TRANSLATIONS = {
         yMax: "Y maximum",
         angleMode: "Mode d'angle",
         integrationBounds: "Bornes d'intégration",
+        integrationMin: "Borne d’intégration x₁",
+        integrationMax: "Borne d’intégration x₂",
         autoView: "Auto (= vue)",
         sequenceExpression: "Expression de la suite",
         explicit: "Explicite",
@@ -523,6 +529,9 @@ const TRANSLATIONS = {
         exportMissingData: "Tracez une fonction avant d’exporter les données.",
         exportDone: "Export CSV téléchargé.",
         exportError: "Export CSV impossible dans ce navigateur.",
+        exportPngDone: "Graphique PNG exporté.",
+        exportPngError: "Export PNG impossible dans ce navigateur.",
+        exportPngMissing: "Tracez une fonction avant d’exporter le graphique.",
         valuesInvalid: "Vérifiez l'expression, les bornes et le pas (minimum 0,01).",
         valuesLoading: "Calcul des valeurs…",
         valuesError: "Impossible de générer le tableau. Vérifiez le serveur et réessayez.",
@@ -572,12 +581,15 @@ const TRANSLATIONS = {
         exportCsv: "Export CSV",
         shareLink: "Share link",
         reset: "Reset",
+        resetView: "Reset view",
         guide: "Guide",
         functionMode: "Function f(x)",
         sequenceMode: "Numeric sequence",
         expression: "Expression",
         addG: "Add g(x)",
         parameters: "Parameters (a, b)",
+        parameterA: "Parameter a",
+        parameterB: "Parameter b",
         xMin: "X min",
         xMax: "X max",
         xValue: "x =",
@@ -599,6 +611,8 @@ const TRANSLATIONS = {
         yMax: "Y maximum",
         angleMode: "Angle mode",
         integrationBounds: "Integration bounds",
+        integrationMin: "Integration bound x₁",
+        integrationMax: "Integration bound x₂",
         autoView: "Auto (= view)",
         sequenceExpression: "Sequence expression",
         explicit: "Explicit",
@@ -688,6 +702,9 @@ const TRANSLATIONS = {
         exportMissingData: "Plot a function before exporting data.",
         exportDone: "CSV export downloaded.",
         exportError: "CSV export failed in this browser.",
+        exportPngDone: "PNG graph exported.",
+        exportPngError: "PNG export failed in this browser.",
+        exportPngMissing: "Plot a function before exporting the graph.",
         valuesInvalid: "Check the expression, bounds, and step (minimum 0.01).",
         valuesLoading: "Calculating values…",
         valuesError: "Unable to generate the table. Check the server and try again.",
@@ -1745,6 +1762,30 @@ function getZeroCrossings(points, getDifference, interpolateY = () => 0) {
     return crossings;
 }
 
+function getYIntercept(points) {
+    if (!Array.isArray(points) || !points.length) return null;
+    let previous = null;
+
+    for (const point of points) {
+        if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+            previous = null;
+            continue;
+        }
+        if (Math.abs(point.x) <= 1e-9) {
+            return { x: 0, y: point.y };
+        }
+        if (previous && previous.x < 0 && point.x > 0) {
+            const ratio = -previous.x / (point.x - previous.x);
+            return {
+                x: 0,
+                y: previous.y + (point.y - previous.y) * ratio
+            };
+        }
+        previous = point;
+    }
+    return null;
+}
+
 function getFunctionIntersections(functionPoints, secondFunctionPoints) {
     if (!Array.isArray(functionPoints) || !Array.isArray(secondFunctionPoints)) return [];
     const length = Math.min(functionPoints.length, secondFunctionPoints.length);
@@ -1773,11 +1814,14 @@ function getFunctionIntersections(functionPoints, secondFunctionPoints) {
     );
 }
 
-function drawKeyPointMarkers(roots, intersections, toX, toY, xAxisY, plotWidth, plotHeight) {
+function drawKeyPointMarkers(roots, intersections, intercept, toX, toY, xAxisY, plotWidth, plotHeight) {
     const markers = [
         ...roots.map(point => ({ ...point, type: "root" })),
         ...intersections.map(point => ({ ...point, type: "intersection" }))
     ];
+    if (intercept && !roots.some(point => Math.abs(point.x) <= 1e-6)) {
+        markers.push({ ...intercept, type: "intercept" });
+    }
     if (!markers.length) return;
 
     ctx.save();
@@ -1801,6 +1845,13 @@ function drawKeyPointMarkers(roots, intersections, toX, toY, xAxisY, plotWidth, 
             ctx.arc(px, py, 4.5, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
+        } else if (point.type === "intercept") {
+            ctx.fillStyle = canvasPalette.orange;
+            ctx.strokeStyle = canvasPalette.text;
+            ctx.lineWidth = 1.5;
+            ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
         } else {
             ctx.fillStyle = canvasPalette.canvas;
             ctx.strokeStyle = canvasPalette.blue;
@@ -1809,7 +1860,8 @@ function drawKeyPointMarkers(roots, intersections, toX, toY, xAxisY, plotWidth, 
             ctx.fill();
             ctx.stroke();
         }
-        const label = `(${formatNumber(point.x, 2)}, ${formatNumber(point.y, 2)})`;
+        const labelPrefix = point.type === "intercept" ? "Y: " : "";
+        const label = `${labelPrefix}(${formatNumber(point.x, 2)}, ${formatNumber(point.y, 2)})`;
         const labelWidth = ctx.measureText(label).width;
         const labelHeight = 12;
         const minX = plotBounds.left + 3;
@@ -2266,6 +2318,9 @@ function drawGraph() {
     const roots = hasKeyPoints
         ? getZeroCrossings(currentData.points, point => point.y)
         : [];
+    const intercept = hasKeyPoints
+        ? getYIntercept(currentData.points)
+        : null;
     const intersections = hasKeyPoints && hasGData
         ? getFunctionIntersections(currentData.points, gData.points)
         : [];
@@ -2444,7 +2499,7 @@ function drawGraph() {
     }
     if (hasKeyPoints) {
         drawKeyPointMarkers(
-            roots, intersections, toX, toY, xAxisY, plotWidth, plotHeight
+            roots, intersections, intercept, toX, toY, xAxisY, plotWidth, plotHeight
         );
     }
 
@@ -3091,6 +3146,7 @@ canvas.addEventListener("touchstart", event => {
     flushPendingTouchMove();
     if (!touchGesture) touchViewChanged = false;
     beginTouchGesture(event.touches);
+    touchWasTap = event.touches.length === 1;
     drag = null;
     hoverPoint = null;
     ++hoverRequestId;
@@ -3101,6 +3157,9 @@ canvas.addEventListener("touchstart", event => {
 canvas.addEventListener("touchmove", event => {
     if (!touchGesture || !event.touches.length) return;
     event.preventDefault();
+    if (event.touches.length > 1 || touchGesture?.type === "pinch") {
+        touchWasTap = false;
+    }
     pendingTouchPoints = Array.from(event.touches)
         .slice(0, 2)
         .map(touch => ({ clientX: touch.clientX, clientY: touch.clientY }));
@@ -3118,7 +3177,13 @@ canvas.addEventListener("touchend", event => {
         beginTouchGesture(event.touches);
         return;
     }
+    const wasTap = touchWasTap && touchGesture?.type === "pan" && !touchViewChanged;
+    const tapPoint = wasTap && event.changedTouches.length
+        ? canvasPoint(event.changedTouches[0])
+        : null;
     touchGesture = null;
+    touchWasTap = false;
+    if (tapPoint) requestHover(tapPoint);
     if (touchViewChanged) fetchAndPlot();
     touchViewChanged = false;
 }, { passive: false });
@@ -3126,6 +3191,7 @@ canvas.addEventListener("touchend", event => {
 canvas.addEventListener("touchcancel", () => {
     flushPendingTouchMove();
     touchGesture = null;
+    touchWasTap = false;
     if (touchViewChanged) fetchAndPlot();
     touchViewChanged = false;
 });
@@ -3204,10 +3270,54 @@ document.getElementById("resetBtn").addEventListener("click", () => {
     fetchAndPlot();
 });
 document.getElementById("exportBtn").addEventListener("click", () => {
-    const link = document.createElement("a");
-    link.download = "math-graph.png";
-    link.href = canvas.toDataURL("image/png");
-    link.click();
+    if (workspaceMode === "function" && !currentData) {
+        graphActionStatus.textContent = t("exportPngMissing");
+        return;
+    }
+    if (workspaceMode === "sequence" && !sequenceData) {
+        graphActionStatus.textContent = t("exportPngMissing");
+        return;
+    }
+
+    const exportCanvas = document.createElement("canvas");
+    exportCanvas.width = canvas.width;
+    exportCanvas.height = canvas.height;
+    const exportContext = exportCanvas.getContext("2d");
+    exportContext.fillStyle = "#FFFFFF";
+    exportContext.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+    exportContext.drawImage(canvas, 0, 0);
+
+    const expressions = workspaceMode === "sequence"
+        ? [`uₙ = ${sequenceExprInput.value.trim()}`]
+        : [exprInput.value.trim(), gExpressionRow.hidden ? "" : gExprInput.value.trim()]
+            .filter(Boolean);
+    const watermark = `C-Math Plotter • ${expressions.join("  |  ")}`;
+    const scale = Math.max(1, pixelRatio);
+    const fontSize = Math.round(13 * scale);
+    exportContext.font = `500 ${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
+    exportContext.textAlign = "right";
+    exportContext.textBaseline = "bottom";
+    exportContext.fillStyle = "#475569";
+    const maxWidth = exportCanvas.width - 24 * scale;
+    const measuredWidth = exportContext.measureText(watermark).width;
+    const label = measuredWidth > maxWidth
+        ? `${watermark.slice(0, Math.max(12, Math.floor(watermark.length * maxWidth / measuredWidth)))}…`
+        : watermark;
+    exportContext.fillText(label, exportCanvas.width - 12 * scale, exportCanvas.height - 12 * scale);
+
+    exportCanvas.toBlob(blob => {
+        if (!blob) {
+            graphActionStatus.textContent = t("exportPngError");
+            return;
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.download = "c-math-plotter-graph.png";
+        link.href = url;
+        link.click();
+        URL.revokeObjectURL(url);
+        graphActionStatus.textContent = t("exportPngDone");
+    }, "image/png");
 });
 fullscreenButton.addEventListener("click", () => toggleGraphFullscreen());
 document.addEventListener("fullscreenchange", () => {

@@ -1041,9 +1041,17 @@ int main(void) {
         } else if (strcmp(request_path, "/favicon.png") == 0) {
             static_filename = "favicon.png";
             static_content_type = "image/png";
+        } else if (strcmp(request_path, "/robots.txt") == 0) {
+            static_filename = "robots.txt";
+            static_content_type = "text/plain; charset=utf-8";
+        } else if (strcmp(request_path, "/sitemap.xml") == 0) {
+            static_filename = "sitemap.xml";
+            static_content_type = "application/xml; charset=utf-8";
         }
         if (static_filename) {
-            const char *cache_control = strcmp(static_filename, "index.html") == 0
+            const char *cache_control = strcmp(static_filename, "index.html") == 0 ||
+                    strcmp(static_filename, "robots.txt") == 0 ||
+                    strcmp(static_filename, "sitemap.xml") == 0
                 ? "no-cache, must-revalidate"
                 : "public, max-age=31536000, immutable";
             (void)serve_static_file(client, static_filename, static_content_type, cache_control);
@@ -1052,7 +1060,7 @@ int main(void) {
         }
 
         if (strcmp(request_path, "/health") == 0) {
-            const char *health_body = "{\"status\":\"ok\",\"engine\":\"c-native\"}";
+            const char *health_body = "{\"status\":\"ok\"}";
             char health_header[512];
             int hlen = snprintf(health_header, sizeof(health_header),
                 "HTTP/1.1 200 OK\r\n"

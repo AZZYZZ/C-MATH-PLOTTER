@@ -4,20 +4,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#FFFFFF">
-    <title>C-Math Plotter</title>
-    <meta name="description" content="C-Math Plotter : Calculatrice graphique et traceur de fonctions mathématiques en ligne (dérivées, intégrales, zoom interactif) propulsé par un moteur en C.">
-    <meta name="keywords" content="traceur de fonctions, calculatrice graphique, math plotter, dérivée, intégrale, C-Math Plotter">
+    <title>C-Math Plotter — Free Online 2D Math Function Grapher | Traceur de Courbes</title>
+    <meta name="description" content="Plot 2D mathematical functions online for free. Explore roots, asymptotes, derivatives, integrals and calculus curves. Tracez gratuitement des fonctions 2D, racines, asymptotes et courbes d'analyse.">
+    <meta name="keywords" content="free online graphing calculator, 2D function grapher, plot math functions, roots, asymptotes, calculus curves, traceur de fonctions, courbes mathématiques, racines, asymptotes, calculatrice graphique gratuite">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://c-math-plotter.onrender.com/">
-    <meta property="og:title" content="C-Math Plotter">
-    <meta property="og:description" content="C-Math Plotter : Calculatrice graphique et traceur de fonctions mathématiques en ligne (dérivées, intégrales, zoom interactif) propulsé par un moteur en C.">
-    <meta property="og:image" content="https://c-math-plotter.onrender.com/favicon.png?v=7">
+    <meta property="og:title" content="C-Math Plotter — Free 2D Math Function Grapher">
+    <meta property="og:description" content="Plot and analyze mathematical functions, roots, asymptotes, derivatives and integrals online for free. Tracez gratuitement des fonctions, racines, asymptotes et courbes d'analyse.">
+    <meta property="og:image" content="https://c-math-plotter.onrender.com/favicon.png">
     <meta property="og:url" content="https://c-math-plotter.onrender.com/">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary">
-    <meta name="twitter:title" content="C-Math Plotter">
-    <meta name="twitter:description" content="C-Math Plotter : Calculatrice graphique et traceur de fonctions mathématiques en ligne (dérivées, intégrales, zoom interactif) propulsé par un moteur en C.">
-    <meta name="twitter:image" content="https://c-math-plotter.onrender.com/favicon.png?v=7">
+    <meta name="twitter:title" content="C-Math Plotter — Free 2D Math Function Grapher">
+    <meta name="twitter:description" content="Plot and analyze mathematical functions, roots, asymptotes, derivatives and integrals online for free. Tracez gratuitement des fonctions, racines, asymptotes et courbes d'analyse.">
+    <meta name="twitter:image" content="https://c-math-plotter.onrender.com/favicon.png">
     <meta name="google-site-verification" content="El6cZrrFEExShqnTZktsKbLR5vGp_fkGGvePpISUlJQ" />
     <link rel="icon" type="image/png" sizes="192x192" href="favicon.png?v=7">
     <link rel="shortcut icon" type="image/png" href="favicon.png?v=7">
@@ -31,7 +31,7 @@
         <link rel="stylesheet"
               href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
     </noscript>
-    <link rel="stylesheet" href="style.css?v=52">
+    <link rel="stylesheet" href="style.css?v=53">
 </head>
 <body>
     <div class="app">
@@ -375,15 +375,18 @@
                 <div class="values-controls">
                     <div class="input-group">
                         <label for="valuesStart" data-i18n="valuesStart">Début</label>
-                        <input type="number" id="valuesStart" step="any" value="-10">
+                        <input type="number" id="valuesStart" step="any" value="-10"
+                               aria-label="Début" data-i18n-aria-label="valuesStart">
                     </div>
                     <div class="input-group">
                         <label for="valuesEnd" data-i18n="valuesEnd">Fin</label>
-                        <input type="number" id="valuesEnd" step="any" value="10">
+                        <input type="number" id="valuesEnd" step="any" value="10"
+                               aria-label="Fin" data-i18n-aria-label="valuesEnd">
                     </div>
                     <div class="input-group">
                         <label for="valuesStep" data-i18n="valuesStep">Pas (Δx)</label>
-                        <input type="number" id="valuesStep" min="0.01" step="any" value="1">
+                        <input type="number" id="valuesStep" min="0.01" step="any" value="1"
+                               aria-label="Pas (Δx)" data-i18n-aria-label="valuesStep">
                     </div>
                     <button class="secondary-btn values-generate-button" id="valuesGenerateButton"
                             type="button" data-i18n="generate">Générer</button>
@@ -474,11 +477,11 @@
                         </div>
                     </details>
                     <button id="resetBtn" class="secondary-btn" type="button"
-                            aria-label="Réinitialiser" data-i18n-aria-label="reset">
+                            aria-label="Réinitialiser la vue" data-i18n-aria-label="resetView">
                         <svg class="toolbar-icon" viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7"></path>
                         </svg>
-                        <span class="reset-label" data-i18n="reset">Réinitialiser</span>
+                        <span class="reset-label" data-i18n="resetView">Réinitialiser la vue</span>
                     </button>
                     <button id="fullscreenBtn" class="secondary-btn fullscreen-button" type="button"
                             aria-pressed="false">
@@ -524,7 +527,9 @@
                         <div class="expression-input-row">
                             <div class="expression-input">
                                 <span class="expression-prefix">f(x) =</span>
-                                <input type="text" id="expr" placeholder="ex: sin(x) × x"
+                                <input type="text" id="expr" aria-label="Expression mathématique"
+                                       data-i18n-aria-label="expressionAria"
+                                       placeholder="ex: sin(x) × x"
                                        data-i18n-placeholder="expressionPlaceholder"
                                        autocomplete="off" spellcheck="false" maxlength="255">
                             </div>
@@ -573,6 +578,7 @@
                                     <span>a</span><output id="parameterAValue">1.0</output>
                                 </span>
                                 <input class="parameter-slider" type="range" id="parameterA"
+                                       aria-label="Paramètre a" data-i18n-aria-label="parameterA"
                                        min="-10" max="10" step="0.1" value="1">
                             </label>
                             <label class="parameter-control" for="parameterB">
@@ -580,6 +586,7 @@
                                     <span>b</span><output id="parameterBValue">1.0</output>
                                 </span>
                                 <input class="parameter-slider" type="range" id="parameterB"
+                                       aria-label="Paramètre b" data-i18n-aria-label="parameterB"
                                        min="-10" max="10" step="0.1" value="1">
                             </label>
                         </div>
@@ -588,11 +595,13 @@
                     <div class="range-grid">
                         <div class="input-group">
                             <label for="xmin" data-i18n="xMin">X min</label>
-                            <input type="number" id="xmin" value="-10" step="any">
+                            <input type="number" id="xmin" value="-10" step="any"
+                                   aria-label="X min" data-i18n-aria-label="xMin">
                         </div>
                         <div class="input-group">
                             <label for="xmax" data-i18n="xMax">X max</label>
-                            <input type="number" id="xmax" value="10" step="any">
+                            <input type="number" id="xmax" value="10" step="any"
+                                   aria-label="X max" data-i18n-aria-label="xMax">
                         </div>
                         <div class="input-group x-value-group">
                             <label for="xval" data-i18n="xValue">x =</label>
@@ -620,7 +629,8 @@
                                     <span class="toggle-title" data-i18n="showDerivative">Afficher la dérivée</span>
                                     <span class="toggle-subtitle" data-i18n="plotDerivative">Tracer f'(x) en violet</span>
                                 </span>
-                                <input type="checkbox" id="showDerivative">
+                                <input type="checkbox" id="showDerivative"
+                                       aria-label="Afficher la dérivée" data-i18n-aria-label="showDerivative">
                                 <span class="switch" aria-hidden="true"></span>
                             </label>
                             <label class="derivative-toggle" id="gDerivativeToggle"
@@ -629,7 +639,8 @@
                                     <span class="toggle-title" data-i18n="showGDerivative">Afficher la dérivée de g</span>
                                     <span class="toggle-subtitle" data-i18n="plotGDerivative">Tracer g'(x) en pointillés</span>
                                 </span>
-                                <input type="checkbox" id="showGDerivative">
+                                <input type="checkbox" id="showGDerivative"
+                                       aria-label="Afficher la dérivée de g" data-i18n-aria-label="showGDerivative">
                                 <span class="switch" aria-hidden="true"></span>
                             </label>
                             <label class="derivative-toggle" id="concavityToggle"
@@ -638,7 +649,8 @@
                                     <span class="toggle-title" data-i18n="analyzeConcavity">Analyser la concavité</span>
                                     <span class="toggle-subtitle" data-i18n="plotConcavity">Tracer f''(x) & points d'inflexion</span>
                                 </span>
-                                <input type="checkbox" id="showConcavity">
+                                <input type="checkbox" id="showConcavity"
+                                       aria-label="Analyser la concavité" data-i18n-aria-label="analyzeConcavity">
                                 <span class="switch" aria-hidden="true"></span>
                             </label>
                             <label class="derivative-toggle" id="keyPointsToggle"
@@ -647,7 +659,8 @@
                                     <span class="toggle-title" data-i18n="keyPoints">Points remarquables</span>
                                     <span class="toggle-subtitle" data-i18n="rootsIntersections">Racines f(x)=0 & Intersections f=g</span>
                                 </span>
-                                <input type="checkbox" id="showKeyPoints">
+                                <input type="checkbox" id="showKeyPoints" checked
+                                       aria-label="Points remarquables" data-i18n-aria-label="keyPoints">
                                 <span class="switch" aria-hidden="true"></span>
                             </label>
                             <label class="derivative-toggle" id="tangentToggle"
@@ -656,7 +669,8 @@
                                     <span class="toggle-title" data-i18n="tangentLine">Droite tangente</span>
                                     <span class="toggle-subtitle" data-i18n="tangentAtX">Tangente à f(x) au point x</span>
                                 </span>
-                                <input type="checkbox" id="showTangent">
+                                <input type="checkbox" id="showTangent"
+                                       aria-label="Droite tangente" data-i18n-aria-label="tangentLine">
                                 <span class="switch" aria-hidden="true"></span>
                             </label>
                         </div>
@@ -680,11 +694,13 @@
                                 <div class="y-axis-bound-grid" id="yAxisBounds" hidden>
                                     <div class="input-group">
                                         <label for="ymin" data-i18n="yMin">Y minimum</label>
-                                        <input type="number" id="ymin" value="-10" step="any" disabled>
+                                        <input type="number" id="ymin" value="-10" step="any" disabled
+                                               aria-label="Y minimum" data-i18n-aria-label="yMin">
                                     </div>
                                     <div class="input-group">
                                         <label for="ymax" data-i18n="yMax">Y maximum</label>
-                                        <input type="number" id="ymax" value="10" step="any" disabled>
+                                        <input type="number" id="ymax" value="10" step="any" disabled
+                                               aria-label="Y maximum" data-i18n-aria-label="yMax">
                                     </div>
                                 </div>
                             </div>
@@ -709,11 +725,13 @@
                                 <div class="integration-bound-grid">
                                     <div class="input-group">
                                         <label for="intMin">x₁</label>
-                                        <input type="number" id="intMin" value="-10" step="any" disabled>
+                                        <input type="number" id="intMin" value="-10" step="any" disabled
+                                               aria-label="Borne d’intégration x₁" data-i18n-aria-label="integrationMin">
                                     </div>
                                     <div class="input-group">
                                         <label for="intMax">x₂</label>
-                                        <input type="number" id="intMax" value="10" step="any" disabled>
+                                        <input type="number" id="intMax" value="10" step="any" disabled
+                                               aria-label="Borne d’intégration x₂" data-i18n-aria-label="integrationMax">
                                     </div>
                                 </div>
                             </section>
@@ -728,7 +746,9 @@
                     <div class="expression-input-row sequence-expression-row">
                         <div class="expression-input sequence-expression">
                             <span class="expression-prefix" id="sequenceExpressionPrefix">uₙ =</span>
-                            <input type="text" id="sequenceExpr" placeholder="ex: 1 ÷ n"
+                            <input type="text" id="sequenceExpr" aria-label="Expression de la suite"
+                                   data-i18n-aria-label="sequenceExpression"
+                                   placeholder="ex: 1 ÷ n"
                                    data-i18n-placeholder="sequenceExpressionPlaceholder"
                                    autocomplete="off" spellcheck="false" maxlength="255">
                         </div>
@@ -762,19 +782,23 @@
                     <div class="sequence-input-grid">
                         <div class="input-group" id="sequenceNminGroup">
                             <label for="sequenceNmin" data-i18n="nMin">n minimum</label>
-                            <input type="number" id="sequenceNmin" value="0" step="1">
+                            <input type="number" id="sequenceNmin" value="0" step="1"
+                                   aria-label="n minimum" data-i18n-aria-label="nMin">
                         </div>
                         <div class="input-group">
                             <label for="sequenceNmax" data-i18n="nMax">n maximum</label>
-                            <input type="number" id="sequenceNmax" value="20" step="1">
+                            <input type="number" id="sequenceNmax" value="20" step="1"
+                                   aria-label="n maximum" data-i18n-aria-label="nMax">
                         </div>
                         <div class="input-group">
                             <label for="sequenceEvalN" data-i18n="evaluateN">Évaluer pour n =</label>
-                            <input type="number" id="sequenceEvalN" value="5" step="1">
+                            <input type="number" id="sequenceEvalN" value="5" step="1"
+                                   aria-label="Évaluer pour n =" data-i18n-aria-label="evaluateN">
                         </div>
                         <div class="input-group" id="sequenceU0Group" hidden>
                             <label for="sequenceU0" data-i18n="initialValue">Valeur initiale u₀</label>
-                            <input type="number" id="sequenceU0" value="0" step="any">
+                            <input type="number" id="sequenceU0" value="0" step="any"
+                                   aria-label="Valeur initiale u₀" data-i18n-aria-label="initialValue">
                         </div>
                     </div>
                     <button class="plot-button" id="sequencePlotButton" type="button">
@@ -1050,6 +1074,6 @@
         </footer>
        
     </div>
-    <script src="script.js?v=34" defer></script>
+    <script src="script.js?v=36" defer></script>
 </body>
 </html>

@@ -40,11 +40,13 @@ C-Math Plotter v2.2.0 combines a hand-written recursive-descent expression parse
 ### Interactive Canvas and Workbench Tools
 
 - Pan with a mouse or one finger; zoom with the wheel, zoom buttons, or a two-finger pinch.
+- Inspect coordinates by hovering with a mouse or tapping the graph on touch devices.
+- Highlight visible Y-axis intercepts, roots, and function intersections automatically.
 - Use native fullscreen mode with a CSS fallback where the Fullscreen API is unavailable.
 - Open the interactive **Tableau de valeurs** / **Table of values** dialog, with a 200-row display limit and clipboard copy.
 - Enter expressions with the built-in virtual math keyboard.
 - Start from presets and reuse up to five recent expressions stored in browser local storage.
-- Export the current graph as PNG or sampled function data as CSV.
+- Export the current graph as a crisp PNG with a solid background and equation watermark, or export sampled function data as CSV.
 - Copy a shareable URL that restores the expressions, graph settings, analysis toggles, and display mode.
 - Reset the graph view and toggle the grid or shaded integration area.
 
@@ -87,6 +89,8 @@ C-MATH-PLOTTER/
 ├── script.js         # API client, Canvas rendering, interactions, exports, and persistence
 ├── Dockerfile        # Multi-stage Debian build and minimal runtime image
 ├── favicon.png       # Application icon
+├── robots.txt        # Search-engine crawler directives
+├── sitemap.xml       # Public sitemap
 └── README.md
 ```
 
@@ -100,7 +104,9 @@ The browser sends `GET /plot` or `GET /sequence` requests to the native C server
 | `GET /style.css` | Serve styles |
 | `GET /script.js` | Serve frontend logic |
 | `GET /favicon.png` | Serve the application icon |
-| `GET /health` | Return `{"status":"ok","engine":"c-native"}` |
+| `GET /robots.txt` | Serve crawler directives |
+| `GET /sitemap.xml` | Serve the public sitemap |
+| `GET /health` | Return `{"status":"ok"}` for uptime monitoring |
 | `GET /plot` | Evaluate a function and return values, derivatives, integral, and sampled points |
 | `GET /sequence` | Evaluate explicit or recursive numeric sequences |
 
