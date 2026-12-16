@@ -332,7 +332,6 @@ summary {
 .keypad-toggle,
 .add-function-button,
 .remove-function-button,
-.parameter-section-toggle,
 .preset,
 .sequence-preset,
 .expression-history-heading button,
@@ -373,7 +372,6 @@ summary {
 .keypad-toggle:hover,
 .add-function-button:hover,
 .remove-function-button:hover,
-.parameter-section-toggle:hover,
 .preset:hover,
 .sequence-preset:hover,
 .expression-history-heading button:hover,
@@ -793,58 +791,145 @@ input::placeholder {
 }
 
 .parameter-section {
-    margin: 18px 0 0;
-    border-top: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
+    min-width: 0;
+    margin: 14px 0 0;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
 }
 
-.parameter-section-toggle {
-    width: 100%;
-    min-height: 46px;
-    justify-content: space-between;
-    padding: 0 2px;
-    border: 0;
-    background: transparent;
-    font-size: 0.78rem;
-}
-
-.parameter-section-chevron,
-.accordion-chevron {
-    transition: transform 140ms ease;
-}
-
-.parameter-section-toggle[aria-expanded="true"] .parameter-section-chevron,
-.sidebar-accordion[open] .accordion-chevron {
-    transform: rotate(180deg);
+.parameter-section-heading {
+    margin: 0 0 10px;
+    color: var(--text);
+    font-size: 0.8rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
 }
 
 .parameter-controls {
     display: grid;
     gap: 12px;
-    padding: 6px 2px 16px;
+}
+
+.parameter-row {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
+}
+
+.parameter-play-button {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 10px;
+    color: var(--accent);
+    font-size: 0.9rem;
+}
+
+.parameter-play-button[aria-pressed="true"] {
+    border-color: #bfdbfe;
+    background: var(--accent-tint);
 }
 
 .parameter-control {
+    min-width: 0;
     display: grid;
-    gap: 7px;
+    gap: 8px;
 }
 
 .parameter-control-heading {
-    justify-content: space-between;
-    color: var(--text-secondary);
-    font-size: 0.75rem;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
-.parameter-control-heading output {
+.parameter-name {
+    flex: 0 0 auto;
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.parameter-value,
+.parameter-bound-input {
+    min-width: 0;
+    height: 34px;
+    padding: 0 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #f8fafc;
     color: var(--text);
     font-family: var(--font-mono);
+    font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
+}
+
+.parameter-value {
+    width: 92px;
+}
+
+.parameter-value:focus,
+.parameter-bound-input:focus {
+    border-color: var(--accent);
+    outline: 0;
+    box-shadow: var(--focus);
 }
 
 .parameter-slider {
     width: 100%;
-    min-height: 32px;
+    min-height: 28px;
+    margin: 0;
     accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.parameter-bounds {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.parameter-bound {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 5px;
+    color: var(--text-muted);
+    font-size: 0.68rem;
+}
+
+.parameter-bound-input {
+    width: 100%;
+    height: 30px;
+}
+
+.parameter-value[aria-invalid="true"],
+.parameter-bound-input[aria-invalid="true"] {
+    border-color: #dc2626;
+}
+
+@media (max-width: 430px) {
+    .parameter-section {
+        padding: 10px;
+    }
+
+    .parameter-value {
+        width: 82px;
+    }
+
+    .parameter-bounds {
+        gap: 6px;
+    }
+
+    .parameter-bound {
+        gap: 4px;
+    }
 }
 
 .range-grid,

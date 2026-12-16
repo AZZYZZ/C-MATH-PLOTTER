@@ -31,7 +31,7 @@
         <link rel="stylesheet"
               href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
     </noscript>
-    <link rel="stylesheet" href="style.css?v=56">
+    <link rel="stylesheet" href="style.css?v=57">
 </head>
 <body>
     <div class="app">
@@ -238,15 +238,14 @@
                             (par exemple <code>sin(90) = 1</code>). Le réglage s'applique aux
                             arguments de <code>sin</code>, <code>cos</code> et <code>tan</code>.
                         </p>
-                        <h4>Paramètres dynamiques a et b</h4>
+                        <h4>Paramètres dynamiques</h4>
                         <p>
-                            Insérez <code>a</code> ou <code>b</code> dans <code>f(x)</code> ou
-                            <code>g(x)</code>, par exemple <code>a*sin(b*x)</code>. Les curseurs
-                            correspondants apparaissent automatiquement. Déplacez-les pour modifier
-                            les valeurs et observer immédiatement l'effet sur la courbe :
-                            <code>a</code> multiplie l'amplitude ici, tandis que <code>b</code>
-                            modifie la fréquence horizontale. Dans une autre formule, ces paramètres
-                            peuvent agir différemment selon leur position.
+                            Utilisez une variable libre comme <code>a</code>, <code>b</code> ou
+                            <code>c</code> dans <code>f(x)</code> ou <code>g(x)</code>, par exemple
+                            <code>a*sin(b*x)</code>. Les curseurs apparaissent automatiquement.
+                            Saisissez une valeur exacte ou faites glisser le curseur, puis utilisez
+                            <strong>▶</strong> pour animer la valeur entre ses bornes personnalisables.
+                            Les valeurs et bornes restent conservées lorsque vous modifiez la formule.
                         </p>
                         <h4>Bornes d'intégration x₁ et x₂</h4>
                         <p>
@@ -570,28 +569,11 @@
 
                     <section class="parameter-section" aria-label="Paramètres dynamiques"
                              data-i18n-aria-label="dynamicParameters" hidden>
-                        <button class="parameter-section-toggle" id="parametersToggle" type="button"
-                                aria-expanded="false" aria-controls="parameterControls">
-                            <span data-i18n="parameters">Paramètres (a, b)</span>
-                            <span class="parameter-section-chevron" aria-hidden="true">⌄</span>
-                        </button>
-                        <div class="parameter-controls" id="parameterControls" hidden>
-                            <label class="parameter-control" for="parameterA">
-                                <span class="parameter-control-heading">
-                                    <span>a</span><output id="parameterAValue">1.0</output>
-                                </span>
-                                <input class="parameter-slider" type="range" id="parameterA"
-                                       aria-label="Paramètre a" data-i18n-aria-label="parameterA"
-                                       min="-10" max="10" step="0.1" value="1">
-                            </label>
-                            <label class="parameter-control" for="parameterB">
-                                <span class="parameter-control-heading">
-                                    <span>b</span><output id="parameterBValue">1.0</output>
-                                </span>
-                                <input class="parameter-slider" type="range" id="parameterB"
-                                       aria-label="Paramètre b" data-i18n-aria-label="parameterB"
-                                       min="-10" max="10" step="0.1" value="1">
-                            </label>
+                        <h3 class="parameter-section-heading" data-i18n="parametersTitle">Paramètres</h3>
+                        <div class="parameter-controls" id="parameterControls"></div>
+                        <div hidden aria-hidden="true">
+                            <input type="hidden" id="parameterA" value="1">
+                            <input type="hidden" id="parameterB" value="1">
                         </div>
                     </section>
 
@@ -1088,6 +1070,6 @@
        
     </div>
     <script src="wasm_loader.js?v=1" defer></script>
-    <script src="script.js?v=39" defer></script>
+    <script src="script.js?v=40" defer></script>
 </body>
 </html>
