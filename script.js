@@ -137,6 +137,8 @@ let plottedFunctionExpression = "";
 let plottedSecondFunctionExpression = "";
 let plottedSequenceExpression = "";
 let workspaceMode = "function";
+let hasFunctionResults = false;
+let hasSequenceResults = false;
 let sequenceType = "explicit";
 let displayMode = "both";
 let angleMode = "rad";
@@ -1068,9 +1070,20 @@ function setGraphActionStatus(message, isError = false) {
     graphActionStatus.classList.toggle("is-error", isError);
 }
 
+function updateResultBarVisibility() {
+    const isSequenceMode = workspaceMode === "sequence";
+    const hasGExpression = !gExpressionRow.hidden && Boolean(gExprInput.value.trim());
+    functionResultsRow.hidden = isSequenceMode || !hasFunctionResults;
+    sequenceResultsRow.hidden = !isSequenceMode || !hasSequenceResults;
+    gResultsRow.hidden = isSequenceMode || !hasFunctionResults || !hasGExpression;
+    resultBar.hidden = functionResultsRow.hidden &&
+        sequenceResultsRow.hidden && gResultsRow.hidden &&
+        graphModeSwitch.hidden;
+    resultBar.classList.toggle("has-results", !resultBar.hidden);
+}
+
 function updateGResultPending() {
     const hasExpression = !gExpressionRow.hidden && Boolean(gExprInput.value.trim());
-    gResultsRow.hidden = workspaceMode === "sequence" || !hasExpression;
     gResultItem.classList.toggle("is-hidden", !hasExpression);
     gDerivativeResultItem.classList.toggle("is-hidden", !hasExpression);
     gIntegralResultItem.classList.toggle("is-hidden", !hasExpression);
@@ -1078,6 +1091,7 @@ function updateGResultPending() {
     gDerivativeResult.textContent = hasExpression ? "..." : "";
     gIntegralResult.textContent = hasExpression ? "..." : "";
     updateDisplayModeUI();
+    updateResultBarVisibility();
 }
 
 function updateDisplayModeUI() {
@@ -1088,6 +1102,7 @@ function updateDisplayModeUI() {
         button.classList.toggle("is-active", isActive);
         button.setAttribute("aria-pressed", String(isActive));
     });
+    updateResultBarVisibility();
 }
 
 function updateWorkspaceModeUI() {
@@ -1098,12 +1113,8 @@ function updateWorkspaceModeUI() {
     sequenceModeContent.hidden = !isSequenceMode;
     functionExamplesContent.hidden = isSequenceMode;
     sequenceExamplesContent.hidden = !isSequenceMode;
-    resultBar.hidden = false;
     resultBar.classList.toggle("is-sequence-mode", isSequenceMode);
-    functionResultsRow.hidden = isSequenceMode;
-    sequenceResultsRow.hidden = !isSequenceMode;
-    gResultsRow.hidden = isSequenceMode || gExpressionRow.hidden ||
-        !gExprInput.value.trim();
+    updateResultBarVisibility();
     graphTitle.textContent = isSequenceMode ? t("sequenceMode") : t("graph");
     sequenceLegend.hidden = !isSequenceMode;
     exportCsvButton.hidden = isSequenceMode;
@@ -1406,6 +1417,8 @@ async function fetchSequenceAndPlot(fitView = false) {
     const requestId = ++plotRequestId;
     const expr = sequenceExprInput.value.trim();
     if (!expr) {
+        hasSequenceResults = false;
+        updateResultBarVisibility();
         sequenceData = null;
         plottedSequenceExpression = "";
         sequenceStatus.textContent = "";
@@ -1459,6 +1472,8 @@ async function fetchSequenceAndPlot(fitView = false) {
             throw new Error("Invalid sequence response");
         }
         sequenceData = result;
+        hasSequenceResults = true;
+        updateResultBarVisibility();
         plottedSequenceExpression = expr;
         sequenceEvalIndex.textContent = String(result.evalN);
         sequenceEvalValue.textContent = formatNumber(result.evalU, 6);
@@ -1469,6 +1484,8 @@ async function fetchSequenceAndPlot(fitView = false) {
         drawGraph();
     } catch (error) {
         if (requestId !== plotRequestId) return;
+        hasSequenceResults = false;
+        updateResultBarVisibility();
         sequenceData = null;
         sequenceStatus.textContent = t("sequenceCalculationError");
         sequenceEvalValue.textContent = "—";
@@ -2362,6 +2379,8 @@ async function fetchAndPlot(options = null) {
     }
 
     if (!exprInput.value.trim()) {
+        hasFunctionResults = false;
+        updateResultBarVisibility();
         ++plotRequestId;
         setView(xmin, xmax);
         setGraphActionStatus("");
@@ -2448,7 +2467,9 @@ async function fetchAndPlot(options = null) {
         gIntegralResult.textContent = hasCurrentGExpression && gData
             ? formatNumber(gData.integral, 3)
             : hasCurrentGExpression ? "..." : "";
+        hasFunctionResults = true;
         updateDisplayModeUI();
+        updateResultBarVisibility();
         fResult.textContent = `f(${formatXValue(currentData.xval)}) = ${formatNumber(currentData.yval)}`;
         derivativeResult.textContent = formatNumber(currentData.derivative);
         integralResult.textContent = formatNumber(currentData.integral);
@@ -2468,6 +2489,7 @@ async function fetchAndPlot(options = null) {
             setGraphActionStatus(t("serverError"), true);
             return;
         }
+        updateResultBarVisibility();
         fResult.textContent = t("serverError");
         derivativeResult.textContent = "—";
         integralResult.textContent = "—";
@@ -4575,6 +4597,10 @@ function scheduleSequencePlot() {
                 Number(sequenceEvalNInput.value) > Number(sequenceNmaxInput.value)) {
                 sequenceEvalNInput.value = sequenceNmaxInput.value;
             }
+            if (input === sequenceExprInput && !sequenceExprInput.value.trim()) {
+                hasSequenceResults = false;
+                updateResultBarVisibility();
+            }
             if (workspaceMode === "sequence") scheduleSequencePlot();
         });
         input.addEventListener("keydown", event => {
@@ -4585,6 +4611,10 @@ function scheduleSequencePlot() {
         });
     });
 exprInput.addEventListener("input", () => {
+    if (!exprInput.value.trim()) {
+        hasFunctionResults = false;
+        updateResultBarVisibility();
+    }
     updateParameterAvailability();
     scheduleAutoPlot();
 });

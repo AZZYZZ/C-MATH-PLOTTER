@@ -46,17 +46,17 @@ typedef int socket_t;
     "X-Content-Type-Options: nosniff\r\n" \
     "X-Frame-Options: DENY\r\n" \
     "Referrer-Policy: strict-origin-when-cross-origin\r\n" \
-    "Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()\r\n" \
+    "Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), hid=(), display-capture=(), autoplay=(), fullscreen=(self)\r\n" \
     "Cross-Origin-Opener-Policy: same-origin\r\n" \
+    "Cross-Origin-Resource-Policy: same-origin\r\n" \
     "X-Permitted-Cross-Domain-Policies: none\r\n" \
     "Strict-Transport-Security: max-age=31536000; includeSubDomains\r\n" \
     "Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; " \
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " \
         "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; " \
-        "connect-src 'self' http://localhost:8080 http://127.0.0.1:8080; " \
+        "connect-src 'self'; " \
         "object-src 'none'; frame-src 'none'; worker-src 'none'; " \
-        "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; " \
-        "navigate-to 'self'\r\n"
+        "base-uri 'none'; form-action 'self'; frame-ancestors 'none'\r\n"
 
 // --- 1. PARSEUR MATHÉMATIQUE (Recursive Descent) ---
 typedef struct {
@@ -683,9 +683,11 @@ static int send_text_response(socket_t client, const char *status, const char *b
         "Content-Type: text/plain; charset=utf-8\r\n"
         "Content-Length: %zu\r\n"
         SECURITY_HEADERS
+        "%s"
         "Cache-Control: no-cache, must-revalidate\r\n"
         "Connection: close\r\n\r\n",
-        status, strlen(body));
+        status, strlen(body),
+        strncmp(status, "405", 3) == 0 ? "Allow: GET\r\n" : "");
     if (header_length < 0 || (size_t)header_length >= sizeof(header)) return -1;
     if (send_all(client, header, (size_t)header_length) != 0) return -1;
     return send_all(client, body, strlen(body));

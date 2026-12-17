@@ -26,13 +26,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
-          media="print" onload="this.media='all'">
-    <noscript>
-        <link rel="stylesheet"
-              href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
-    </noscript>
-    <link rel="stylesheet" href="style.css?v=60">
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+    <link rel="stylesheet" href="style.css?v=61">
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -917,7 +912,7 @@
                 <div class="graph-heading graph-toolbar" id="mobileGraphToolbar">
                 </div>
 
-                <div class="result-bar" id="resultBar">
+                <div class="result-bar" id="resultBar" hidden>
                     <div class="graph-mode-switch" id="graphModeSwitch" role="group"
                          aria-label="Fonctions affichées"
                          data-i18n-aria-label="displayedFunctions" hidden>
@@ -928,7 +923,7 @@
                         <button class="graph-mode-button is-active" type="button" data-mode="both"
                                 aria-pressed="true">f & g</button>
                     </div>
-                    <div class="result-row function-results-row" id="functionResultsRow">
+                    <div class="result-row function-results-row" id="functionResultsRow" hidden>
                         <span class="result-item function-result-item">
                             <span class="result-label">f(x)</span>
                             <strong id="fResult">—</strong>
@@ -1087,6 +1082,6 @@
        
     </div>
     <script src="wasm_loader.js?v=1" defer></script>
-    <script src="script.js?v=43" defer></script>
+    <script src="script.js?v=44" defer></script>
 </body>
 </html>
