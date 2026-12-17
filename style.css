@@ -45,6 +45,20 @@
     border: 0;
 }
 
+
+/* i18n pre-paint gate: index.html ships French text and script.js is
+   deferred, so without this the FR UI paints before stored EN is
+   applied (overlap flash on refresh). Hide until applyLanguage()
+   adds .i18n-ready; the animation is a no-JS/slow-JS fallback so
+   the page can never stay blank. CSP-safe: no inline script. */
+html:not(.i18n-ready) body {
+    visibility: hidden;
+    animation: i18n-gate-fallback 0s linear 1.5s forwards;
+}
+@keyframes i18n-gate-fallback {
+    to { visibility: visible; }
+}
+
 html,
 body {
     font-family: var(--font-sans);

@@ -1776,6 +1776,7 @@ const TRANSLATIONS = {
         historySaveError: "Historique non enregistré sur ce navigateur.",
         historyClearError: "Impossible d’effacer l’historique enregistré.",
         invalidValues: "Vérifiez les valeurs saisies",
+        invalidExpression: "Expression invalide — vérifiez la syntaxe (parenthèses, opérateurs).",
         serverError: "Le serveur se réveille, réessayez dans quelques secondes",
         shareMissingExpression: "Saisissez une expression avant de la partager.",
         share: "Partager",
@@ -1964,6 +1965,7 @@ const TRANSLATIONS = {
         historySaveError: "History could not be saved in this browser.",
         historyClearError: "Unable to clear saved history.",
         invalidValues: "Check the entered values",
+        invalidExpression: "Invalid expression — check the syntax (parentheses, operators).",
         serverError: "The server is waking up, please retry in a few seconds",
         shareMissingExpression: "Enter an expression before sharing it.",
         share: "Share",
@@ -2147,6 +2149,7 @@ function applyLanguage(lang) {
     if (!["fr", "en"].includes(lang)) lang = "fr";
     currentLanguage = lang;
     document.documentElement.lang = currentLanguage;
+    document.documentElement.classList.add("i18n-ready");
     guideContent.innerHTML = currentLanguage === "en" ? GUIDE_EN_HTML : guideFrenchContent;
     try {
         localStorage.setItem(languageStorageKey, currentLanguage);
@@ -2235,6 +2238,9 @@ function formatNumber(value, digits = 3) {
         return t("undefined");
     }
     const number = Number(value);
+    // Snap floating-point dust (e.g. extremum x = -2.776e-15) to 0
+    // instead of showing meaningless scientific notation.
+    if (Math.abs(number) <= 1e-12) return (0).toFixed(digits);
     // Huge/tiny magnitudes: toFixed switches to raw exponential with
     // full precision above 1e21 (e.g. -2.702145090225613e+42 for an
     // integral readout). Use compact scientific notation instead.
@@ -2257,6 +2263,24 @@ function isValidExpression(expression) {
     return typeof expression === "string" &&
         expression.length <= MAX_EXPRESSION_LENGTH &&
         !/[\u0000-\u001F\u007F]/.test(expression);
+}
+
+/* Narrow client-side syntax sanity check: catches the common typos
+   (unbalanced/empty parentheses, trailing or doubled operators) so
+   the UI can say "invalid expression" instead of a silent Indéfini.
+   Deliberately conservative to avoid rejecting valid syntax. */
+function hasPlausibleSyntax(expression) {
+    if (!expression) return false;
+    let depth = 0;
+    for (const ch of expression) {
+        if (ch === "(") depth++;
+        else if (ch === ")") { depth--; if (depth < 0) return false; }
+    }
+    if (depth !== 0) return false;
+    if (/\(\s*\)/.test(expression)) return false;
+    if (/[+\-*/^]$/.test(expression.trim())) return false;
+    if (/\^\^|\*\*|\/\//.test(expression)) return false;
+    return true;
 }
 
 function setLoading(isLoading) {
@@ -3250,9 +3274,10 @@ async function fetchWithTimeout(url, timeoutMs = API_FETCH_TIMEOUT_MS) {
     }
 }
 
-function invalidInputError(message) {
+function invalidInputError(message, messageKey) {
     const error = new TypeError(message);
     error.invalidInput = true;
+    if (messageKey) error.messageKey = messageKey;
     return error;
 }
 
@@ -3471,6 +3496,10 @@ const MathEngine = {
             (Number.isFinite(Number(options.intMin)) &&
                 Number.isFinite(Number(options.intMax)));
         const serverTask = () => this.fetchPlot({ ...options, expression });
+        if (!hasPlausibleSyntax(expression)) {
+            throw invalidInputError("Invalid function expression syntax",
+                "invalidExpression");
+        }
         if (!isValidExpression(expression) || !validBounds ||
             !validParameters || !validIntegrationBounds) {
             // A typo must never wake the Render fallback.
@@ -3591,6 +3620,10 @@ const MathEngine = {
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             return response.json();
         };
+        if (!hasPlausibleSyntax(expression)) {
+            throw invalidInputError("Invalid sequence expression syntax",
+                "invalidExpression");
+        }
         if (!isValidExpression(expression) ||
             !Number.isFinite(Number(options.a)) ||
             !Number.isFinite(Number(options.b))) {
@@ -3783,13 +3816,17 @@ async function fetchAndPlot(options = null) {
             console.error("Parameter animation plotting failed.", error);
             stopParameterAnimations();
             setGraphActionStatus(
-                t(error && error.invalidInput ? "invalidValues" : "serverError"),
+                t(error && error.messageKey ? error.messageKey : error && error.invalidInput ? "invalidValues" : "serverError"),
                 true);
             return;
         }
         updateResultBarVisibility();
         fResult.textContent = t(
+            error && error.messageKey ? error.messageKey :
             error && error.invalidInput ? "invalidValues" : "serverError");
+        if (error && error.messageKey) {
+            setGraphActionStatus(t(error.messageKey), true);
+        }
         derivativeResult.textContent = "—";
         integralResult.textContent = "—";
         updateConcavityResult(null, true);

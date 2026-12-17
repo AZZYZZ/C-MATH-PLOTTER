@@ -108,8 +108,31 @@ test("negative zero is normalized in formatted coordinates", () => {
     assert.equal(formatNumber(9999999, 3), "9999999.000");
     assert.equal(formatNumber(1e7, 3), "1e+7");
     assert.equal(formatNumber(0.00001, 3), "1e-5");
+    // Floating-point dust snaps to 0 (extremum x of x^2-4).
+    assert.equal(formatNumber(-2.776e-15, 3), "0.000");
+    assert.equal(formatNumber(5e-13, 3), "0.000");
+    assert.equal(formatNumber(2e-9, 3), "2e-9");
     assert.equal(formatNumber(-0.00001, 3), "-1e-5");
     // Tangent equation with -0 slope/intercept shows no -0 either.
     assert.equal(tangentEquationPlain(0, -0, -0), "y=0");
     assert.equal(tangentEquationPlain(-0, 1, -0.0001), "y=1");
+});
+
+const syntaxSection = source.slice(
+    source.indexOf("function hasPlausibleSyntax"),
+    source.indexOf("function setLoading"));
+vm.runInContext(syntaxSection, sandbox);
+test("hasPlausibleSyntax catches typos, keeps valid syntax", () => {
+    const f = sandbox.hasPlausibleSyntax;
+    assert.equal(f("sin("), false);
+    assert.equal(f("abc^^"), false);
+    assert.equal(f("x+"), false);
+    assert.equal(f("sin()"), false);
+    assert.equal(f("x)"), false);
+    assert.equal(f(""), false);
+    assert.equal(f("sin^2(x)"), true);
+    assert.equal(f("x-e^(x^2)"), true);
+    assert.equal(f("1/x"), true);
+    assert.equal(f("-x+2"), true);
+    assert.equal(f("sin(x)*x"), true);
 });
