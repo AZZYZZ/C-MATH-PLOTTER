@@ -103,6 +103,12 @@ test("negative zero is normalized in formatted coordinates", () => {
     // Genuine negatives keep their sign.
     assert.equal(formatNumber(-0.001, 3), "-0.001");
     assert.equal(formatNumber(-4, 3), "-4.000");
+    assert.equal(formatNumber(-2.702145090225613e42, 3), "-2.702e+42");
+    assert.equal(formatNumber(12345678, 3), "1.235e+7");
+    assert.equal(formatNumber(9999999, 3), "9999999.000");
+    assert.equal(formatNumber(1e7, 3), "1e+7");
+    assert.equal(formatNumber(0.00001, 3), "1e-5");
+    assert.equal(formatNumber(-0.00001, 3), "-1e-5");
     // Tangent equation with -0 slope/intercept shows no -0 either.
     assert.equal(tangentEquationPlain(0, -0, -0), "y=0");
     assert.equal(tangentEquationPlain(-0, 1, -0.0001), "y=1");

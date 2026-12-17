@@ -15,7 +15,7 @@ RUN apt-get update \
 
 WORKDIR /src
 COPY programme.c .
-RUN gcc -O2 -Wall -Wextra programme.c -o server -lm
+RUN gcc -O2 -Wall -Wextra programme.c -o server -lm -pthread
 
 FROM debian:bookworm-slim
 

@@ -2234,7 +2234,15 @@ function formatNumber(value, digits = 3) {
     if (value === null || !Number.isFinite(Number(value))) {
         return t("undefined");
     }
-    const text = Number(value).toFixed(digits);
+    const number = Number(value);
+    // Huge/tiny magnitudes: toFixed switches to raw exponential with
+    // full precision above 1e21 (e.g. -2.702145090225613e+42 for an
+    // integral readout). Use compact scientific notation instead.
+    if (number !== 0 && (Math.abs(number) >= 1e7 ||
+        Math.abs(number) < Math.pow(10, -digits - 1))) {
+        return number.toExponential(digits).replace(/\.?(\d*?)0+e/, "$1e");
+    }
+    const text = number.toFixed(digits);
     // Normalize "-0.000" (from -0 or tiny negatives rounding to zero).
     return /^-0(?:\.0+)?$/.test(text) ? text.slice(1) : text;
 }

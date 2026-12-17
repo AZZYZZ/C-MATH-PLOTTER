@@ -24,6 +24,7 @@ typedef SOCKET socket_t;
 #include <sys/time.h>
 #include <unistd.h>
 #include <signal.h>
+#include <pthread.h>
 typedef int socket_t;
 #define INVALID_SOCKET (-1)
 #define SOCKET_ERROR (-1)
@@ -40,6 +41,16 @@ typedef int socket_t;
 #define CLIENT_RECEIVE_TIMEOUT_SECONDS 2
 #define CLIENT_SEND_TIMEOUT_SECONDS 5
 #define CLIENT_REQUEST_TIMEOUT_SECONDS 5
+/* Bounded thread pool: a slowloris client can occupy at most one
+   worker for the request deadline, never the whole server. When all
+   workers and the queue are full, new connections are rejected fast
+   with 503 instead of queueing without bound. */
+#define WORKER_THREAD_COUNT 8
+#define CONNECTION_QUEUE_CAPACITY 64
+/* Per-connection stack use is well under 100 KB (CompiledExpr ~19 KB,
+   RPN eval stack 4 KB, request/path buffers ~13 KB); 2 MB is ample
+   headroom and keeps 8 workers cheap. */
+#define WORKER_STACK_SIZE (2 * 1024 * 1024)
 #define PI_VAL 3.14159265358979323846
 #define E_VAL  2.71828182845904523536
 #define SECURITY_HEADERS \
@@ -812,7 +823,8 @@ static int send_text_response(socket_t client, const char *status, const char *b
         "Cache-Control: no-cache, must-revalidate\r\n"
         "Connection: close\r\n\r\n",
         status, strlen(body),
-        strncmp(status, "405", 3) == 0 ? "Allow: GET\r\n" : "");
+        strncmp(status, "405", 3) == 0 ? "Allow: GET\r\n" :
+        strncmp(status, "503", 3) == 0 ? "Retry-After: 1\r\n" : "");
     if (header_length < 0 || (size_t)header_length >= sizeof(header)) return -1;
     if (send_all(client, header, (size_t)header_length) != 0) return -1;
     return send_all(client, body, strlen(body));
@@ -1077,6 +1089,383 @@ static int serve_static_file(socket_t client, const char *filename, const char *
     return result;
 }
 
+
+// --- 3. POOL DE THREADS (anti-slowloris) ---
+/* The accept loop only enqueues sockets; WORKER_THREAD_COUNT workers
+   each own a private 2 MB response buffer and handle one connection
+   at a time. All request state (buffers, CompiledExpr) is per-call
+   stack/heap, and the only shared mutable state is this queue,
+   guarded by its mutex. Socket timeouts (SO_RCVTIMEO/SO_SNDTIMEO,
+   see set_client_timeouts) plus the request deadline bound how long
+   a trickling client can hold a worker. */
+static void handle_client(socket_t client, char *response);
+
+typedef struct {
+    socket_t sockets[CONNECTION_QUEUE_CAPACITY];
+    int head;
+    int tail;
+    int count;
+#ifdef _WIN32
+    CRITICAL_SECTION mutex;
+    CONDITION_VARIABLE available;
+#else
+    pthread_mutex_t mutex;
+    pthread_cond_t available;
+#endif
+} ConnectionQueue;
+
+static ConnectionQueue connection_queue;
+
+static void queue_lock(void) {
+#ifdef _WIN32
+    EnterCriticalSection(&connection_queue.mutex);
+#else
+    pthread_mutex_lock(&connection_queue.mutex);
+#endif
+}
+
+static void queue_unlock(void) {
+#ifdef _WIN32
+    LeaveCriticalSection(&connection_queue.mutex);
+#else
+    pthread_mutex_unlock(&connection_queue.mutex);
+#endif
+}
+
+/* Returns 0 when queued, -1 when the queue is full. */
+static int queue_try_push(socket_t client) {
+    queue_lock();
+    if (connection_queue.count >= CONNECTION_QUEUE_CAPACITY) {
+        queue_unlock();
+        return -1;
+    }
+    connection_queue.sockets[connection_queue.tail] = client;
+    connection_queue.tail = (connection_queue.tail + 1) % CONNECTION_QUEUE_CAPACITY;
+    connection_queue.count++;
+#ifdef _WIN32
+    WakeConditionVariable(&connection_queue.available);
+#else
+    pthread_cond_signal(&connection_queue.available);
+#endif
+    queue_unlock();
+    return 0;
+}
+
+static socket_t queue_pop(void) {
+    queue_lock();
+    while (connection_queue.count == 0) {
+#ifdef _WIN32
+        SleepConditionVariableCS(&connection_queue.available,
+                                 &connection_queue.mutex, INFINITE);
+#else
+        pthread_cond_wait(&connection_queue.available, &connection_queue.mutex);
+#endif
+    }
+    socket_t client = connection_queue.sockets[connection_queue.head];
+    connection_queue.head = (connection_queue.head + 1) % CONNECTION_QUEUE_CAPACITY;
+    connection_queue.count--;
+    queue_unlock();
+    return client;
+}
+
+static void worker_loop(void) {
+    /* One private response buffer per worker, reused across requests. */
+    char *response = (char *)malloc(RESPONSE_BUFFER_SIZE);
+    if (!response) {
+        fprintf(stderr, "Worker unable to allocate response buffer.\n");
+        return;
+    }
+    while (1) {
+        socket_t client = queue_pop();
+        handle_client(client, response);
+    }
+}
+
+#ifdef _WIN32
+static DWORD WINAPI worker_main(LPVOID argument) {
+    (void)argument;
+    worker_loop();
+    return 0;
+}
+#else
+static void *worker_main(void *argument) {
+    (void)argument;
+    worker_loop();
+    return NULL;
+}
+#endif
+
+/* Starts the pool; returns how many workers are running. */
+static int start_worker_threads(void) {
+#ifdef _WIN32
+    InitializeCriticalSection(&connection_queue.mutex);
+    InitializeConditionVariable(&connection_queue.available);
+#else
+    pthread_mutex_init(&connection_queue.mutex, NULL);
+    pthread_cond_init(&connection_queue.available, NULL);
+#endif
+    int started = 0;
+    for (int i = 0; i < WORKER_THREAD_COUNT; i++) {
+#ifdef _WIN32
+        HANDLE thread = CreateThread(NULL, WORKER_STACK_SIZE, worker_main,
+                                     NULL, 0, NULL);
+        if (!thread) break;
+        CloseHandle(thread);
+        started++;
+#else
+        pthread_attr_t attributes;
+        pthread_attr_init(&attributes);
+        pthread_attr_setstacksize(&attributes, WORKER_STACK_SIZE);
+        pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED);
+        pthread_t thread;
+        int result = pthread_create(&thread, &attributes, worker_main, NULL);
+        pthread_attr_destroy(&attributes);
+        if (result != 0) break;
+        started++;
+#endif
+    }
+    return started;
+}
+
+/* Queue-full rejection: answer 503 immediately instead of letting the
+   connection hang. A 1 s send timeout keeps a non-reading client from
+   stalling the accept loop. */
+static void reject_connection(socket_t client) {
+#ifdef _WIN32
+    DWORD send_timeout_ms = 1000;
+    setsockopt(client, SOL_SOCKET, SO_SNDTIMEO,
+               (const char *)&send_timeout_ms, sizeof(send_timeout_ms));
+#else
+    struct timeval send_timeout = { 1, 0 };
+    setsockopt(client, SOL_SOCKET, SO_SNDTIMEO,
+               &send_timeout, sizeof(send_timeout));
+#endif
+    (void)send_text_response(client, "503 Service Unavailable",
+                             "Server busy, please retry\n");
+    close_socket(client);
+}
+
+/* Handles one connection end to end and closes it. Runs on a worker
+   thread; `response` is that worker's private buffer. */
+static void handle_client(socket_t client, char *response) {
+    if (set_client_timeouts(client) != 0) {
+        fprintf(stderr, "Unable to set client socket timeouts.\n");
+        close_socket(client);
+        return;
+    }
+
+    char req[MAX_HTTP_REQUEST_SIZE + 1] = {0};
+    size_t request_length = 0;
+    int headers_complete = 0;
+    int request_timed_out = 0;
+    int request_has_nul = 0;
+    time_t request_deadline = time(NULL) + CLIENT_REQUEST_TIMEOUT_SECONDS;
+    while (request_length < MAX_HTTP_REQUEST_SIZE) {
+        time_t now = time(NULL);
+        if (now != (time_t)-1 && now >= request_deadline) {
+            request_timed_out = 1;
+            break;
+        }
+
+        size_t remaining = MAX_HTTP_REQUEST_SIZE - request_length;
+#ifdef _WIN32
+        int received = recv(client, req + request_length, (int)remaining, 0);
+#else
+        ssize_t received = recv(client, req + request_length, remaining, 0);
+#endif
+        if (received < 0) {
+            if (is_interrupted_error()) continue;
+            if (is_receive_timeout_error()) request_timed_out = 1;
+            break;
+        }
+        if (received == 0) break;
+        if (memchr(req + request_length, '\0', (size_t)received)) {
+            request_has_nul = 1;
+            break;
+        }
+        request_length += (size_t)received;
+        req[request_length] = '\0';
+        if (strstr(req, "\r\n\r\n")) {
+            headers_complete = 1;
+            break;
+        }
+    }
+
+    if (request_has_nul) {
+        send_text_response(client, "400 Bad Request", "Bad Request\n");
+        close_socket(client);
+        return;
+    }
+    const char *header_end = strstr(req, "\r\n\r\n");
+    if (header_end &&
+        (size_t)(header_end - req) + 4 < request_length) {
+        send_text_response(client, "400 Bad Request", "Request body not supported\n");
+        close_socket(client);
+        return;
+    }
+    if (!headers_complete) {
+        if (request_length >= MAX_HTTP_REQUEST_SIZE) {
+            send_text_response(client, "413 Content Too Large", "Request too large\n");
+        } else if (request_timed_out) {
+            send_text_response(client, "408 Request Timeout", "Request timed out\n");
+        } else if (request_length > 0) {
+            send_text_response(client, "400 Bad Request", "Bad Request\n");
+        }
+        close_socket(client);
+        return;
+    }
+
+    char method[16];
+    char request_path[4096];
+    if (parse_request_line(req, method, sizeof(method),
+            request_path, sizeof(request_path)) != 0) {
+        send_text_response(client, "400 Bad Request", "Bad Request\n");
+        close_socket(client);
+        return;
+    }
+    if (request_body_status(req) != 0) {
+        send_text_response(client, "400 Bad Request", "Request body not supported\n");
+        close_socket(client);
+        return;
+    }
+    char *query_start = strchr(request_path, '?');
+    if (query_start) {
+        *query_start = '\0';
+        query_start++;
+    }
+
+    if (strcmp(method, "GET") != 0) {
+        send_text_response(client, "405 Method Not Allowed", "Method Not Allowed\n");
+        close_socket(client);
+        return;
+    }
+
+    const char *static_filename = NULL;
+    const char *static_content_type = NULL;
+    if (strcmp(request_path, "/") == 0 || strcmp(request_path, "/index.html") == 0) {
+        static_filename = "index.html";
+        static_content_type = "text/html; charset=utf-8";
+    } else if (strcmp(request_path, "/style.css") == 0) {
+        static_filename = "style.css";
+        static_content_type = "text/css; charset=utf-8";
+    } else if (strcmp(request_path, "/script.js") == 0) {
+        static_filename = "script.js";
+        static_content_type = "text/javascript; charset=utf-8";
+    } else if (strcmp(request_path, "/wasm_loader.js") == 0) {
+        static_filename = "wasm_loader.js";
+        static_content_type = "text/javascript; charset=utf-8";
+    } else if (strcmp(request_path, "/wasm_engine.js") == 0) {
+        static_filename = "wasm_engine.js";
+        static_content_type = "application/javascript; charset=utf-8";
+    } else if (strcmp(request_path, "/wasm_engine.wasm") == 0) {
+        static_filename = "wasm_engine.wasm";
+        static_content_type = "application/wasm";
+    } else if (strcmp(request_path, "/favicon.png") == 0) {
+        static_filename = "favicon.png";
+        static_content_type = "image/png";
+    } else if (strcmp(request_path, "/robots.txt") == 0) {
+        static_filename = "robots.txt";
+        static_content_type = "text/plain; charset=utf-8";
+    } else if (strcmp(request_path, "/sitemap.xml") == 0) {
+        static_filename = "sitemap.xml";
+        static_content_type = "application/xml; charset=utf-8";
+    } else if (strcmp(request_path, "/manifest.webmanifest") == 0) {
+        static_filename = "manifest.webmanifest";
+        static_content_type = "application/manifest+json; charset=utf-8";
+    }
+    if (static_filename) {
+        const char *cache_control = strcmp(static_filename, "index.html") == 0 ||
+                strcmp(static_filename, "robots.txt") == 0 ||
+                strcmp(static_filename, "sitemap.xml") == 0 ||
+                strcmp(static_filename, "manifest.webmanifest") == 0 ||
+                strcmp(static_filename, "wasm_loader.js") == 0 ||
+                strcmp(static_filename, "wasm_engine.js") == 0 ||
+                strcmp(static_filename, "wasm_engine.wasm") == 0
+            ? "no-cache, must-revalidate"
+            : "public, max-age=31536000, immutable";
+        (void)serve_static_file(client, static_filename, static_content_type, cache_control);
+        close_socket(client);
+        return;
+    }
+
+    if (strcmp(request_path, "/health") == 0) {
+        const char *health_body = "{\"status\":\"ok\"}";
+        char health_header[2048];
+        int hlen = snprintf(health_header, sizeof(health_header),
+            "HTTP/1.1 200 OK\r\n"
+            "Content-Type: application/json\r\n"
+            "Content-Length: %zu\r\n"
+            SECURITY_HEADERS
+            "Cache-Control: no-cache, must-revalidate\r\n"
+            "Connection: close\r\n\r\n",
+            strlen(health_body));
+        if (hlen < 0 || (size_t)hlen >= sizeof(health_header) || hlen < 4 ||
+            memcmp(health_header + hlen - 4, "\r\n\r\n", 4) != 0) {
+            fprintf(stderr, "Unable to format health response headers.\n");
+        } else if (send_all(client, health_header, (size_t)hlen) != 0 ||
+                   send_all(client, health_body, strlen(health_body)) != 0) {
+            fprintf(stderr, "Unable to send health response.\n");
+        }
+        close_socket(client);
+        return;
+    }
+
+    const char *query = query_start ? query_start : "";
+    const char *cors_origin = get_allowed_api_origin(req);
+    if (strcmp(request_path, "/sequence") == 0) {
+        (void)handle_sequence_request(client, query, response, RESPONSE_BUFFER_SIZE,
+                                      cors_origin);
+        close_socket(client);
+        return;
+    }
+
+    if (strcmp(request_path, "/plot") != 0) {
+        send_text_response(client, "404 Not Found", "Not Found\n");
+        close_socket(client);
+        return;
+    }
+
+    char expr[MAX_EXPRESSION_LENGTH + 1], xmin_s[32], xmax_s[32], xval_s[32], value_only_s[8];
+    char int_min_s[32], int_max_s[32], a_s[32], b_s[32], angle_s[8];
+    double xmin, xmax, xval, int_min, int_max, parameter_a, parameter_b;
+    if (get_param(query, "expr", expr, sizeof(expr)) < 0 ||
+        get_param(query, "xmin", xmin_s, sizeof(xmin_s)) < 0 ||
+        get_param(query, "xmax", xmax_s, sizeof(xmax_s)) < 0 ||
+        get_param(query, "xval", xval_s, sizeof(xval_s)) < 0 ||
+        get_param(query, "valueOnly", value_only_s, sizeof(value_only_s)) < 0 ||
+        get_param(query, "intMin", int_min_s, sizeof(int_min_s)) < 0 ||
+        get_param(query, "intMax", int_max_s, sizeof(int_max_s)) < 0 ||
+        get_param(query, "a", a_s, sizeof(a_s)) < 0 ||
+        get_param(query, "b", b_s, sizeof(b_s)) < 0 ||
+        get_param(query, "angle", angle_s, sizeof(angle_s)) < 0 ||
+        !expr[0] ||
+        parse_finite_number(xmin_s, -10.0, &xmin) != 0 ||
+        parse_finite_number(xmax_s, 10.0, &xmax) != 0 ||
+        parse_finite_number(xval_s, 0.0, &xval) != 0 ||
+        parse_finite_number(int_min_s, xmin, &int_min) != 0 ||
+        parse_finite_number(int_max_s, xmax, &int_max) != 0 ||
+        parse_finite_number(a_s, 1.0, &parameter_a) != 0 ||
+        parse_finite_number(b_s, 1.0, &parameter_b) != 0 ||
+        (angle_s[0] != '\0' && strcmp(angle_s, "rad") != 0 &&
+         strcmp(angle_s, "deg") != 0) ||
+        xmin >= xmax || !isfinite(xmax - xmin)) {
+        send_text_response(client, "400 Bad Request", "Invalid numeric parameters\n");
+        close_socket(client);
+        return;
+    }
+
+    size_t response_length;
+    if (build_plot_response(response, RESPONSE_BUFFER_SIZE, &response_length,
+            expr, xmin, xmax, xval, int_min, int_max, parameter_a, parameter_b,
+            strcmp(angle_s, "deg") == 0, strcmp(value_only_s, "1") == 0,
+            cors_origin) != 0) {
+        send_text_response(client, "500 Internal Server Error", "Response too large\n");
+    } else {
+        (void)send_all(client, response, response_length);
+    }
+    close_socket(client);
+}
+
 int main(void) {
     int port;
     if (get_server_port(&port) != 0) return 1;
@@ -1140,7 +1529,7 @@ int main(void) {
 #endif
         return 1;
     }
-    if (listen(server_fd, 16) == SOCKET_ERROR) {
+    if (listen(server_fd, 128) == SOCKET_ERROR) {
         fprintf(stderr, "Unable to listen on port %d.\n", port);
         close_socket(server_fd);
 #ifdef _WIN32
@@ -1151,15 +1540,18 @@ int main(void) {
 
     printf("C-Math Plotter listening on http://0.0.0.0:%d\n", port);
     fflush(stdout);
-    char *response = (char *)malloc(RESPONSE_BUFFER_SIZE);
-    if (!response) {
-        fprintf(stderr, "Unable to allocate response buffer.\n");
+    int workers = start_worker_threads();
+    if (workers == 0) {
+        fprintf(stderr, "Unable to start worker threads.\n");
         close_socket(server_fd);
 #ifdef _WIN32
         WSACleanup();
 #endif
         return 1;
     }
+    printf("%d worker threads, queue capacity %d\n",
+           workers, CONNECTION_QUEUE_CAPACITY);
+    fflush(stdout);
 
     while (1) {
         socket_t client = accept(server_fd, NULL, NULL);
@@ -1175,225 +1567,11 @@ int main(void) {
             break;
         }
 
-        if (set_client_timeouts(client) != 0) {
-            fprintf(stderr, "Unable to set client socket timeouts.\n");
-            close_socket(client);
-            continue;
+        if (queue_try_push(client) != 0) {
+            reject_connection(client);
         }
-
-        char req[MAX_HTTP_REQUEST_SIZE + 1] = {0};
-        size_t request_length = 0;
-        int headers_complete = 0;
-        int request_timed_out = 0;
-        int request_has_nul = 0;
-        time_t request_deadline = time(NULL) + CLIENT_REQUEST_TIMEOUT_SECONDS;
-        while (request_length < MAX_HTTP_REQUEST_SIZE) {
-            time_t now = time(NULL);
-            if (now != (time_t)-1 && now >= request_deadline) {
-                request_timed_out = 1;
-                break;
-            }
-
-            size_t remaining = MAX_HTTP_REQUEST_SIZE - request_length;
-#ifdef _WIN32
-            int received = recv(client, req + request_length, (int)remaining, 0);
-#else
-            ssize_t received = recv(client, req + request_length, remaining, 0);
-#endif
-            if (received < 0) {
-                if (is_interrupted_error()) continue;
-                if (is_receive_timeout_error()) request_timed_out = 1;
-                break;
-            }
-            if (received == 0) break;
-            if (memchr(req + request_length, '\0', (size_t)received)) {
-                request_has_nul = 1;
-                break;
-            }
-            request_length += (size_t)received;
-            req[request_length] = '\0';
-            if (strstr(req, "\r\n\r\n")) {
-                headers_complete = 1;
-                break;
-            }
-        }
-
-        if (request_has_nul) {
-            send_text_response(client, "400 Bad Request", "Bad Request\n");
-            close_socket(client);
-            continue;
-        }
-        const char *header_end = strstr(req, "\r\n\r\n");
-        if (header_end &&
-            (size_t)(header_end - req) + 4 < request_length) {
-            send_text_response(client, "400 Bad Request", "Request body not supported\n");
-            close_socket(client);
-            continue;
-        }
-        if (!headers_complete) {
-            if (request_length >= MAX_HTTP_REQUEST_SIZE) {
-                send_text_response(client, "413 Content Too Large", "Request too large\n");
-            } else if (request_timed_out) {
-                send_text_response(client, "408 Request Timeout", "Request timed out\n");
-            } else if (request_length > 0) {
-                send_text_response(client, "400 Bad Request", "Bad Request\n");
-            }
-            close_socket(client);
-            continue;
-        }
-
-        char method[16];
-        char request_path[4096];
-        if (parse_request_line(req, method, sizeof(method),
-                request_path, sizeof(request_path)) != 0) {
-            send_text_response(client, "400 Bad Request", "Bad Request\n");
-            close_socket(client);
-            continue;
-        }
-        if (request_body_status(req) != 0) {
-            send_text_response(client, "400 Bad Request", "Request body not supported\n");
-            close_socket(client);
-            continue;
-        }
-        char *query_start = strchr(request_path, '?');
-        if (query_start) {
-            *query_start = '\0';
-            query_start++;
-        }
-
-        if (strcmp(method, "GET") != 0) {
-            send_text_response(client, "405 Method Not Allowed", "Method Not Allowed\n");
-            close_socket(client);
-            continue;
-        }
-
-        const char *static_filename = NULL;
-        const char *static_content_type = NULL;
-        if (strcmp(request_path, "/") == 0 || strcmp(request_path, "/index.html") == 0) {
-            static_filename = "index.html";
-            static_content_type = "text/html; charset=utf-8";
-        } else if (strcmp(request_path, "/style.css") == 0) {
-            static_filename = "style.css";
-            static_content_type = "text/css; charset=utf-8";
-        } else if (strcmp(request_path, "/script.js") == 0) {
-            static_filename = "script.js";
-            static_content_type = "text/javascript; charset=utf-8";
-        } else if (strcmp(request_path, "/wasm_loader.js") == 0) {
-            static_filename = "wasm_loader.js";
-            static_content_type = "text/javascript; charset=utf-8";
-        } else if (strcmp(request_path, "/wasm_engine.js") == 0) {
-            static_filename = "wasm_engine.js";
-            static_content_type = "application/javascript; charset=utf-8";
-        } else if (strcmp(request_path, "/wasm_engine.wasm") == 0) {
-            static_filename = "wasm_engine.wasm";
-            static_content_type = "application/wasm";
-        } else if (strcmp(request_path, "/favicon.png") == 0) {
-            static_filename = "favicon.png";
-            static_content_type = "image/png";
-        } else if (strcmp(request_path, "/robots.txt") == 0) {
-            static_filename = "robots.txt";
-            static_content_type = "text/plain; charset=utf-8";
-        } else if (strcmp(request_path, "/sitemap.xml") == 0) {
-            static_filename = "sitemap.xml";
-            static_content_type = "application/xml; charset=utf-8";
-        } else if (strcmp(request_path, "/manifest.webmanifest") == 0) {
-            static_filename = "manifest.webmanifest";
-            static_content_type = "application/manifest+json; charset=utf-8";
-        }
-        if (static_filename) {
-            const char *cache_control = strcmp(static_filename, "index.html") == 0 ||
-                    strcmp(static_filename, "robots.txt") == 0 ||
-                    strcmp(static_filename, "sitemap.xml") == 0 ||
-                    strcmp(static_filename, "manifest.webmanifest") == 0 ||
-                    strcmp(static_filename, "wasm_loader.js") == 0 ||
-                    strcmp(static_filename, "wasm_engine.js") == 0 ||
-                    strcmp(static_filename, "wasm_engine.wasm") == 0
-                ? "no-cache, must-revalidate"
-                : "public, max-age=31536000, immutable";
-            (void)serve_static_file(client, static_filename, static_content_type, cache_control);
-            close_socket(client);
-            continue;
-        }
-
-        if (strcmp(request_path, "/health") == 0) {
-            const char *health_body = "{\"status\":\"ok\"}";
-            char health_header[2048];
-            int hlen = snprintf(health_header, sizeof(health_header),
-                "HTTP/1.1 200 OK\r\n"
-                "Content-Type: application/json\r\n"
-                "Content-Length: %zu\r\n"
-                SECURITY_HEADERS
-                "Cache-Control: no-cache, must-revalidate\r\n"
-                "Connection: close\r\n\r\n",
-                strlen(health_body));
-            if (hlen < 0 || (size_t)hlen >= sizeof(health_header) || hlen < 4 ||
-                memcmp(health_header + hlen - 4, "\r\n\r\n", 4) != 0) {
-                fprintf(stderr, "Unable to format health response headers.\n");
-            } else if (send_all(client, health_header, (size_t)hlen) != 0 ||
-                       send_all(client, health_body, strlen(health_body)) != 0) {
-                fprintf(stderr, "Unable to send health response.\n");
-            }
-            close_socket(client);
-            continue;
-        }
-
-        const char *query = query_start ? query_start : "";
-        const char *cors_origin = get_allowed_api_origin(req);
-        if (strcmp(request_path, "/sequence") == 0) {
-            (void)handle_sequence_request(client, query, response, RESPONSE_BUFFER_SIZE,
-                                          cors_origin);
-            close_socket(client);
-            continue;
-        }
-
-        if (strcmp(request_path, "/plot") != 0) {
-            send_text_response(client, "404 Not Found", "Not Found\n");
-            close_socket(client);
-            continue;
-        }
-
-        char expr[MAX_EXPRESSION_LENGTH + 1], xmin_s[32], xmax_s[32], xval_s[32], value_only_s[8];
-        char int_min_s[32], int_max_s[32], a_s[32], b_s[32], angle_s[8];
-        double xmin, xmax, xval, int_min, int_max, parameter_a, parameter_b;
-        if (get_param(query, "expr", expr, sizeof(expr)) < 0 ||
-            get_param(query, "xmin", xmin_s, sizeof(xmin_s)) < 0 ||
-            get_param(query, "xmax", xmax_s, sizeof(xmax_s)) < 0 ||
-            get_param(query, "xval", xval_s, sizeof(xval_s)) < 0 ||
-            get_param(query, "valueOnly", value_only_s, sizeof(value_only_s)) < 0 ||
-            get_param(query, "intMin", int_min_s, sizeof(int_min_s)) < 0 ||
-            get_param(query, "intMax", int_max_s, sizeof(int_max_s)) < 0 ||
-            get_param(query, "a", a_s, sizeof(a_s)) < 0 ||
-            get_param(query, "b", b_s, sizeof(b_s)) < 0 ||
-            get_param(query, "angle", angle_s, sizeof(angle_s)) < 0 ||
-            !expr[0] ||
-            parse_finite_number(xmin_s, -10.0, &xmin) != 0 ||
-            parse_finite_number(xmax_s, 10.0, &xmax) != 0 ||
-            parse_finite_number(xval_s, 0.0, &xval) != 0 ||
-            parse_finite_number(int_min_s, xmin, &int_min) != 0 ||
-            parse_finite_number(int_max_s, xmax, &int_max) != 0 ||
-            parse_finite_number(a_s, 1.0, &parameter_a) != 0 ||
-            parse_finite_number(b_s, 1.0, &parameter_b) != 0 ||
-            (angle_s[0] != '\0' && strcmp(angle_s, "rad") != 0 &&
-             strcmp(angle_s, "deg") != 0) ||
-            xmin >= xmax || !isfinite(xmax - xmin)) {
-            send_text_response(client, "400 Bad Request", "Invalid numeric parameters\n");
-            close_socket(client);
-            continue;
-        }
-
-        size_t response_length;
-        if (build_plot_response(response, RESPONSE_BUFFER_SIZE, &response_length,
-                expr, xmin, xmax, xval, int_min, int_max, parameter_a, parameter_b,
-                strcmp(angle_s, "deg") == 0, strcmp(value_only_s, "1") == 0,
-                cors_origin) != 0) {
-            send_text_response(client, "500 Internal Server Error", "Response too large\n");
-        } else {
-            (void)send_all(client, response, response_length);
-        }
-        close_socket(client);
     }
 
-    free(response);
     close_socket(server_fd);
 #ifdef _WIN32
     WSACleanup();
