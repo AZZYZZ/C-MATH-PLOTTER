@@ -3258,3 +3258,9 @@ button,
         "Times New Roman", serif;
     font-style: italic;
 }
+
+/* Multiplication dot: distinct from the variable x */
+.math-typeset .math-dot {
+    margin: 0 0.22em;
+    font-weight: 700;
+}

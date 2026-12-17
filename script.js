@@ -622,7 +622,7 @@ function renderMathHTML(raw) {
         if (scientific) {
             const exponent = scientific[2].replace("-", "−").replace(/^\+/, "");
             return node(
-                `${escapeMathHtml(scientific[1])}<span class="math-op">×</span>10` +
+                `${escapeMathHtml(scientific[1])}<span class="math-op math-dot">·</span>10` +
                 `<sup class="math-sup">${escapeMathHtml(exponent)}</sup>`,
                 "number"
             );
@@ -687,13 +687,13 @@ function renderMathHTML(raw) {
                     left = node(`${left.html}<span class="math-op">·</span>`);
                     break;
                 }
-                const separator = left.kind === "number" && right.kind === "number"
-                    ? `<span class="math-op">×</span>` : `<span class="math-thin"></span>`;
+                const separator = `<span class="math-op math-dot">·</span>`;
                 left = node(`${left.html}${separator}${right.html}`, "product");
             } else if (startsPrimary(token)) {
                 const right = parseUnary();
                 if (!right) break;
-                left = node(`${left.html}<span class="math-thin"></span>${right.html}`,
+                left = node(
+                    `${left.html}<span class="math-op math-dot">·</span>${right.html}`,
                     "product");
             } else {
                 break;
@@ -1009,7 +1009,7 @@ const TRANSLATIONS = {
         calculationMode: "Mode de calcul",
         language: "Langue",
         expressionAria: "Expression mathématique",
-        expressionPlaceholder: "ex: sin(x) × x",
+        expressionPlaceholder: "ex: sin(x) · x",
         mathKeyboard: "Clavier mathématique",
         gExpressionAria: "Expression g(x)",
         gExpressionPlaceholder: "ex: cos(x) + 1",
@@ -1187,7 +1187,7 @@ const TRANSLATIONS = {
         calculationMode: "Calculation mode",
         language: "Language",
         expressionAria: "Mathematical expression",
-        expressionPlaceholder: "e.g. sin(x) × x",
+        expressionPlaceholder: "e.g. sin(x) · x",
         mathKeyboard: "Math keyboard",
         gExpressionAria: "Expression g(x)",
         gExpressionPlaceholder: "e.g. cos(x) + 1",
