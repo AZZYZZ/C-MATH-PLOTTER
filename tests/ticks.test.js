@@ -14,7 +14,8 @@ const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(section, sandbox);
 const { getTicksForPixels, getIntegerTicksForPixels, minorDivisions,
-    clampLabelBox, stripFadeState } = sandbox;
+    clampLabelBox, stripFadeState, rectsOverlap,
+    chooseLabelSpot } = sandbox;
 
 const isNice = step => {
     const mantissa = step / Math.pow(10, Math.floor(Math.log10(step)));
@@ -103,4 +104,47 @@ test("strip fade only while content hidden sideways", () => {
     assert.equal(stripFadeState(0, 880, 900).right, false);         // no overflow
     assert.equal(stripFadeState(0, 0, 0).left, false);
     assert.equal(stripFadeState(0, 0, 0).right, false);         // hidden strip
+});
+
+test("root callout never covers the right-edge 10 tick label", () => {
+    // Geometry mirroring drawGraph/drawAnalysisLabels for sin(x) on
+    // [-10,10]: root at 9.42 near the right edge, "10" tick pill
+    // clamped inside the canvas below the axis. The callout's
+    // preferred below-axis spot overlaps the tick pill, so placement
+    // must flip above (or nudge) instead of covering the "1".
+    for (const [canvasW, plotLeft, plotRight, fontSize] of [
+        [905, 58, 18, 12],   // fullscreen desktop
+        [375, 48, 14, 11],   // mobile 375px
+        [390, 48, 14, 11]    // mobile 390px
+    ]) {
+        const plotWidth = canvasW - plotLeft - plotRight;
+        const toX = v => plotLeft + (v + 10) / 20 * plotWidth;
+        const axisY = 210;
+        const pillH = fontSize + 5;
+        const tickBox = clampLabelBox(toX(10), axisY + fontSize + 5,
+            24, pillH, canvasW, 423);
+        const tickRect = { ...tickBox, w: 24, h: pillH };
+        const width = 72, height = 16; // "(9.42, 0)" pill approx
+        const px = toX(9.42);
+        const clampX = x => Math.max(plotLeft + 5,
+            Math.min(x, plotLeft + plotWidth - width - 5));
+        const candidates = [];
+        for (const above of [false, true]) { // prefer below (worst case)
+            for (const dx of [0, -width / 2 - 6, width / 2 + 6,
+                              -width - 10, width + 10]) {
+                candidates.push({
+                    x: clampX(px - width / 2 + dx),
+                    y: above ? axisY - height - 12 : axisY + 12
+                });
+            }
+        }
+        const spot = chooseLabelSpot(candidates, width, height, [tickRect]);
+        assert.ok(spot, `no spot at ${canvasW}px`);
+        assert.ok(!rectsOverlap(
+            { x: spot.x, y: spot.y, w: width, h: height }, tickRect, 2),
+            `callout covers 10 at ${canvasW}px: ${JSON.stringify(spot)}`);
+    }
+    // No free candidate -> null (callout skipped, chips still list it)
+    assert.equal(chooseLabelSpot([{ x: 0, y: 0 }], 50, 16,
+        [{ x: 0, y: 0, w: 50, h: 16 }]), null);
 });

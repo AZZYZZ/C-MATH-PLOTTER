@@ -3557,3 +3557,50 @@ button,
         padding: 4px 8px;
     }
 }
+
+/* Math keypad: comfortable touch targets, grouped keys, plot key on
+   its own full-width row. Light, rounded, matching the UI cards. */
+.math-key {
+    min-height: 44px;
+    padding: 8px 4px;
+    font-size: 0.95rem;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.math-key sup {
+    font-size: 0.68em;
+    line-height: 0;
+    vertical-align: super;
+}
+
+.keypad-controls {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.keypad-controls .plot-key {
+    grid-column: 1 / -1;
+    min-height: 44px;
+    font-weight: 600;
+}
+
+@media (max-width: 640px) {
+    .math-keyboard {
+        width: auto;
+        max-width: 100%;
+        gap: 10px;
+    }
+
+    .key-grid {
+        gap: 6px;
+    }
+
+    .math-key {
+        min-height: 46px;
+        font-size: 0.92rem;
+    }
+
+    .function-key {
+        font-size: 0.85rem;
+    }
+}

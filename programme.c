@@ -96,13 +96,14 @@ typedef int socket_t;
    compilateur suit exactement la même grammaire et les mêmes
    comportements limites que l'ancien parseur récursif qui
    ré-analysait la chaîne à chaque évaluation : notation sin^2(x),
-   multiplication implicite, fonctions non supportées (asin, sinh…)
+   multiplication implicite, fonctions non supportées (sinh, cosh…)
    donnant NAN, hexadécimal refusé, limite de profondeur, et tout
    caractère restant après l'expression rend le résultat NAN. */
 typedef enum {
     OP_CONST, OP_X, OP_A, OP_B,
     OP_ADD, OP_SUB, OP_MUL, OP_DIV, OP_POW, OP_POW_SWAP, OP_NEG,
-    OP_SIN, OP_COS, OP_TAN, OP_SQRT, OP_ABS, OP_EXP, OP_LOG10, OP_LN,
+    OP_SIN, OP_COS, OP_TAN, OP_ASIN, OP_ACOS, OP_ATAN,
+    OP_SQRT, OP_ABS, OP_EXP, OP_LOG10, OP_LN,
     OP_DROP
 } RpnOp;
 
@@ -171,7 +172,9 @@ int starts_primary(const char **p) {
         isdigit((unsigned char)**p)) return 1;
     if (**p == '.' && isdigit((unsigned char)(*p)[1])) return 1;
     return starts_with_ci(*p, "sin") || starts_with_ci(*p, "cos") ||
-           starts_with_ci(*p, "tan") || starts_with_ci(*p, "sqrt") ||
+           starts_with_ci(*p, "tan") || starts_with_ci(*p, "asin") ||
+           starts_with_ci(*p, "acos") || starts_with_ci(*p, "atan") ||
+           starts_with_ci(*p, "sqrt") ||
            starts_with_ci(*p, "abs") || starts_with_ci(*p, "exp") ||
            starts_with_ci(*p, "log") || starts_with_ci(*p, "ln") ||
            starts_with_ci(*p, "pi");
@@ -235,11 +238,11 @@ void compile_primary(const char **p, CompileContext *context) {
     }
 
     /* Unsupported function names must not be silently misparsed, e.g.
-       asin(x) as a*sin(x) or sinh(x) as sin(h*x). Consume the name and
+       sinh(x) as sin(h*x) or floor(x) as f*l*o*o*r(x). Consume the name and
        emit NAN so the whole expression is reported as undefined. */
     {
         static const char *const unsupported[] = {
-            "asin", "acos", "atan", "sinh", "cosh", "tanh",
+            "sinh", "cosh", "tanh",
             "floor", "ceil", "round", "sign", "min", "max"
         };
         for (size_t i = 0; i < sizeof(unsupported) / sizeof(unsupported[0]); i++) {
@@ -253,6 +256,9 @@ void compile_primary(const char **p, CompileContext *context) {
     if (starts_with_ci(*p, "sin"))  { *p += 3; compile_function(p, context, OP_SIN); return; }
     if (starts_with_ci(*p, "cos"))  { *p += 3; compile_function(p, context, OP_COS); return; }
     if (starts_with_ci(*p, "tan"))  { *p += 3; compile_function(p, context, OP_TAN); return; }
+    if (starts_with_ci(*p, "asin")) { *p += 4; compile_function(p, context, OP_ASIN); return; }
+    if (starts_with_ci(*p, "acos")) { *p += 4; compile_function(p, context, OP_ACOS); return; }
+    if (starts_with_ci(*p, "atan")) { *p += 4; compile_function(p, context, OP_ATAN); return; }
     if (starts_with_ci(*p, "sqrt")) { *p += 4; compile_function(p, context, OP_SQRT); return; }
     if (starts_with_ci(*p, "abs"))  { *p += 3; compile_function(p, context, OP_ABS); return; }
     if (starts_with_ci(*p, "exp"))  { *p += 3; compile_function(p, context, OP_EXP); return; }
@@ -388,6 +394,21 @@ static double eval_compiled(const CompiledExpr *prog, double x, double a, double
             case OP_TAN: {
                 double v = stack[sp - 1];
                 stack[sp - 1] = tan(prog->angle_degrees ? v * PI_VAL / 180.0 : v);
+                break;
+            }
+            case OP_ASIN: {
+                double v = asin(stack[sp - 1]);
+                stack[sp - 1] = prog->angle_degrees ? v * 180.0 / PI_VAL : v;
+                break;
+            }
+            case OP_ACOS: {
+                double v = acos(stack[sp - 1]);
+                stack[sp - 1] = prog->angle_degrees ? v * 180.0 / PI_VAL : v;
+                break;
+            }
+            case OP_ATAN: {
+                double v = atan(stack[sp - 1]);
+                stack[sp - 1] = prog->angle_degrees ? v * 180.0 / PI_VAL : v;
                 break;
             }
             case OP_SQRT: stack[sp - 1] = sqrt(stack[sp - 1]); break;

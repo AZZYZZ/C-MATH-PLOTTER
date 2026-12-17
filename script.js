@@ -231,6 +231,7 @@ const GUIDE_EN_HTML = `
             <ul class="guide-manual-list">
                 <li><code>sin(x)</code>, <code>cos(x)</code>, <code>tan(x)</code>: trigonometric functions; units depend on RAD/DEG mode.</li>
                 <li>Function powers: <code>sin^2(x)</code> means <code>(sin(x))^2</code> (same for <code>cos^3(x)</code>, <code>ln^2(x)</code>). A negative exponent is a power: <code>tan^-1(x)</code> is <code>1/tan(x)</code>, not arctangent.</li>
+                <li><code>asin(x)</code>, <code>acos(x)</code>, <code>atan(x)</code>: inverse trigonometric functions (arcsin, arccos, arctan); the result follows the RAD/DEG mode. Use <code>atan(x)</code> for arctangent, since <code>tan^-1(x)</code> means <code>1/tan(x)</code>.</li>
                 <li><code>sqrt(x)</code>: real square root, defined for <code>x >= 0</code>.</li>
                 <li><code>abs(x)</code>: absolute value, defined for every real number.</li>
                 <li><code>ln(x)</code>: natural logarithm, defined for <code>x > 0</code>.</li>
@@ -298,7 +299,7 @@ const GUIDE_EN_HTML = `
         <li><strong>Fullscreen:</strong> enlarges the graph area. Use the button again or press <kbd>Escape</kbd> to exit.</li>
         <li><strong>Display:</strong> show or hide the grid and integral-area shading with the corresponding options.</li>
         <li><strong>Export:</strong> <strong>Export PNG</strong> downloads a graph image, <strong>Export CSV</strong> downloads sampled data, and <strong>Share link</strong> creates a URL containing the view settings.</li>
-        <li><strong>Math keyboard:</strong> open <strong>Keyboard</strong> to insert operators and functions at the cursor. For <code>sin()</code>, the cursor is placed inside parentheses; <kbd>⌫</kbd> deletes and <kbd>C</kbd> clears the active expression.</li>
+        <li><strong>Math keyboard:</strong> open <strong>Keyboard</strong> to insert operators and functions at the cursor. Function keys place the cursor inside parentheses, <kbd>÷</kbd> builds a fraction (type the numerator, press <kbd>→</kbd>, then the denominator), <kbd>←</kbd>/<kbd>→</kbd> move the cursor, <kbd>⌫</kbd> deletes and <kbd>C</kbd> clears the active expression.</li>
     </ul>
 </section>
 <section class="guide-section guide-manual-section">
@@ -380,7 +381,7 @@ function convertNestedNotation(expression) {
 // never an inverse function (tan^-1(x) is 1/tan(x), not atan(x)).
 // The argument may be a parenthesized group or a single token (x, pi, 2).
 function expandFunctionPowers(expression) {
-    const pattern = /(?<![A-Za-z_])(sin|cos|tan|sqrt|abs|exp|log|ln)\s*\^\s*(\([^()]*\)|[+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*/gi;
+    const pattern = /(?<![A-Za-z_])(asin|acos|atan|sin|cos|tan|sqrt|abs|exp|log|ln)\s*\^\s*(\([^()]*\)|[+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*/gi;
     let result = "";
     let cursor = 0;
     let match;
@@ -1013,6 +1014,24 @@ function renderMathHTML(raw, annotate = false) {
 // MATH TYPESET END
 
 
+// Next plain caret offset for ArrowLeft/ArrowRight. Skips the
+// structural ")/(" between a fraction's numerator and denominator in
+// one press, and ArrowRight exits a bare/parenthesized exponent
+// (Desmos behavior) instead of stepping through its closing paren.
+function mathEditorNextCaret(value, caret, direction) {
+    if (direction > 0) {
+        if (value.slice(caret, caret + 3) === ")/(") return caret + 3;
+        const exponent = mathEditorExponentAt(value, caret);
+        if (exponent && caret >= exponent.contentStart &&
+            caret < exponent.end && exponent.end > caret) {
+            return exponent.end;
+        }
+        return Math.min(value.length, caret + 1);
+    }
+    if (value.slice(caret - 3, caret) === ")/(") return caret - 3;
+    return Math.max(0, caret - 1);
+}
+
 // MATH EDITOR START
 // Typeset expression editor (Desmos-style): the field itself shows real
 // mathematics while typing. Typing ^ moves into a raised exponent box
@@ -1454,7 +1473,8 @@ function setupMathEditor(element) {
                 event.preventDefault();
                 const target = event.shiftKey
                     ? Math.max(0, state.focus - 1)
-                    : (start !== end ? start : Math.max(0, start - 1));
+                    : (start !== end ? start
+                        : mathEditorNextCaret(state.value, start, -1));
                 if (event.shiftKey) {
                     state.focus = target;
                     mathEditorSyncDomSelection(state);
@@ -1473,15 +1493,7 @@ function setupMathEditor(element) {
                 } else if (start !== end) {
                     mathEditorSetSelection(state, end, end);
                 } else {
-                    // Inside an exponent, ArrowRight exits it (Desmos).
-                    const exponent = mathEditorExponentAt(state.value, start);
-                    target = exponent && start >= exponent.contentStart &&
-                            start < exponent.end
-                        ? exponent.end
-                        : Math.min(state.value.length, start + 1);
-                    if (target <= start) {
-                        target = Math.min(state.value.length, start + 1);
-                    }
+                    target = mathEditorNextCaret(state.value, start, 1);
                     mathEditorSetSelection(state, target, target);
                 }
                 break;
@@ -1713,7 +1725,12 @@ const TRANSLATIONS = {
         quickExamples: "Exemples rapides",
         variablesConstants: "Variables & constantes",
         operators: "Opérateurs",
+        powersRoots: "Puissances & racines",
         functions: "Fonctions",
+        fractionKey: "Fraction",
+        cursorLeft: "Curseur à gauche",
+        cursorRight: "Curseur à droite",
+        clearExpression: "Effacer l'expression",
         plotKey: "= Tracer",
         graph: "Graphe",
         tangentAtX0: "Tangente en x₀",
@@ -1902,7 +1919,12 @@ const TRANSLATIONS = {
         quickExamples: "Quick examples",
         variablesConstants: "Variables & constants",
         operators: "Operators",
+        powersRoots: "Powers & roots",
         functions: "Functions",
+        fractionKey: "Fraction",
+        cursorLeft: "Move cursor left",
+        cursorRight: "Move cursor right",
+        clearExpression: "Clear expression",
         plotKey: "= Plot",
         graph: "Graph",
         tangentAtX0: "Tangent at x₀",
@@ -3956,6 +3978,24 @@ function stripFadeState(scrollLeft, scrollWidth, clientWidth) {
         right: scrollLeft < maxScroll - 4
     };
 }
+// Rectangle overlap with a clearance pad, for label placement.
+function rectsOverlap(a, b, pad = 0) {
+    return a.x < b.x + b.w + pad && a.x + a.w + pad > b.x &&
+        a.y < b.y + b.h + pad && a.y + a.h + pad > b.y;
+}
+
+// First candidate spot (in preference order) that collides with no
+// already-placed label rect — tick labels included, so an analysis
+// callout can never cover a tick label like the right-edge "10".
+function chooseLabelSpot(candidates, width, height, placed, pad = 2) {
+    for (const candidate of candidates) {
+        const rect = { x: candidate.x, y: candidate.y, w: width, h: height };
+        if (!placed.some(other => rectsOverlap(rect, other, pad))) {
+            return candidate;
+        }
+    }
+    return null;
+}
 // TICKS END
 
 function getValidYValues(points) {
@@ -4539,7 +4579,7 @@ function drawExtremaMarkers(extrema, toX, toY, plotWidth, plotHeight) {
 
 // Coordinate labels with simple overlap avoidance; capped so dense
 // functions (sin over a wide view) stay readable.
-function drawAnalysisLabels(items, toX, toY, xAxisY, plotWidth, plotHeight) {
+function drawAnalysisLabels(items, toX, toY, xAxisY, plotWidth, plotHeight, avoidRects = []) {
     if (!items.length) return;
     const colors = {
         root: canvasPalette.green,
@@ -4554,7 +4594,9 @@ function drawAnalysisLabels(items, toX, toY, xAxisY, plotWidth, plotHeight) {
     const dense = items.length > 10 || plotWidth < 640;
     ctx.font = `600 ${dense ? 10 : 11}px "JetBrains Mono", ui-monospace, monospace`;
     ctx.textBaseline = "middle";
-    const placed = [];
+    // Tick-label pills are placed first: callouts flip side, nudge
+    // sideways, or are skipped rather than covering a tick label.
+    const placed = [...avoidRects];
     const cap = analysisLabelCap(items.length, plotWidth);
     let drawn = 0;
     let rootIndex = 0;
@@ -4581,13 +4623,17 @@ function drawAnalysisLabels(items, toX, toY, xAxisY, plotWidth, plotHeight) {
             Math.min(x, plotBounds.left + plotWidth - width - 5));
         const clampY = y => Math.max(plotBounds.top + 5,
             Math.min(y, plotBounds.top + plotHeight - height - 5));
-        const candidates = [preferAbove, !preferAbove].map(above => ({
-            x: clampX(px - width / 2),
-            y: clampY(above ? py - height - 12 : py + 12)
-        }));
-        const spot = candidates.find(({ x, y }) => !placed.some(rect =>
-            x < rect.x + rect.w + 2 && x + width + 2 > rect.x &&
-            y < rect.y + rect.h + 2 && y + height + 2 > rect.y));
+        const candidates = [];
+        for (const above of [preferAbove, !preferAbove]) {
+            for (const dx of [0, -width / 2 - 6, width / 2 + 6,
+                              -width - 10, width + 10]) {
+                candidates.push({
+                    x: clampX(px - width / 2 + dx),
+                    y: clampY(above ? py - height - 12 : py + 12)
+                });
+            }
+        }
+        const spot = chooseLabelSpot(candidates, width, height, placed);
         if (!spot) continue;
         const { x: lx, y: ly } = spot;
         placed.push({ x: lx, y: ly, w: width, h: height });
@@ -4839,6 +4885,7 @@ function drawTickLabels({ xTicks, yTicks, toX, toY, xAxisY, yAxisX,
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const pillH = fontSize + 5;
+    const rects = [];
     const drawLabel = (text, cx, cy) => {
         const measured = ctx.measureText(text);
         const textW = Math.max(measured.width,
@@ -4856,6 +4903,7 @@ function drawTickLabels({ xTicks, yTicks, toX, toY, xAxisY, yAxisX,
         ctx.fill();
         ctx.fillStyle = canvasPalette.muted;
         ctx.fillText(text, x + pillW / 2, y + pillH / 2 + 0.5);
+        rects.push({ x, y, w: pillW, h: pillH });
     };
     const formatTick = tick => Number(tick.toPrecision(5)).toString();
 
@@ -4884,6 +4932,7 @@ function drawTickLabels({ xTicks, yTicks, toX, toY, xAxisY, yAxisX,
             xAxisY + 5 + pillH / 2);
     }
     ctx.restore();
+    return rects;
 }
 
 function drawSequenceGraph() {
@@ -5174,7 +5223,7 @@ function drawGraph() {
     if (extrema.length) {
         drawExtremaMarkers(extrema, toX, toY, plotWidth, plotHeight);
     }
-    drawTickLabels({
+    const tickLabelRects = drawTickLabels({
         xTicks, yTicks, toX, toY, xAxisY, yAxisX, width, height,
         plotWidth, plotHeight, fontSize: tickLayout.fontSize,
         originVisible: view.xmin <= 0 && view.xmax >= 0 &&
@@ -5186,7 +5235,7 @@ function drawGraph() {
             ...extrema.map(point => ({ ...point, type: point.kind })),
             ...intersections.map(point => ({ ...point, type: "intersection" }))
         ],
-        toX, toY, xAxisY, plotWidth, plotHeight
+        toX, toY, xAxisY, plotWidth, plotHeight, tickLabelRects
     );
 
     if (hoverPoint && Number.isFinite(hoverPoint.x) &&
@@ -5938,15 +5987,166 @@ function focusExpression(input = activeInput, restoreSelection = false) {
     }
 }
 
-function insertAtExpressionSelection(text, caretOffset = text.length) {
+// KEYPAD START
+// Pure insert plans for the math keypad: each returns the plain
+// syntax to insert, where the caret lands inside it, and optionally
+// the range it replaces. Plain syntax stays the source of truth
+// (sin(), sqrt(), abs(), (x+1)/(x-1)); the editor typesets it.
+const KEYPAD_TEMPLATES = {
+    sin: { text: "sin()", caret: 4 },
+    cos: { text: "cos()", caret: 4 },
+    tan: { text: "tan()", caret: 4 },
+    asin: { text: "asin()", caret: 5 },
+    acos: { text: "acos()", caret: 5 },
+    atan: { text: "atan()", caret: 5 },
+    ln: { text: "ln()", caret: 3 },
+    log: { text: "log()", caret: 4 },
+    exp: { text: "exp()", caret: 4 },
+    sqrt: { text: "sqrt()", caret: 5 },
+    abs: { text: "abs()", caret: 4 },
+    ePow: { text: "e^()", caret: 3 }
+};
+
+// Start of the term ending at caret (for wrapping it as a fraction
+// numerator): scan back over balanced parentheses, stopping before
+// a top-level + or - (a unary sign belongs to the term).
+function keypadTermStart(value, caret) {
+    let depth = 0;
+    for (let i = caret - 1; i >= 0; i--) {
+        const ch = value[i];
+        if (ch === ")") depth++;
+        else if (ch === "(") {
+            if (depth === 0) return i + 1;
+            depth--;
+        } else if (depth === 0 && "+-=<>,".includes(ch)) {
+            const unary = (ch === "+" || ch === "-") &&
+                (i === 0 || "+-*/^(".includes(value[i - 1]));
+            if (!unary) return i + 1;
+        }
+    }
+    return 0;
+}
+
+function keypadEndsWithOperand(value, caret) {
+    let i = caret - 1;
+    while (i >= 0 && value[i] === " ") i--;
+    return i >= 0 && /[0-9A-Za-z_π²)|]/.test(value[i]);
+}
+
+// ÷ key: build a stacked fraction. A selection or the term before
+// the caret becomes the numerator and the caret lands in the empty
+// denominator; with nothing before the caret, an empty fraction is
+// inserted and the caret lands in the numerator. ArrowRight (or the
+// keypad → key) jumps numerator -> denominator in one press.
+function keypadFractionPlan(value, start, end) {
+    if (start !== end) {
+        const text = `(${value.slice(start, end)})/()`;
+        return { text, caretOffset: text.length - 1,
+            replaceStart: start, replaceEnd: end };
+    }
+    if (keypadEndsWithOperand(value, start)) {
+        // Inside a bare exponent (x^2 with caret in the 2), keep the
+        // fraction inside the exponent: x^((2)/()).
+        const exponent = typeof mathEditorExponentAt === "function"
+            ? mathEditorExponentAt(value, start) : null;
+        if (exponent && !exponent.parenthesized &&
+            start > exponent.contentStart && start <= exponent.end) {
+            const inner = value.slice(exponent.contentStart, exponent.end);
+            const text = `^((${inner})/())`;
+            return { text, caretOffset: text.length - 2,
+                replaceStart: exponent.start, replaceEnd: exponent.end };
+        }
+        const termStart = keypadTermStart(value, start);
+        const text = `(${value.slice(termStart, start)})/()`;
+        return { text, caretOffset: text.length - 1,
+            replaceStart: termStart, replaceEnd: start };
+    }
+    return { text: "()/()", caretOffset: 1,
+        replaceStart: start, replaceEnd: end };
+}
+
+// x² / x^y keys: apply to the selection or the operand before the
+// caret; with neither, start from the variable (x², x^□).
+function keypadPowerPlan(value, start, end, kind, variable = "x") {
+    const suffix = kind === "square" ? "^2" : "^()";
+    if (start !== end) {
+        const text = `(${value.slice(start, end)})${suffix}`;
+        return { text,
+            caretOffset: kind === "square" ? text.length : text.length - 1,
+            replaceStart: start, replaceEnd: end };
+    }
+    if (keypadEndsWithOperand(value, start)) {
+        return { text: suffix,
+            caretOffset: kind === "square" ? 2 : 2,
+            replaceStart: start, replaceEnd: end };
+    }
+    const text = `${variable}${suffix}`;
+    return { text,
+        caretOffset: kind === "square" ? text.length : text.length - 1,
+        replaceStart: start, replaceEnd: end };
+}
+
+// ⌫ key: like keyboard backspace, plus whole-template removal —
+// backspacing inside an empty sin()/sqrt()/abs()… or ^() or ()/()
+// removes the template instead of leaving "sin" or stray parens,
+// and backspacing over "(" pair-deletes its matching ")".
+function keypadBackspacePlan(value, start, end) {
+    if (start !== end) {
+        return { value: value.slice(0, start) + value.slice(end),
+            caret: start };
+    }
+    if (start === 0) return null;
+    const before = value.slice(0, start);
+    const template = before.match(
+        /(?:asin|acos|atan|sin|cos|tan|sqrt|abs|exp|ln|log)\($/);
+    if (template && value[start] === ")") {
+        const from = start - template[0].length;
+        return { value: value.slice(0, from) + value.slice(start + 1),
+            caret: from };
+    }
+    if (before.endsWith("^(") && value[start] === ")") {
+        return { value: value.slice(0, start - 2) + value.slice(start + 1),
+            caret: start - 2 };
+    }
+    if (before.endsWith("(") && value.slice(start) === ")/()") {
+        return { value: value.slice(0, start - 1) + value.slice(start + 4),
+            caret: start - 1 };
+    }
+    if (before.endsWith("()/(") && value[start] === ")") {
+        return { value: value.slice(0, start - 4) + value.slice(start + 1),
+            caret: start - 4 };
+    }
+    if (value[start - 1] === "(") {
+        let depth = 1;
+        let close = start;
+        while (close < value.length && depth > 0) {
+            if (value[close] === "(") depth++;
+            else if (value[close] === ")") depth--;
+            close++;
+        }
+        if (depth === 0) {
+            return {
+                value: value.slice(0, start - 1) +
+                    value.slice(start, close - 1) + value.slice(close),
+                caret: start - 1
+            };
+        }
+    }
+    return { value: value.slice(0, start - 1) + value.slice(start),
+        caret: start - 1 };
+}
+// KEYPAD END
+
+function insertAtExpressionSelection(text, caretOffset = text.length,
+                                     replaceRange = null) {
     const input = activeInput;
     const savedSelection = savedSelections.get(input) || {
         start: input.value.length,
         end: input.value.length
     };
-    const selection = document.activeElement === input
+    const selection = replaceRange || (document.activeElement === input
         ? { start: input.selectionStart, end: input.selectionEnd }
-        : savedSelection;
+        : savedSelection);
     const start = Math.max(0, Math.min(selection.start, input.value.length));
     const end = Math.max(start, Math.min(selection.end, input.value.length));
     if (input.maxLength > 0 &&
@@ -5965,23 +6165,45 @@ function insertAtExpressionSelection(text, caretOffset = text.length) {
     rememberExpressionSelection(input);
 }
 
-function backspaceExpression() {
-    const input = activeInput;
+function activeExpressionSelection(input = activeInput) {
     const savedSelection = savedSelections.get(input) || {
         start: input.value.length,
         end: input.value.length
     };
-    const selection = document.activeElement === input
+    return document.activeElement === input
         ? { start: input.selectionStart, end: input.selectionEnd }
         : savedSelection;
-    let { start, end } = selection;
-    if (start === end && start > 0) start--;
-    if (start !== end) {
-        input.setRangeText("", start, end, "start");
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-    }
+}
+
+function applyKeypadPlan(plan) {
+    insertAtExpressionSelection(plan.text, plan.caretOffset,
+        { start: plan.replaceStart, end: plan.replaceEnd });
+}
+
+function moveExpressionCaret(direction) {
+    const input = activeInput;
+    const { start, end } = activeExpressionSelection(input);
+    const target = start !== end
+        ? (direction < 0 ? start : end)
+        : mathEditorNextCaret(input.value, start, direction);
     focusExpression(input);
-    input.setSelectionRange(start, start);
+    input.setSelectionRange(target, target);
+    rememberExpressionSelection(input);
+}
+
+function backspaceExpression() {
+    const input = activeInput;
+    const { start, end } = activeExpressionSelection(input);
+    const plan = keypadBackspacePlan(input.value, start, end);
+    if (plan) {
+        input.setRangeText(plan.value, 0, input.value.length, "start");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        focusExpression(input);
+        input.setSelectionRange(plan.caret, plan.caret);
+    } else {
+        focusExpression(input);
+        input.setSelectionRange(start, start);
+    }
     rememberExpressionSelection(input);
 }
 
@@ -6417,10 +6639,26 @@ function toggleMathKeyboard(input) {
 keypadToggle.addEventListener("click", () => toggleMathKeyboard(exprInput));
 sequenceKeypadToggle.addEventListener("click", () => toggleMathKeyboard(sequenceExprInput));
 mathKeyboard.querySelectorAll("button").forEach(button => {
+    // Keep focus (and the caret) in the expression field on tap:
+    // pointerdown preventDefault stops the focus steal on touch and
+    // mouse alike, while the click still fires.
+    button.addEventListener("pointerdown", event => event.preventDefault());
     button.addEventListener("mousedown", event => event.preventDefault());
     button.addEventListener("click", () => {
         const action = button.dataset.keyAction;
-        if (action === "backspace") {
+        if (action === "fraction" || action === "square" ||
+            action === "power") {
+            const { start, end } = activeExpressionSelection();
+            const variable = workspaceMode === "sequence"
+                ? sequenceType === "recursive" ? "u" : "n"
+                : "x";
+            applyKeypadPlan(action === "fraction"
+                ? keypadFractionPlan(activeInput.value, start, end)
+                : keypadPowerPlan(activeInput.value, start, end,
+                    action, variable));
+        } else if (action === "left" || action === "right") {
+            moveExpressionCaret(action === "left" ? -1 : 1);
+        } else if (action === "backspace") {
             backspaceExpression();
         } else if (action === "clear") {
             const input = activeInput;

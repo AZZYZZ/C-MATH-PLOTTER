@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
-    <link rel="stylesheet" href="style.css?v=69">
+    <link rel="stylesheet" href="style.css?v=70">
     <noscript><style>html:not(.i18n-ready) body{visibility:visible;animation:none}</style></noscript>
     <script type="application/ld+json">
     {
@@ -150,6 +150,7 @@
                                 <ul class="guide-manual-list">
                                     <li><code>sin(x)</code>, <code>cos(x)</code>, <code>tan(x)</code> : fonctions trigonométriques; leur unité dépend du mode RAD/DEG.</li>
                                     <li>Puissance de fonction : <code>sin^2(x)</code> signifie <code>(sin(x))^2</code> (idem <code>cos^3(x)</code>, <code>ln^2(x)</code>). Un exposant négatif est une puissance : <code>tan^-1(x)</code> vaut <code>1/tan(x)</code>, pas l'arctangente.</li>
+                                    <li><code>asin(x)</code>, <code>acos(x)</code>, <code>atan(x)</code> : fonctions trigonométriques inverses (arcsin, arccos, arctan); le résultat suit le mode RAD/DEG. Pour l'arctangente, utilisez <code>atan(x)</code>, car <code>tan^-1(x)</code> vaut <code>1/tan(x)</code>.</li>
                                     <li><code>sqrt(x)</code> : racine carrée réelle, définie pour <code>x >= 0</code>.</li>
                                     <li><code>abs(x)</code> : valeur absolue, définie pour tout réel.</li>
                                     <li><code>ln(x)</code> : logarithme naturel, défini pour <code>x > 0</code>.</li>
@@ -902,7 +903,7 @@
                         <div class="key-grid key-grid-three">
                             <button type="button" class="math-key" data-insert-variable>x</button>
                             <button type="button" class="math-key" data-insert="π">π</button>
-                            <button type="button" class="math-key" data-insert="e^(" data-caret="3">eˣ</button>
+                            <button type="button" class="math-key" data-insert="e">e</button>
                         </div>
                     </div>
                     <div class="key-group">
@@ -911,12 +912,20 @@
                             <button type="button" class="math-key" data-insert="+">+</button>
                             <button type="button" class="math-key" data-insert="-">−</button>
                             <button type="button" class="math-key" data-insert="×">×</button>
-                            <button type="button" class="math-key" data-insert="÷">÷</button>
-                            <button type="button" class="math-key" data-insert="²">x²</button>
-                            <button type="button" class="math-key" data-insert="^">xⁿ</button>
+                            <button type="button" class="math-key" data-key-action="fraction"
+                                    aria-label="Fraction" data-i18n-aria-label="fractionKey">÷</button>
                             <button type="button" class="math-key" data-insert="(">(</button>
                             <button type="button" class="math-key" data-insert=")">)</button>
                             <button type="button" class="math-key" data-insert=".">.</button>
+                        </div>
+                    </div>
+                    <div class="key-group">
+                        <span class="key-group-title" data-i18n="powersRoots">Puissances & racines</span>
+                        <div class="key-grid">
+                            <button type="button" class="math-key" data-key-action="square">x²</button>
+                            <button type="button" class="math-key" data-key-action="power">x<sup>y</sup></button>
+                            <button type="button" class="math-key" data-insert="sqrt()" data-caret="5">√x</button>
+                            <button type="button" class="math-key" data-insert="abs()" data-caret="4">|x|</button>
                         </div>
                     </div>
                     <div class="key-group">
@@ -925,17 +934,24 @@
                             <button type="button" class="math-key function-key" data-insert="sin()" data-caret="4">sin</button>
                             <button type="button" class="math-key function-key" data-insert="cos()" data-caret="4">cos</button>
                             <button type="button" class="math-key function-key" data-insert="tan()" data-caret="4">tan</button>
-                            <button type="button" class="math-key function-key" data-insert="√(" data-caret="2">√</button>
-                            <button type="button" class="math-key function-key" data-insert="|">|x|</button>
+                            <button type="button" class="math-key function-key" data-insert="e^()" data-caret="3">e<sup>x</sup></button>
                             <button type="button" class="math-key function-key" data-insert="ln()" data-caret="3">ln</button>
                             <button type="button" class="math-key function-key" data-insert="log()" data-caret="4">log</button>
-                            <button type="button" class="math-key function-key" data-insert="e^(" data-caret="3">e^x</button>
+                            <button type="button" class="math-key function-key" data-insert="exp()" data-caret="4">exp</button>
+                            <button type="button" class="math-key function-key" data-insert="asin()" data-caret="5" aria-label="asin">arcsin</button>
+                            <button type="button" class="math-key function-key" data-insert="acos()" data-caret="5" aria-label="acos">arccos</button>
+                            <button type="button" class="math-key function-key" data-insert="atan()" data-caret="5" aria-label="atan">arctan</button>
                         </div>
                     </div>
                     <div class="key-grid keypad-controls">
+                        <button type="button" class="math-key utility-key" data-key-action="left"
+                                aria-label="Curseur à gauche" data-i18n-aria-label="cursorLeft">←</button>
+                        <button type="button" class="math-key utility-key" data-key-action="right"
+                                aria-label="Curseur à droite" data-i18n-aria-label="cursorRight">→</button>
                         <button type="button" class="math-key utility-key" data-key-action="backspace"
                                 aria-label="Retour arrière" data-i18n-aria-label="backspace">⌫</button>
-                        <button type="button" class="math-key utility-key" data-key-action="clear">C</button>
+                        <button type="button" class="math-key utility-key" data-key-action="clear"
+                                aria-label="Effacer l'expression" data-i18n-aria-label="clearExpression">C</button>
                         <button type="button" class="math-key plot-key" data-key-action="plot"
                                 data-i18n="plotKey">= Tracer</button>
                     </div>
@@ -1121,6 +1137,6 @@
        
     </div>
     <script src="wasm_loader.js?v=1" defer></script>
-    <script src="script.js?v=59" defer></script>
+    <script src="script.js?v=60" defer></script>
 </body>
 </html>
