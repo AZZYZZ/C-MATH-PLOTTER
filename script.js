@@ -3220,12 +3220,40 @@ function zoomByFactor(factor) {
     zoomTimer = setTimeout(fetchAndPlot, 120);
 }
 
+// Render stays the API fallback when the frontend is served from
+// Cloudflare Pages (or a future custom domain). On Render itself the
+// API is same-origin; local preview talks to the local C server.
+const API_FALLBACK_ORIGIN = "https://c-math-plotter.onrender.com";
+const API_FETCH_TIMEOUT_MS = 20000;
+const WASM_READY_WAIT_MS = 2000;
+
 function getApiBaseUrl() {
+    const hostname = window.location.hostname.toLowerCase();
     const localHosts = ["localhost", "127.0.0.1", "::1", "[::1]"];
-    const isLiveServer = localHosts.includes(window.location.hostname) &&
+    const isLiveServer = localHosts.includes(hostname) &&
         ["5500", "5501"].includes(window.location.port);
     const localPreview = window.location.protocol === "file:" || isLiveServer;
-    return localPreview ? "http://localhost:8080" : "";
+    if (localPreview) return "http://localhost:8080";
+    if (localHosts.includes(hostname) || hostname.endsWith(".onrender.com")) {
+        return "";
+    }
+    return API_FALLBACK_ORIGIN;
+}
+
+async function fetchWithTimeout(url, timeoutMs = API_FETCH_TIMEOUT_MS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        return await fetch(url, { signal: controller.signal });
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function invalidInputError(message) {
+    const error = new TypeError(message);
+    error.invalidInput = true;
+    return error;
 }
 
 function makeRequestUrl(xmin, xmax, xval, valueOnly = false, expression = exprInput.value.trim()) {
@@ -3251,6 +3279,7 @@ function makeRequestUrl(xmin, xmax, xval, valueOnly = false, expression = exprIn
 
 const MathEngine = {
     mode: "server",
+    wasmSettled: false,
     module: null,
     evalPoint: null,
     evalPointParams: null,
@@ -3262,8 +3291,12 @@ const MathEngine = {
 
     initialize() {
         if (!window.mathWasmReady ||
-            typeof window.mathWasmReady.then !== "function") return;
+            typeof window.mathWasmReady.then !== "function") {
+            this.wasmSettled = true;
+            return;
+        }
         window.mathWasmReady.then(module => {
+            this.wasmSettled = true;
             if (!module) return;
             try {
                 if (typeof module._wasm_eval_point !== "function" ||
@@ -3295,11 +3328,13 @@ const MathEngine = {
                 this.disable(error);
             }
         }).catch(error => {
+            this.wasmSettled = true;
             this.disable(error);
         });
     },
 
     disable(error) {
+        this.wasmSettled = true;
         if (error) console.error("C-WASM engine failed; falling back to the C server.", error);
         this.releaseBuffers();
         this.module = null;
@@ -3378,10 +3413,33 @@ const MathEngine = {
         });
     },
 
-    runWithFallback(wasmTask, serverTask) {
+    async waitForWasm() {
+        if (this.mode === "wasm" || this.wasmSettled ||
+            !window.mathWasmReady ||
+            typeof window.mathWasmReady.then !== "function") {
+            return;
+        }
+        let timer = 0;
+        try {
+            await Promise.race([
+                window.mathWasmReady,
+                new Promise(resolve => {
+                    timer = setTimeout(resolve, WASM_READY_WAIT_MS);
+                })
+            ]);
+        } catch (error) {
+            // initialize()'s handler records the failure; fall through
+            // to the server task below.
+        } finally {
+            clearTimeout(timer);
+        }
+    },
+
+    async runWithFallback(wasmTask, serverTask) {
+        await this.waitForWasm();
         if (this.mode === "wasm") {
             try {
-                return Promise.resolve(wasmTask());
+                return wasmTask();
             } catch (error) {
                 this.disable(error);
             }
@@ -3390,7 +3448,7 @@ const MathEngine = {
     },
 
     async fetchPlot(options) {
-        const response = await fetch(makeRequestUrl(
+        const response = await fetchWithTimeout(makeRequestUrl(
             options.xmin, options.xmax, options.xval,
             Boolean(options.valueOnly), options.expression
         ));
@@ -3415,7 +3473,8 @@ const MathEngine = {
         const serverTask = () => this.fetchPlot({ ...options, expression });
         if (!isValidExpression(expression) || !validBounds ||
             !validParameters || !validIntegrationBounds) {
-            return serverTask();
+            // A typo must never wake the Render fallback.
+            throw invalidInputError("Invalid function expression or parameters");
         }
         return this.runWithFallback(
             () => this.plotWasm({ ...options, expression }),
@@ -3526,7 +3585,7 @@ const MathEngine = {
     async sequence(options) {
         const expression = normalizeMathExpression(options.expression);
         const serverTask = async () => {
-            const response = await fetch(makeSequenceRequestUrl(
+            const response = await fetchWithTimeout(makeSequenceRequestUrl(
                 options.nmin, options.nmax, options.evalN, options.u0
             ));
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -3535,7 +3594,7 @@ const MathEngine = {
         if (!isValidExpression(expression) ||
             !Number.isFinite(Number(options.a)) ||
             !Number.isFinite(Number(options.b))) {
-            return serverTask();
+            throw invalidInputError("Invalid sequence expression or parameters");
         }
         return this.runWithFallback(
             () => this.sequenceWasm({ ...options, expression }),
@@ -3723,11 +3782,14 @@ async function fetchAndPlot(options = null) {
         if (isAnimationFrame) {
             console.error("Parameter animation plotting failed.", error);
             stopParameterAnimations();
-            setGraphActionStatus(t("serverError"), true);
+            setGraphActionStatus(
+                t(error && error.invalidInput ? "invalidValues" : "serverError"),
+                true);
             return;
         }
         updateResultBarVisibility();
-        fResult.textContent = t("serverError");
+        fResult.textContent = t(
+            error && error.invalidInput ? "invalidValues" : "serverError");
         derivativeResult.textContent = "—";
         integralResult.textContent = "—";
         updateConcavityResult(null, true);

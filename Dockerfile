@@ -1,4 +1,4 @@
-FROM emscripten/emsdk:latest AS wasm-builder
+FROM emscripten/emsdk:7.0.1 AS wasm-builder
 
 WORKDIR /src
 COPY programme.c .

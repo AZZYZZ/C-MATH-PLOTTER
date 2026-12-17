@@ -15,6 +15,7 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <winsock2.h>
+#include <ws2tcpip.h>
 typedef SOCKET socket_t;
 #else
 #include <sys/types.h>
@@ -51,6 +52,26 @@ typedef int socket_t;
    RPN eval stack 4 KB, request/path buffers ~13 KB); 2 MB is ample
    headroom and keeps 8 workers cheap. */
 #define WORKER_STACK_SIZE (2 * 1024 * 1024)
+/* Per-IP rate limiting (token bucket, checked early in the handler,
+   before any plotting work). Sizing: WASM is the primary engine, so
+   server traffic is fallback only; the heaviest legitimate pattern is
+   parameter animation in server mode, throttled client-side to
+   15 plots/s x 2 functions (f+g) = 30 req/s from one student. A
+   240-token burst refilling at 80/s absorbs page loads, reloads and
+   several students behind one school NAT, while capping a flooder at
+   80 req/s sustained. The concurrent-API cap (6, the browser
+   per-host connection limit; animation keeps at most 2 in flight)
+   stops one IP from occupying all 8 workers with valid requests,
+   leaving headroom for everyone else. Queued connections are still
+   FIFO-shared, but the queue is bounded, drains in milliseconds per
+   request, and idle/slowloris connections are bounded by the pool,
+   queue cap and socket timeouts. /health is exempt so Render health
+   checks and the keep-warm ping are never throttled. */
+#define RATE_LIMIT_TABLE_SIZE 1024
+#define RATE_LIMIT_BURST_TOKENS 240.0
+#define RATE_LIMIT_REFILL_PER_SECOND 80.0
+#define RATE_LIMIT_MAX_CONCURRENT_API 6
+#define RATE_LIMIT_ENTRY_TTL_SECONDS 600.0
 #define PI_VAL 3.14159265358979323846
 #define E_VAL  2.71828182845904523536
 #define SECURITY_HEADERS \
@@ -729,40 +750,57 @@ static int request_body_status(const char *request) {
     return 0;
 }
 
-static const char *get_allowed_api_origin(const char *request) {
+/* Finds the first header with the given name; returns 1 and sets
+   the value pointer/length to the trimmed value, or 0 if absent. */
+static int get_header_value(const char *request, const char *name,
+                            const char **value, size_t *value_length) {
     const char *request_line_end = strstr(request, "\r\n");
     const char *header_end = strstr(request, "\r\n\r\n");
-    if (!request_line_end || !header_end) return NULL;
+    if (!request_line_end || !header_end) return 0;
 
+    const char *line = request_line_end + 2;
+    while (line < header_end) {
+        const char *line_end = strstr(line, "\r\n");
+        if (!line_end || line_end > header_end) return 0;
+        const char *colon = memchr(line, ':', (size_t)(line_end - line));
+        if (colon && colon != line &&
+            ascii_header_name_equals(line, (size_t)(colon - line), name)) {
+            const char *start = colon + 1;
+            while (start < line_end && (*start == ' ' || *start == '\t')) start++;
+            const char *end = line_end;
+            while (end > start && (end[-1] == ' ' || end[-1] == '\t')) end--;
+            *value = start;
+            *value_length = (size_t)(end - start);
+            return 1;
+        }
+        line = line_end + 2;
+    }
+    return 0;
+}
+
+static const char *get_allowed_api_origin(const char *request) {
+    /* Exact-origin allowlist only (never "*"). The Pages origin is the
+       production frontend; preview deployments
+       (<hash>.c-math-plotter.pages.dev) intentionally do not get CORS
+       access to the fallback API in phase 1. */
     static const char *const allowed_origins[] = {
+        "https://c-math-plotter.pages.dev",
         "http://localhost:5500",
         "http://localhost:5501",
         "http://127.0.0.1:5500",
         "http://127.0.0.1:5501"
     };
-    const char *line = request_line_end + 2;
-    while (line < header_end) {
-        const char *line_end = strstr(line, "\r\n");
-        if (!line_end || line_end > header_end) return NULL;
-        const char *colon = memchr(line, ':', (size_t)(line_end - line));
-        if (!colon || !ascii_header_name_equals(line, (size_t)(colon - line), "Origin")) {
-            line = line_end + 2;
-            continue;
-        }
-
-        const char *value = colon + 1;
-        while (value < line_end && (*value == ' ' || *value == '\t')) value++;
-        const char *value_end = line_end;
-        while (value_end > value &&
-            (value_end[-1] == ' ' || value_end[-1] == '\t')) value_end--;
-        for (size_t i = 0; i < sizeof(allowed_origins) / sizeof(allowed_origins[0]); i++) {
-            size_t origin_length = strlen(allowed_origins[i]);
-            if ((size_t)(value_end - value) == origin_length &&
-                memcmp(value, allowed_origins[i], origin_length) == 0) {
-                return allowed_origins[i];
-            }
-        }
+    const char *value = NULL;
+    size_t value_length = 0;
+    if (!get_header_value(request, "Origin", &value, &value_length)) {
         return NULL;
+    }
+    for (size_t i = 0; i < sizeof(allowed_origins) / sizeof(allowed_origins[0]); i++) {
+        size_t origin_length = strlen(allowed_origins[i]);
+        if (value_length == origin_length &&
+            memcmp(value, allowed_origins[i], origin_length) == 0) {
+            return allowed_origins[i];
+        }
     }
     return NULL;
 }
@@ -812,22 +850,48 @@ static int get_server_port(int *port) {
     return 0;
 }
 
-static int send_text_response(socket_t client, const char *status, const char *body) {
-    char header[1024];
+/* Text response with optional CORS headers. cors_origin is the
+   allowlisted Origin (or NULL); when set, ACAO + Vary: Origin are
+   emitted on success and error responses alike so cross-origin
+   fetch() sees the real HTTP status instead of a CORS failure.
+   retry_after_seconds > 0 emits Retry-After (429/503). */
+static int send_text_response_ex(socket_t client, const char *status,
+                                 const char *body, const char *cors_origin,
+                                 int retry_after_seconds) {
+    char cors_header[128] = "";
+    char retry_header[48] = "";
+    if (cors_origin) {
+        snprintf(cors_header, sizeof(cors_header),
+                 "Access-Control-Allow-Origin: %s\r\n", cors_origin);
+    }
+    if (retry_after_seconds > 0) {
+        snprintf(retry_header, sizeof(retry_header),
+                 "Retry-After: %d\r\n", retry_after_seconds);
+    }
+    char header[2048];
     int header_length = snprintf(header, sizeof(header),
         "HTTP/1.1 %s\r\n"
         "Content-Type: text/plain; charset=utf-8\r\n"
         "Content-Length: %zu\r\n"
         SECURITY_HEADERS
         "%s"
+        "Vary: Origin\r\n"
+        "%s"
+        "%s"
         "Cache-Control: no-cache, must-revalidate\r\n"
         "Connection: close\r\n\r\n",
-        status, strlen(body),
-        strncmp(status, "405", 3) == 0 ? "Allow: GET\r\n" :
-        strncmp(status, "503", 3) == 0 ? "Retry-After: 1\r\n" : "");
+        status, strlen(body), cors_header,
+        strncmp(status, "405", 3) == 0 ? "Allow: GET\r\n" : "",
+        retry_header);
     if (header_length < 0 || (size_t)header_length >= sizeof(header)) return -1;
     if (send_all(client, header, (size_t)header_length) != 0) return -1;
     return send_all(client, body, strlen(body));
+}
+
+static int send_text_response(socket_t client, const char *status,
+                              const char *body) {
+    return send_text_response_ex(client, status, body, NULL,
+                                 strncmp(status, "503", 3) == 0 ? 1 : 0);
 }
 
 static int append_format(char *buffer, size_t capacity, size_t *offset,
@@ -887,6 +951,7 @@ static int build_sequence_response(char *buffer, size_t capacity, size_t *respon
             "Content-Type: application/json\r\n"
             SECURITY_HEADERS
             "%s%s%s"
+            "Vary: Origin\r\n"
             "Cache-Control: no-cache, must-revalidate\r\n"
             "Connection: close\r\n\r\n"
             "{\"type\":\"%s\",\"terms\":[",
@@ -940,14 +1005,16 @@ static int handle_sequence_request(socket_t client, const char *query,
         parse_finite_number(b_s, 1.0, &parameter_b) != 0 ||
         (angle_s[0] != '\0' && strcmp(angle_s, "rad") != 0 &&
          strcmp(angle_s, "deg") != 0)) {
-        return send_text_response(client, "400 Bad Request", "Invalid sequence parameters\n");
+        return send_text_response_ex(client, "400 Bad Request",
+            "Invalid sequence parameters\n", cors_origin, 0);
     }
 
     size_t response_length;
     if (build_sequence_response(buffer, capacity, &response_length, expr, type,
             nmin, nmax, eval_n, u0, parameter_a, parameter_b,
             strcmp(angle_s, "deg") == 0, cors_origin) != 0) {
-        return send_text_response(client, "400 Bad Request", "Sequence range exceeds 500 terms\n");
+        return send_text_response_ex(client, "400 Bad Request",
+            "Sequence range exceeds 500 terms\n", cors_origin, 0);
     }
     return send_all(client, buffer, response_length);
 }
@@ -966,6 +1033,7 @@ static int build_plot_response(char *buffer, size_t capacity, size_t *response_l
         "Content-Type: application/json\r\n"
         SECURITY_HEADERS
         "%s%s%s"
+        "Vary: Origin\r\n"
         "Cache-Control: no-cache, must-revalidate\r\n"
         "Connection: close\r\n\r\n"
         "{\"xval\":%.10g,\"yval\":",
@@ -1046,29 +1114,41 @@ static int build_plot_response(char *buffer, size_t capacity, size_t *response_l
 }
 
 static int serve_static_file(socket_t client, const char *filename, const char *content_type,
-                             const char *cache_control) {
+                             const char *cache_control, const char *cors_origin) {
     FILE *file = fopen(filename, "rb");
-    if (!file) return send_text_response(client, "404 Not Found", "Not Found\n");
+    if (!file) {
+        return send_text_response_ex(client, "404 Not Found", "Not Found\n",
+                                     cors_origin, 0);
+    }
     if (fseek(file, 0, SEEK_END) != 0) {
         fclose(file);
-        return send_text_response(client, "500 Internal Server Error", "Unable to read file\n");
+        return send_text_response_ex(client, "500 Internal Server Error",
+                                     "Unable to read file\n", cors_origin, 0);
     }
 
     long file_size = ftell(file);
     if (file_size < 0 || fseek(file, 0, SEEK_SET) != 0) {
         fclose(file);
-        return send_text_response(client, "500 Internal Server Error", "Unable to read file\n");
+        return send_text_response_ex(client, "500 Internal Server Error",
+                                     "Unable to read file\n", cors_origin, 0);
     }
 
-    char header[1024];
+    char cors_header[128] = "";
+    if (cors_origin) {
+        snprintf(cors_header, sizeof(cors_header),
+                 "Access-Control-Allow-Origin: %s\r\n", cors_origin);
+    }
+    char header[2048];
     int header_length = snprintf(header, sizeof(header),
         "HTTP/1.1 200 OK\r\n"
         "Content-Type: %s\r\n"
         "Content-Length: %ld\r\n"
         "Cache-Control: %s\r\n"
         SECURITY_HEADERS
+        "%s"
+        "Vary: Origin\r\n"
         "Connection: close\r\n\r\n",
-        content_type, file_size, cache_control);
+        content_type, file_size, cache_control, cors_header);
     if (header_length < 0 || (size_t)header_length >= sizeof(header) ||
         send_all(client, header, (size_t)header_length) != 0) {
         fclose(file);
@@ -1090,6 +1170,255 @@ static int serve_static_file(socket_t client, const char *filename, const char *
 }
 
 
+
+// --- 2b. RATE LIMITING PER IP ---
+/* Token bucket per client IP plus a concurrent-API cap, checked in
+   the handler right after the request line is parsed and before any
+   static/API work. /health is exempt (Render health checks, cron
+   ping). The table is fixed-size with TTL/LRU eviction, so spoofed
+   or rotating IPs cannot grow memory without bound. */
+
+typedef struct {
+    char key[46];
+    double tokens;
+    double last_refill;
+    double last_seen;
+    int api_in_flight;
+    int occupied;
+} RateLimitEntry;
+
+static RateLimitEntry rate_limit_table[RATE_LIMIT_TABLE_SIZE];
+#ifdef _WIN32
+static CRITICAL_SECTION rate_limit_mutex;
+#else
+static pthread_mutex_t rate_limit_mutex;
+#endif
+
+static void rate_limit_lock(void) {
+#ifdef _WIN32
+    EnterCriticalSection(&rate_limit_mutex);
+#else
+    pthread_mutex_lock(&rate_limit_mutex);
+#endif
+}
+
+static void rate_limit_unlock(void) {
+#ifdef _WIN32
+    LeaveCriticalSection(&rate_limit_mutex);
+#else
+    pthread_mutex_unlock(&rate_limit_mutex);
+#endif
+}
+
+static double monotonic_seconds(void) {
+#ifdef _WIN32
+    return (double)GetTickCount64() / 1000.0;
+#else
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return (double)time(NULL);
+    return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+#endif
+}
+
+static unsigned rate_limit_hash(const char *key) {
+    unsigned hash = 2166136261u;
+    while (*key) {
+        hash ^= (unsigned char)*key++;
+        hash *= 16777619u;
+    }
+    return hash;
+}
+
+/* Caller holds rate_limit_mutex. Finds or creates the entry for key,
+   evicting the least-recently-seen idle entry when the table is full.
+   Returns NULL only if every entry has API work in flight (bounded
+   by the pool, so unreachable with a 1024-entry table); the caller
+   fails open rather than taking the site down. */
+static RateLimitEntry *rate_limit_entry(const char *key, double now) {
+    unsigned start = rate_limit_hash(key) % RATE_LIMIT_TABLE_SIZE;
+    RateLimitEntry *evict_candidate = NULL;
+    for (int probe = 0; probe < RATE_LIMIT_TABLE_SIZE; probe++) {
+        RateLimitEntry *entry =
+            &rate_limit_table[(start + probe) % RATE_LIMIT_TABLE_SIZE];
+        if (entry->occupied && strcmp(entry->key, key) == 0) {
+            return entry;
+        }
+        if (!entry->occupied) {
+            memset(entry, 0, sizeof(*entry));
+            snprintf(entry->key, sizeof(entry->key), "%s", key);
+            entry->tokens = RATE_LIMIT_BURST_TOKENS;
+            entry->last_refill = now;
+            entry->last_seen = now;
+            entry->occupied = 1;
+            return entry;
+        }
+        if (entry->api_in_flight == 0 &&
+            (!evict_candidate ||
+             entry->last_seen < evict_candidate->last_seen)) {
+            evict_candidate = entry;
+            /* No early exit: the key may still exist further along
+               the probe chain, and duplicating it would split its
+               bucket. TTL-expired entries simply win as LRU. */
+        }
+    }
+    if (!evict_candidate) return NULL;
+    memset(evict_candidate, 0, sizeof(*evict_candidate));
+    snprintf(evict_candidate->key, sizeof(evict_candidate->key), "%s", key);
+    evict_candidate->tokens = RATE_LIMIT_BURST_TOKENS;
+    evict_candidate->last_refill = now;
+    evict_candidate->last_seen = now;
+    evict_candidate->occupied = 1;
+    return evict_candidate;
+}
+
+/* Returns 0 when the request may proceed (setting *acquired_api when
+   an API concurrency slot was taken and must be released), or -1 with
+   *retry_after_seconds set when it must be answered 429. */
+static int rate_limit_check(const char *client_ip, int is_api,
+                            int *retry_after_seconds, int *acquired_api) {
+    *acquired_api = 0;
+    *retry_after_seconds = 1;
+    double now = monotonic_seconds();
+    rate_limit_lock();
+    RateLimitEntry *entry = rate_limit_entry(client_ip, now);
+    if (!entry) {
+        rate_limit_unlock();
+        return 0;
+    }
+    double elapsed = now - entry->last_refill;
+    if (elapsed > 0) {
+        entry->tokens += elapsed * RATE_LIMIT_REFILL_PER_SECOND;
+        if (entry->tokens > RATE_LIMIT_BURST_TOKENS) {
+            entry->tokens = RATE_LIMIT_BURST_TOKENS;
+        }
+        entry->last_refill = now;
+    }
+    entry->last_seen = now;
+    if (is_api && entry->api_in_flight >= RATE_LIMIT_MAX_CONCURRENT_API) {
+        rate_limit_unlock();
+        return -1;
+    }
+    if (entry->tokens < 1.0) {
+        double wait = (1.0 - entry->tokens) / RATE_LIMIT_REFILL_PER_SECOND;
+        *retry_after_seconds = (int)ceil(wait);
+        if (*retry_after_seconds < 1) *retry_after_seconds = 1;
+        rate_limit_unlock();
+        return -1;
+    }
+    entry->tokens -= 1.0;
+    if (is_api) {
+        entry->api_in_flight++;
+        *acquired_api = 1;
+    }
+    rate_limit_unlock();
+    return 0;
+}
+
+static void rate_limit_release_api(const char *client_ip) {
+    rate_limit_lock();
+    unsigned start = rate_limit_hash(client_ip) % RATE_LIMIT_TABLE_SIZE;
+    for (int probe = 0; probe < RATE_LIMIT_TABLE_SIZE; probe++) {
+        RateLimitEntry *entry =
+            &rate_limit_table[(start + probe) % RATE_LIMIT_TABLE_SIZE];
+        if (!entry->occupied) break;
+        if (strcmp(entry->key, client_ip) == 0) {
+            if (entry->api_in_flight > 0) entry->api_in_flight--;
+            entry->last_seen = monotonic_seconds();
+            break;
+        }
+    }
+    rate_limit_unlock();
+}
+
+static int parse_ipv4_octets(const char *text, unsigned octets[4]) {
+    const char *cursor = text;
+    for (int i = 0; i < 4; i++) {
+        if (!isdigit((unsigned char)*cursor)) return -1;
+        unsigned value = 0;
+        int digits = 0;
+        while (isdigit((unsigned char)*cursor)) {
+            value = value * 10 + (unsigned)(*cursor - '0');
+            if (value > 255 || ++digits > 3) return -1;
+            cursor++;
+        }
+        octets[i] = value;
+        if (i < 3) {
+            if (*cursor != '.') return -1;
+            cursor++;
+        }
+    }
+    return *cursor == '\0' ? 0 : -1;
+}
+
+static int peer_is_private_or_loopback(const char *peer_ip) {
+    unsigned octets[4];
+    if (parse_ipv4_octets(peer_ip, octets) != 0) return 0;
+    return octets[0] == 10 || octets[0] == 127 ||
+           (octets[0] == 172 && octets[1] >= 16 && octets[1] <= 31) ||
+           (octets[0] == 192 && octets[1] == 168);
+}
+
+/* Validates an IP literal (v4 or v6) and writes its canonical form. */
+static int canonicalize_ip(const char *value, size_t value_length,
+                           char *out, size_t out_capacity) {
+    char text[64];
+    if (value_length == 0 || value_length >= sizeof(text)) return -1;
+    memcpy(text, value, value_length);
+    text[value_length] = '\0';
+    unsigned char address[16];
+#ifdef _WIN32
+    if (InetPtonA(AF_INET, text, address) == 1) {
+        return InetNtopA(AF_INET, address, out, out_capacity) ? 0 : -1;
+    }
+    if (InetPtonA(AF_INET6, text, address) == 1) {
+        return InetNtopA(AF_INET6, address, out, out_capacity) ? 0 : -1;
+    }
+    return -1;
+#else
+    if (inet_pton(AF_INET, text, address) == 1) {
+        return inet_ntop(AF_INET, address, out, (socklen_t)out_capacity)
+            ? 0 : -1;
+    }
+    if (inet_pton(AF_INET6, text, address) == 1) {
+        return inet_ntop(AF_INET6, address, out, (socklen_t)out_capacity)
+            ? 0 : -1;
+    }
+    return -1;
+#endif
+}
+
+/* Resolves the rate-limit key for a request.
+   On Render the socket peer is a private proxy address and the real
+   client IP arrives in CF-Connecting-IP / True-Client-IP, which the
+   Cloudflare edge in front of Render sets/overwrites (a client cannot
+   forge them through the edge). X-Forwarded-For is deliberately NOT
+   used: Render appends to whatever the client sent, so its leftmost
+   entry is client-forgeable and its rightmost is a shared Cloudflare
+   edge address. Forwarded headers are only trusted when the peer is
+   a private/loopback proxy; a directly-connected public peer is keyed
+   by its own address, so header spoofing gains nothing there. */
+static void resolve_client_ip(const char *request, const char *peer_ip,
+                              char *out, size_t out_capacity) {
+    snprintf(out, out_capacity, "%s", peer_ip);
+    if (!peer_is_private_or_loopback(peer_ip)) return;
+    static const char *const forwarded_headers[] = {
+        "CF-Connecting-IP", "True-Client-IP"
+    };
+    for (size_t i = 0;
+         i < sizeof(forwarded_headers) / sizeof(forwarded_headers[0]); i++) {
+        const char *value = NULL;
+        size_t value_length = 0;
+        char canonical[46];
+        if (get_header_value(request, forwarded_headers[i],
+                             &value, &value_length) &&
+            canonicalize_ip(value, value_length,
+                            canonical, sizeof(canonical)) == 0) {
+            snprintf(out, out_capacity, "%s", canonical);
+            return;
+        }
+    }
+}
+
 // --- 3. POOL DE THREADS (anti-slowloris) ---
 /* The accept loop only enqueues sockets; WORKER_THREAD_COUNT workers
    each own a private 2 MB response buffer and handle one connection
@@ -1098,10 +1427,16 @@ static int serve_static_file(socket_t client, const char *filename, const char *
    guarded by its mutex. Socket timeouts (SO_RCVTIMEO/SO_SNDTIMEO,
    see set_client_timeouts) plus the request deadline bound how long
    a trickling client can hold a worker. */
-static void handle_client(socket_t client, char *response);
+static void handle_client(socket_t client, char *response,
+                          const char *peer_ip);
 
 typedef struct {
-    socket_t sockets[CONNECTION_QUEUE_CAPACITY];
+    socket_t socket;
+    char peer_ip[46];
+} QueuedConnection;
+
+typedef struct {
+    QueuedConnection connections[CONNECTION_QUEUE_CAPACITY];
     int head;
     int tail;
     int count;
@@ -1133,13 +1468,16 @@ static void queue_unlock(void) {
 }
 
 /* Returns 0 when queued, -1 when the queue is full. */
-static int queue_try_push(socket_t client) {
+static int queue_try_push(socket_t client, const char *peer_ip) {
     queue_lock();
     if (connection_queue.count >= CONNECTION_QUEUE_CAPACITY) {
         queue_unlock();
         return -1;
     }
-    connection_queue.sockets[connection_queue.tail] = client;
+    connection_queue.connections[connection_queue.tail].socket = client;
+    snprintf(connection_queue.connections[connection_queue.tail].peer_ip,
+             sizeof(connection_queue.connections[0].peer_ip),
+             "%s", peer_ip);
     connection_queue.tail = (connection_queue.tail + 1) % CONNECTION_QUEUE_CAPACITY;
     connection_queue.count++;
 #ifdef _WIN32
@@ -1151,7 +1489,7 @@ static int queue_try_push(socket_t client) {
     return 0;
 }
 
-static socket_t queue_pop(void) {
+static QueuedConnection queue_pop(void) {
     queue_lock();
     while (connection_queue.count == 0) {
 #ifdef _WIN32
@@ -1161,11 +1499,12 @@ static socket_t queue_pop(void) {
         pthread_cond_wait(&connection_queue.available, &connection_queue.mutex);
 #endif
     }
-    socket_t client = connection_queue.sockets[connection_queue.head];
+    QueuedConnection connection =
+        connection_queue.connections[connection_queue.head];
     connection_queue.head = (connection_queue.head + 1) % CONNECTION_QUEUE_CAPACITY;
     connection_queue.count--;
     queue_unlock();
-    return client;
+    return connection;
 }
 
 static void worker_loop(void) {
@@ -1176,8 +1515,8 @@ static void worker_loop(void) {
         return;
     }
     while (1) {
-        socket_t client = queue_pop();
-        handle_client(client, response);
+        QueuedConnection connection = queue_pop();
+        handle_client(connection.socket, response, connection.peer_ip);
     }
 }
 
@@ -1200,9 +1539,11 @@ static int start_worker_threads(void) {
 #ifdef _WIN32
     InitializeCriticalSection(&connection_queue.mutex);
     InitializeConditionVariable(&connection_queue.available);
+    InitializeCriticalSection(&rate_limit_mutex);
 #else
     pthread_mutex_init(&connection_queue.mutex, NULL);
     pthread_cond_init(&connection_queue.available, NULL);
+    pthread_mutex_init(&rate_limit_mutex, NULL);
 #endif
     int started = 0;
     for (int i = 0; i < WORKER_THREAD_COUNT; i++) {
@@ -1247,7 +1588,8 @@ static void reject_connection(socket_t client) {
 
 /* Handles one connection end to end and closes it. Runs on a worker
    thread; `response` is that worker's private buffer. */
-static void handle_client(socket_t client, char *response) {
+static void handle_client(socket_t client, char *response,
+                          const char *peer_ip) {
     if (set_client_timeouts(client) != 0) {
         fprintf(stderr, "Unable to set client socket timeouts.\n");
         close_socket(client);
@@ -1291,25 +1633,31 @@ static void handle_client(socket_t client, char *response) {
         }
     }
 
+    const char *cors_origin = get_allowed_api_origin(req);
     if (request_has_nul) {
-        send_text_response(client, "400 Bad Request", "Bad Request\n");
+        send_text_response_ex(client, "400 Bad Request", "Bad Request\n",
+                              cors_origin, 0);
         close_socket(client);
         return;
     }
     const char *header_end = strstr(req, "\r\n\r\n");
     if (header_end &&
         (size_t)(header_end - req) + 4 < request_length) {
-        send_text_response(client, "400 Bad Request", "Request body not supported\n");
+        send_text_response_ex(client, "400 Bad Request",
+                              "Request body not supported\n", cors_origin, 0);
         close_socket(client);
         return;
     }
     if (!headers_complete) {
         if (request_length >= MAX_HTTP_REQUEST_SIZE) {
-            send_text_response(client, "413 Content Too Large", "Request too large\n");
+            send_text_response_ex(client, "413 Content Too Large",
+                                  "Request too large\n", cors_origin, 0);
         } else if (request_timed_out) {
-            send_text_response(client, "408 Request Timeout", "Request timed out\n");
+            send_text_response_ex(client, "408 Request Timeout",
+                                  "Request timed out\n", cors_origin, 0);
         } else if (request_length > 0) {
-            send_text_response(client, "400 Bad Request", "Bad Request\n");
+            send_text_response_ex(client, "400 Bad Request", "Bad Request\n",
+                                  cors_origin, 0);
         }
         close_socket(client);
         return;
@@ -1319,12 +1667,8 @@ static void handle_client(socket_t client, char *response) {
     char request_path[4096];
     if (parse_request_line(req, method, sizeof(method),
             request_path, sizeof(request_path)) != 0) {
-        send_text_response(client, "400 Bad Request", "Bad Request\n");
-        close_socket(client);
-        return;
-    }
-    if (request_body_status(req) != 0) {
-        send_text_response(client, "400 Bad Request", "Request body not supported\n");
+        send_text_response_ex(client, "400 Bad Request", "Bad Request\n",
+                              cors_origin, 0);
         close_socket(client);
         return;
     }
@@ -1334,8 +1678,67 @@ static void handle_client(socket_t client, char *response) {
         query_start++;
     }
 
+    /* Rate limiting: every non-health request costs one token from
+       the client IP's bucket; API requests also take a concurrency
+       slot, released after the response is built/sent. Checked here,
+       before static file I/O or plotting work. */
+    char client_ip[46];
+    resolve_client_ip(req, peer_ip, client_ip, sizeof(client_ip));
+    int is_health = strcmp(method, "GET") == 0 &&
+                    strcmp(request_path, "/health") == 0;
+    int is_api = strcmp(method, "GET") == 0 &&
+                 (strcmp(request_path, "/plot") == 0 ||
+                  strcmp(request_path, "/sequence") == 0);
+    int acquired_api = 0;
+    if (!is_health) {
+        int retry_after = 1;
+        if (rate_limit_check(client_ip, is_api, &retry_after,
+                             &acquired_api) != 0) {
+            send_text_response_ex(client, "429 Too Many Requests",
+                                  "Too Many Requests\n", cors_origin,
+                                  retry_after);
+            close_socket(client);
+            return;
+        }
+    }
+
+    if (request_body_status(req) != 0) {
+        if (acquired_api) rate_limit_release_api(client_ip);
+        send_text_response_ex(client, "400 Bad Request",
+                              "Request body not supported\n", cors_origin, 0);
+        close_socket(client);
+        return;
+    }
+
+    /* CORS preflight for the API routes (simple GETs never trigger
+       one, but answer correctly if a future header does). */
+    if (strcmp(method, "OPTIONS") == 0 &&
+        (strcmp(request_path, "/plot") == 0 ||
+         strcmp(request_path, "/sequence") == 0) && cors_origin) {
+        char options_header[2048];
+        int olen = snprintf(options_header, sizeof(options_header),
+            "HTTP/1.1 204 No Content\r\n"
+            "Content-Length: 0\r\n"
+            SECURITY_HEADERS
+            "Access-Control-Allow-Origin: %s\r\n"
+            "Access-Control-Allow-Methods: GET\r\n"
+            "Access-Control-Allow-Headers: Content-Type\r\n"
+            "Access-Control-Max-Age: 86400\r\n"
+            "Vary: Origin\r\n"
+            "Allow: GET, OPTIONS\r\n"
+            "Cache-Control: no-cache, must-revalidate\r\n"
+            "Connection: close\r\n\r\n",
+            cors_origin);
+        if (olen > 0 && (size_t)olen < sizeof(options_header)) {
+            (void)send_all(client, options_header, (size_t)olen);
+        }
+        close_socket(client);
+        return;
+    }
+
     if (strcmp(method, "GET") != 0) {
-        send_text_response(client, "405 Method Not Allowed", "Method Not Allowed\n");
+        send_text_response_ex(client, "405 Method Not Allowed",
+                              "Method Not Allowed\n", cors_origin, 0);
         close_socket(client);
         return;
     }
@@ -1383,22 +1786,30 @@ static void handle_client(socket_t client, char *response) {
                 strcmp(static_filename, "wasm_engine.wasm") == 0
             ? "no-cache, must-revalidate"
             : "public, max-age=31536000, immutable";
-        (void)serve_static_file(client, static_filename, static_content_type, cache_control);
+        (void)serve_static_file(client, static_filename, static_content_type,
+                                cache_control, cors_origin);
         close_socket(client);
         return;
     }
 
     if (strcmp(request_path, "/health") == 0) {
         const char *health_body = "{\"status\":\"ok\"}";
+        char cors_header[128] = "";
+        if (cors_origin) {
+            snprintf(cors_header, sizeof(cors_header),
+                     "Access-Control-Allow-Origin: %s\r\n", cors_origin);
+        }
         char health_header[2048];
         int hlen = snprintf(health_header, sizeof(health_header),
             "HTTP/1.1 200 OK\r\n"
             "Content-Type: application/json\r\n"
             "Content-Length: %zu\r\n"
             SECURITY_HEADERS
+            "%s"
+            "Vary: Origin\r\n"
             "Cache-Control: no-cache, must-revalidate\r\n"
             "Connection: close\r\n\r\n",
-            strlen(health_body));
+            strlen(health_body), cors_header);
         if (hlen < 0 || (size_t)hlen >= sizeof(health_header) || hlen < 4 ||
             memcmp(health_header + hlen - 4, "\r\n\r\n", 4) != 0) {
             fprintf(stderr, "Unable to format health response headers.\n");
@@ -1411,16 +1822,17 @@ static void handle_client(socket_t client, char *response) {
     }
 
     const char *query = query_start ? query_start : "";
-    const char *cors_origin = get_allowed_api_origin(req);
     if (strcmp(request_path, "/sequence") == 0) {
         (void)handle_sequence_request(client, query, response, RESPONSE_BUFFER_SIZE,
                                       cors_origin);
+        if (acquired_api) rate_limit_release_api(client_ip);
         close_socket(client);
         return;
     }
 
     if (strcmp(request_path, "/plot") != 0) {
-        send_text_response(client, "404 Not Found", "Not Found\n");
+        send_text_response_ex(client, "404 Not Found", "Not Found\n",
+                              cors_origin, 0);
         close_socket(client);
         return;
     }
@@ -1449,7 +1861,9 @@ static void handle_client(socket_t client, char *response) {
         (angle_s[0] != '\0' && strcmp(angle_s, "rad") != 0 &&
          strcmp(angle_s, "deg") != 0) ||
         xmin >= xmax || !isfinite(xmax - xmin)) {
-        send_text_response(client, "400 Bad Request", "Invalid numeric parameters\n");
+        send_text_response_ex(client, "400 Bad Request",
+                              "Invalid numeric parameters\n", cors_origin, 0);
+        if (acquired_api) rate_limit_release_api(client_ip);
         close_socket(client);
         return;
     }
@@ -1459,10 +1873,12 @@ static void handle_client(socket_t client, char *response) {
             expr, xmin, xmax, xval, int_min, int_max, parameter_a, parameter_b,
             strcmp(angle_s, "deg") == 0, strcmp(value_only_s, "1") == 0,
             cors_origin) != 0) {
-        send_text_response(client, "500 Internal Server Error", "Response too large\n");
+        send_text_response_ex(client, "500 Internal Server Error",
+                              "Response too large\n", cors_origin, 0);
     } else {
         (void)send_all(client, response, response_length);
     }
+    if (acquired_api) rate_limit_release_api(client_ip);
     close_socket(client);
 }
 
@@ -1554,7 +1970,15 @@ int main(void) {
     fflush(stdout);
 
     while (1) {
-        socket_t client = accept(server_fd, NULL, NULL);
+        struct sockaddr_in client_addr;
+#ifdef _WIN32
+        int client_addr_length = (int)sizeof(client_addr);
+#else
+        socklen_t client_addr_length = (socklen_t)sizeof(client_addr);
+#endif
+        socket_t client = accept(server_fd,
+                                 (struct sockaddr *)&client_addr,
+                                 &client_addr_length);
         if (client == INVALID_SOCKET) {
 #ifdef _WIN32
             int accept_error = WSAGetLastError();
@@ -1567,7 +1991,13 @@ int main(void) {
             break;
         }
 
-        if (queue_try_push(client) != 0) {
+        char peer_ip[46] = "unknown";
+#ifdef _WIN32
+        InetNtopA(AF_INET, &client_addr.sin_addr, peer_ip, sizeof(peer_ip));
+#else
+        inet_ntop(AF_INET, &client_addr.sin_addr, peer_ip, sizeof(peer_ip));
+#endif
+        if (queue_try_push(client, peer_ip) != 0) {
             reject_connection(client);
         }
     }
