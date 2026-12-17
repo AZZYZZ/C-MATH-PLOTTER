@@ -264,8 +264,8 @@ const GUIDE_EN_HTML = `
     <p>These markers are numerical estimates over the sampled window. Tangency to zero without a sign change, discontinuities, or very narrow regions may not be detected as inflection points.</p>
     <h4>Key points: roots and intersections</h4>
     <p>Enable <strong>Key points</strong> to find roots of <code>f(x) = 0</code> and, when g exists, intersections where <code>f(x) = g(x)</code>. Markers and coordinates are numerical approximations inside the visible interval. Zoom into a region or narrow the X bounds to locate a point; a root outside the interval cannot appear.</p>
-    <h4>Local extrema & area between curves</h4>
-    <p><strong>Local extrema</strong> marks the minima and maxima of f(x) on the visible interval with their coordinates. When g(x) is defined, <strong>Area between f and g</strong> shades the region between the curves and shows ∫|f(x) − g(x)|dx over the integration bounds. Roots, extrema and intersections are also listed under the results.</p>
+    <h4>Local min / max & area between curves</h4>
+    <p><strong>Local min / max</strong> marks the minima and maxima of f(x) on the visible interval with their coordinates. When g(x) is defined, <strong>Area between f and g</strong> shades the region between the curves and shows ∫|f(x) − g(x)|dx over the integration bounds. Roots, min / max and intersections are also listed under the results.</p>
     <h4>Tangent line</h4>
     <p>Enable <strong>Tangent line</strong> to plot the tangent to <code>f</code> at <code>x = x₀</code>. Its equation is <code>T : y = f'(x₀)(x - x₀) + f(x₀)</code>. Near <code>x₀</code>, it provides a linear approximation: <code>f(x₀ + h) ≈ f(x₀) + f'(x₀)h</code>. It is less reliable far from <code>x₀</code> or where the function is not differentiable.</p>
 </section>
@@ -1690,12 +1690,12 @@ const TRANSLATIONS = {
         rootsIntersections: "Racines f(x)=0 & Intersections f=g",
         tangentLine: "Droite tangente",
         tangentAtX: "Tangente à f(x) au point x",
-        showExtrema: "Extrema locaux",
-        plotExtrema: "Minimums & maximums de f(x)",
+        showExtrema: "Min / Max locaux",
+        plotExtrema: "Minimums et maximums de f(x)",
         areaBetween: "Aire entre f et g",
         areaBetweenSub: "∫|f(x) − g(x)|dx sur les bornes",
         rootsLabel: "Racines",
-        extremaLabel: "Extrema",
+        extremaLabel: "Min / Max",
         intersectionsLabel: "Intersections f = g",
         areaLabel: "Aire ∫|f − g|",
         localMin: "min",
@@ -1884,12 +1884,12 @@ const TRANSLATIONS = {
         rootsIntersections: "Roots f(x)=0 & intersections f=g",
         tangentLine: "Tangent line",
         tangentAtX: "Tangent to f(x) at x",
-        showExtrema: "Local extrema",
-        plotExtrema: "Minima & maxima of f(x)",
+        showExtrema: "Local min / max",
+        plotExtrema: "Minima and maxima of f(x)",
         areaBetween: "Area between f and g",
         areaBetweenSub: "∫|f(x) − g(x)|dx over the bounds",
         rootsLabel: "Roots",
-        extremaLabel: "Extrema",
+        extremaLabel: "Min / Max",
         intersectionsLabel: "Intersections f = g",
         areaLabel: "Area ∫|f − g|",
         localMin: "min",

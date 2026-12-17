@@ -237,8 +237,8 @@
                             Pour repérer un point, zoomez dans sa zone ou resserrez les bornes X;
                             une racine hors de l'intervalle ne peut pas apparaître.
                         </p>
-                        <h4>Extrema locaux & aire entre courbes</h4>
-                        <p><strong>Extrema locaux</strong> marque les minimums et maximums de f(x) sur l'intervalle visible, avec leurs coordonnées. Quand g(x) est définie, <strong>Aire entre f et g</strong> ombre la région entre les deux courbes et affiche ∫|f(x) − g(x)|dx sur les bornes d'intégration. Les racines, extrema et intersections sont aussi listés sous les résultats.</p>
+                        <h4>Min / Max locaux & aire entre courbes</h4>
+                        <p><strong>Min / Max locaux</strong> marque les minimums et maximums de f(x) sur l'intervalle visible, avec leurs coordonnées. Quand g(x) est définie, <strong>Aire entre f et g</strong> ombre la région entre les deux courbes et affiche ∫|f(x) − g(x)|dx sur les bornes d'intégration. Les racines, min / max et intersections sont aussi listés sous les résultats.</p>
                         <h4>Droite tangente</h4>
                         <p>
                             Activez <strong>Droite tangente</strong> pour tracer la tangente à
@@ -679,11 +679,11 @@
                             <label class="derivative-toggle" id="extremaToggle"
                                    for="showExtrema">
                                 <span class="toggle-copy">
-                                    <span class="toggle-title" data-i18n="showExtrema">Extrema locaux</span>
-                                    <span class="toggle-subtitle" data-i18n="plotExtrema">Minimums & maximums de f(x)</span>
+                                    <span class="toggle-title" data-i18n="showExtrema">Min / Max locaux</span>
+                                    <span class="toggle-subtitle" data-i18n="plotExtrema">Minimums et maximums de f(x)</span>
                                 </span>
                                 <input type="checkbox" id="showExtrema" checked
-                                       aria-label="Extrema locaux" data-i18n-aria-label="showExtrema">
+                                       aria-label="Min / Max locaux" data-i18n-aria-label="showExtrema">
                                 <span class="switch" aria-hidden="true"></span>
                             </label>
                             <label class="derivative-toggle" id="areaBetweenToggle"
@@ -1137,6 +1137,6 @@
        
     </div>
     <script src="wasm_loader.js?v=1" defer></script>
-    <script src="script.js?v=60" defer></script>
+    <script src="script.js?v=61" defer></script>
 </body>
 </html>
