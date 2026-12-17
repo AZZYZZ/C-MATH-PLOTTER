@@ -68,6 +68,7 @@ typedef struct {
 } EvalContext;
 
 double parse_expr(const char **p, const EvalContext *context);
+double parse_unary(const char **p, const EvalContext *context);
 
 static int enter_parse_depth(const EvalContext *context) {
     if (*context->parse_depth >= MAX_PARSE_DEPTH) return 0;
@@ -108,6 +109,25 @@ int starts_primary(const char **p) {
            starts_with_ci(*p, "pi");
 }
 
+/* Function-power notation: sin^2(x) means (sin(x))^2. After a function
+   name, consume an optional ^exponent (sin^2, cos^-1, ln^(1/2)) and
+   return 1 with the exponent set; the caller then parses the argument
+   and raises the function value to that power. A negative exponent is
+   a power, never an inverse function: tan^-1(x) is 1/tan(x). */
+static int parse_function_power(const char **p, const EvalContext *context,
+                                double *exponent) {
+    skip_spaces(p);
+    if (**p != '^') return 0;
+    (*p)++;
+    if (!enter_parse_depth(context)) {
+        *exponent = NAN;
+        return 1;
+    }
+    *exponent = parse_unary(p, context);
+    leave_parse_depth(context);
+    return 1;
+}
+
 double parse_primary(const char **p, const EvalContext *context) {
     skip_spaces(p);
 
@@ -139,59 +159,83 @@ double parse_primary(const char **p, const EvalContext *context) {
     }
     if (starts_with_ci(*p, "sin")) {
         *p += 3;
+        double exponent = 1.0;
+        int has_power = parse_function_power(p, context, &exponent);
         if (!enter_parse_depth(context)) return NAN;
         double value = parse_primary(p, context);
         leave_parse_depth(context);
-        return sin(context->angle_degrees ? value * PI_VAL / 180.0 : value);
+        double result = sin(context->angle_degrees ? value * PI_VAL / 180.0 : value);
+        return has_power ? pow(result, exponent) : result;
     }
     if (starts_with_ci(*p, "cos")) {
         *p += 3;
+        double exponent = 1.0;
+        int has_power = parse_function_power(p, context, &exponent);
         if (!enter_parse_depth(context)) return NAN;
         double value = parse_primary(p, context);
         leave_parse_depth(context);
-        return cos(context->angle_degrees ? value * PI_VAL / 180.0 : value);
+        double result = cos(context->angle_degrees ? value * PI_VAL / 180.0 : value);
+        return has_power ? pow(result, exponent) : result;
     }
     if (starts_with_ci(*p, "tan")) {
         *p += 3;
+        double exponent = 1.0;
+        int has_power = parse_function_power(p, context, &exponent);
         if (!enter_parse_depth(context)) return NAN;
         double value = parse_primary(p, context);
         leave_parse_depth(context);
-        return tan(context->angle_degrees ? value * PI_VAL / 180.0 : value);
+        double result = tan(context->angle_degrees ? value * PI_VAL / 180.0 : value);
+        return has_power ? pow(result, exponent) : result;
     }
     if (starts_with_ci(*p, "sqrt")) {
         *p += 4;
+        double exponent = 1.0;
+        int has_power = parse_function_power(p, context, &exponent);
         if (!enter_parse_depth(context)) return NAN;
         double value = parse_primary(p, context);
         leave_parse_depth(context);
-        return sqrt(value);
+        double result = sqrt(value);
+        return has_power ? pow(result, exponent) : result;
     }
     if (starts_with_ci(*p, "abs")) {
         *p += 3;
+        double exponent = 1.0;
+        int has_power = parse_function_power(p, context, &exponent);
         if (!enter_parse_depth(context)) return NAN;
         double value = parse_primary(p, context);
         leave_parse_depth(context);
-        return fabs(value);
+        double result = fabs(value);
+        return has_power ? pow(result, exponent) : result;
     }
     if (starts_with_ci(*p, "exp")) {
         *p += 3;
+        double exponent = 1.0;
+        int has_power = parse_function_power(p, context, &exponent);
         if (!enter_parse_depth(context)) return NAN;
         double value = parse_primary(p, context);
         leave_parse_depth(context);
-        return exp(value);
+        double result = exp(value);
+        return has_power ? pow(result, exponent) : result;
     }
     if (starts_with_ci(*p, "log")) {
         *p += 3;
+        double exponent = 1.0;
+        int has_power = parse_function_power(p, context, &exponent);
         if (!enter_parse_depth(context)) return NAN;
         double value = parse_primary(p, context);
         leave_parse_depth(context);
-        return log10(value);
+        double result = log10(value);
+        return has_power ? pow(result, exponent) : result;
     }
     if (starts_with_ci(*p, "ln")) {
         *p += 2;
+        double exponent = 1.0;
+        int has_power = parse_function_power(p, context, &exponent);
         if (!enter_parse_depth(context)) return NAN;
         double value = parse_primary(p, context);
         leave_parse_depth(context);
-        return log(value);
+        double result = log(value);
+        return has_power ? pow(result, exponent) : result;
     }
     if (starts_with_ci(*p, "pi"))   { *p += 2; return PI_VAL; }
 
@@ -1168,11 +1212,15 @@ int main(void) {
         } else if (strcmp(request_path, "/sitemap.xml") == 0) {
             static_filename = "sitemap.xml";
             static_content_type = "application/xml; charset=utf-8";
+        } else if (strcmp(request_path, "/manifest.webmanifest") == 0) {
+            static_filename = "manifest.webmanifest";
+            static_content_type = "application/manifest+json; charset=utf-8";
         }
         if (static_filename) {
             const char *cache_control = strcmp(static_filename, "index.html") == 0 ||
                     strcmp(static_filename, "robots.txt") == 0 ||
                     strcmp(static_filename, "sitemap.xml") == 0 ||
+                    strcmp(static_filename, "manifest.webmanifest") == 0 ||
                     strcmp(static_filename, "wasm_loader.js") == 0 ||
                     strcmp(static_filename, "wasm_engine.js") == 0 ||
                     strcmp(static_filename, "wasm_engine.wasm") == 0

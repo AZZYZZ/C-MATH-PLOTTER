@@ -220,6 +220,7 @@ const GUIDE_EN_HTML = `
             <h4>Available functions</h4>
             <ul class="guide-manual-list">
                 <li><code>sin(x)</code>, <code>cos(x)</code>, <code>tan(x)</code>: trigonometric functions; units depend on RAD/DEG mode.</li>
+                <li>Function powers: <code>sin^2(x)</code> means <code>(sin(x))^2</code> (same for <code>cos^3(x)</code>, <code>ln^2(x)</code>). A negative exponent is a power: <code>tan^-1(x)</code> is <code>1/tan(x)</code>, not arctangent.</li>
                 <li><code>sqrt(x)</code>: real square root, defined for <code>x >= 0</code>.</li>
                 <li><code>abs(x)</code>: absolute value, defined for every real number.</li>
                 <li><code>ln(x)</code>: natural logarithm, defined for <code>x > 0</code>.</li>
@@ -362,6 +363,49 @@ function convertNestedNotation(expression) {
     return result;
 }
 
+// Expand function-power notation: sin^2(x) -> (sin(x))^2, cos^3 x ->
+// (cos(x))^3, ln^-1(x) -> (ln(x))^(-1). A negative exponent is a power,
+// never an inverse function (tan^-1(x) is 1/tan(x), not atan(x)).
+// The argument may be a parenthesized group or a single token (x, pi, 2).
+function expandFunctionPowers(expression) {
+    const pattern = /(?<![A-Za-z_])(sin|cos|tan|sqrt|abs|exp|log|ln)\s*\^\s*(\([^()]*\)|[+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*/gi;
+    let result = "";
+    let cursor = 0;
+    let match;
+    while ((match = pattern.exec(expression)) !== null) {
+        const name = match[1].toLowerCase();
+        const exponent = match[2];
+        let index = pattern.lastIndex;
+        let argument = null;
+        if (expression[index] === "(") {
+            let depth = 0;
+            let end = index;
+            for (; end < expression.length; end++) {
+                if (expression[end] === "(") depth++;
+                else if (expression[end] === ")" && --depth === 0) break;
+            }
+            if (end < expression.length && depth === 0) {
+                argument = expression.slice(index, end + 1);
+                index = end + 1;
+            }
+        } else {
+            const token = expression.slice(index)
+                .match(/^(?:\d+(?:\.\d*)?|\.\d+|[A-Za-z_][A-Za-z0-9_]*)/);
+            if (token) {
+                argument = `(${token[0]})`;
+                index += token[0].length;
+            }
+        }
+        if (argument === null) continue;
+        result += expression.slice(cursor, match.index);
+        result += `(${name}${argument})^(${exponent.replace(/^\(|\)$/g, "")})`;
+        cursor = index;
+        pattern.lastIndex = index;
+    }
+    result += expression.slice(cursor);
+    return result;
+}
+
 function normalizeMathExpression(raw) {
     if (typeof raw !== "string") return "";
 
@@ -397,7 +441,7 @@ function normalizeMathExpression(raw) {
             return `exp(${normalizedExponent})`;
         });
 
-    expression = convertNestedNotation(expression);
+    expression = expandFunctionPowers(convertNestedNotation(expression));
 
     const functionNames = new Set([
         "sin", "cos", "tan", "asin", "acos", "atan",

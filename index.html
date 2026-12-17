@@ -23,6 +23,11 @@
     <link rel="icon" type="image/png" sizes="192x192" href="favicon.png?v=7">
     <link rel="shortcut icon" type="image/png" href="favicon.png?v=7">
     <link rel="apple-touch-icon" href="favicon.png?v=7">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="C-Math Plotter">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
@@ -143,6 +148,7 @@
                                 <h4>Fonctions disponibles</h4>
                                 <ul class="guide-manual-list">
                                     <li><code>sin(x)</code>, <code>cos(x)</code>, <code>tan(x)</code> : fonctions trigonométriques; leur unité dépend du mode RAD/DEG.</li>
+                                    <li>Puissance de fonction : <code>sin^2(x)</code> signifie <code>(sin(x))^2</code> (idem <code>cos^3(x)</code>, <code>ln^2(x)</code>). Un exposant négatif est une puissance : <code>tan^-1(x)</code> vaut <code>1/tan(x)</code>, pas l'arctangente.</li>
                                     <li><code>sqrt(x)</code> : racine carrée réelle, définie pour <code>x >= 0</code>.</li>
                                     <li><code>abs(x)</code> : valeur absolue, définie pour tout réel.</li>
                                     <li><code>ln(x)</code> : logarithme naturel, défini pour <code>x > 0</code>.</li>
@@ -1082,6 +1088,6 @@
        
     </div>
     <script src="wasm_loader.js?v=1" defer></script>
-    <script src="script.js?v=44" defer></script>
+    <script src="script.js?v=45" defer></script>
 </body>
 </html>

@@ -22,7 +22,7 @@ FROM debian:bookworm-slim
 WORKDIR /app
 COPY --from=server-builder /src/server ./server
 COPY --from=wasm-builder /src/wasm_engine.js /src/wasm_engine.wasm ./
-COPY index.html style.css script.js wasm_loader.js favicon.png robots.txt sitemap.xml ./
+COPY index.html style.css script.js wasm_loader.js favicon.png robots.txt sitemap.xml manifest.webmanifest ./
 
 ENV PORT=8080
 EXPOSE 8080
