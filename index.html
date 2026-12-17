@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
-    <link rel="stylesheet" href="style.css?v=61">
+    <link rel="stylesheet" href="style.css?v=62">
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -565,6 +565,7 @@
                                 </svg>
                             </button>
                         </div>
+                        <div class="math-preview" id="exprPreview" aria-hidden="true" hidden></div>
                         <button class="add-function-button" id="addGButton" type="button"
                                 aria-expanded="false" aria-controls="gExpressionRow">
                             <span aria-hidden="true">+</span> <span data-i18n="addG">Ajouter g(x)</span>
@@ -581,6 +582,7 @@
                                         type="button" aria-label="Retirer g(x)"
                                         data-i18n-aria-label="removeG">×</button>
                             </div>
+                            <div class="math-preview" id="gExprPreview" aria-hidden="true" hidden></div>
                         </div>
                         <span id="functionKeyboardSlot" hidden></span>
                     </section>
@@ -767,6 +769,7 @@
                             </svg>
                         </button>
                     </div>
+                    <div class="math-preview" id="sequenceExprPreview" aria-hidden="true" hidden></div>
                     <span id="sequenceKeyboardSlot" hidden></span>
                     <div class="sequence-type-switch" id="sequenceTypeSwitch" role="group"
                          aria-label="Type de suite" data-i18n-aria-label="sequenceType">
@@ -858,7 +861,7 @@
                             <button class="sequence-preset" type="button"
                                     data-sequence-preset="inverse">1 ÷ (n + 1)</button>
                             <button class="sequence-preset" type="button"
-                                    data-sequence-preset="alternating">(−1)^n ÷ (n + 1)</button>
+                                    data-sequence-preset="alternating">(−1)ⁿ ÷ (n + 1)</button>
                             <button class="sequence-preset" type="button"
                                     data-sequence-preset="recursive">0.5u + 2, u₀ = 0</button>
                         </div>
@@ -1088,6 +1091,6 @@
        
     </div>
     <script src="wasm_loader.js?v=1" defer></script>
-    <script src="script.js?v=45" defer></script>
+    <script src="script.js?v=46" defer></script>
 </body>
 </html>

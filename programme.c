@@ -321,6 +321,9 @@ double eval_function(const char *expr, double x, double a, double b, int angle_d
 }
 
 double derivative_function(const char *expr, double x, double a, double b, int angle_degrees) {
+    /* Undefined where f itself is undefined (e.g. 1/x at 0): the central
+       difference alone would report a huge bogus slope across the pole. */
+    if (!isfinite(eval_function(expr, x, a, b, angle_degrees))) return NAN;
     double h = 1e-5 * fmax(1.0, fabs(x));
     return (eval_function(expr, x + h, a, b, angle_degrees) -
             eval_function(expr, x - h, a, b, angle_degrees)) / (2.0 * h);

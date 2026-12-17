@@ -124,6 +124,9 @@ const sequenceExamplesContent = document.getElementById("sequenceExamplesContent
 const langSwitch = document.getElementById("langSwitch");
 const langFrButton = document.getElementById("langFrButton");
 const langEnButton = document.getElementById("langEnButton");
+const exprPreview = document.getElementById("exprPreview");
+const gExprPreview = document.getElementById("gExprPreview");
+const sequenceExprPreview = document.getElementById("sequenceExprPreview");
 
 const initialView = { xmin: -10, xmax: 10 };
 const expressionHistoryStorageKey = "cMathPlotter.recentExpressions";
@@ -490,6 +493,401 @@ function needsImplicitMultiplication(prefix, current, functionNames) {
     }
     return false;
 }
+
+// MATH TYPESET START
+// Render an expression the way mathematics is written: x^2 -> x² with a real
+// superscript, sqrt(x) -> √x with a vinculum, (x+1)/(x-1) -> a stacked
+// fraction, sin^2(x) -> sin²(x), pi -> π, u_n -> u with subscript n.
+// Pure string -> HTML; every character of user input is escaped, so the
+// result is safe to assign to innerHTML. The editable inputs keep the plain
+// typed syntax; this is display only.
+function escapeMathHtml(text) {
+    return String(text).replace(/[&<>"']/g, character => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;",
+        "\"": "&quot;", "'": "&#39;"
+    }[character]));
+}
+
+function renderMathHTML(raw) {
+    if (typeof raw !== "string") return "";
+    const source = raw.trim();
+    if (!source) return "";
+
+    const FUNCTIONS = new Set([
+        "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh",
+        "ln", "log", "exp", "sqrt", "abs", "floor", "ceil", "round",
+        "sign", "min", "max"
+    ]);
+    const GREEK = {
+        alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε",
+        theta: "θ", lambda: "λ", mu: "μ", pi: "π", rho: "ρ",
+        sigma: "σ", phi: "φ", omega: "ω"
+    };
+    const SUPERSCRIPTS = {
+        "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5",
+        "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁻": "−", "⁺": "+",
+        "ⁿ": "n", "ˣ": "x", "ⁱ": "i"
+    };
+    const SUBSCRIPTS = {
+        "₀": "0", "₁": "1", "₂": "2", "₃": "3", "₄": "4", "₅": "5",
+        "₆": "6", "₇": "7", "₈": "8", "₉": "9", "ₙ": "n", "ₓ": "x",
+        "₊": "+", "₋": "−"
+    };
+
+    // Tokenize. Anything unrecognized becomes a literal text token, so
+    // partial or invalid input while typing still renders gracefully.
+    const tokens = [];
+    let i = 0;
+    while (i < source.length) {
+        const rest = source.slice(i);
+        const character = source[i];
+        if (/\s/.test(character)) { i++; continue; }
+        let match = rest.match(/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/);
+        if (match) {
+            tokens.push({ type: "number", value: match[0] });
+            i += match[0].length;
+            continue;
+        }
+        match = rest.match(/^[A-Za-z_][A-Za-z0-9_]*/);
+        if (match) {
+            // Split u_n / x_1 into base + subscript marker so the display
+            // can typeset a real subscript.
+            const parts = match[0].split("_");
+            if (parts.length > 1 && parts[0]) {
+                tokens.push({ type: "ident", value: parts[0] });
+                tokens.push({ type: "op", value: "_" });
+                const tail = parts.slice(1).join("_");
+                if (tail) {
+                    tokens.push(/^\d+$/.test(tail)
+                        ? { type: "number", value: tail }
+                        : { type: "ident", value: tail });
+                }
+            } else {
+                tokens.push({ type: "ident", value: match[0] });
+            }
+            i += match[0].length;
+            continue;
+        }
+        if ("+-−*/×·÷^_(),|".includes(character)) {
+            tokens.push({ type: "op", value: character });
+            i++;
+            continue;
+        }
+        if (character === "π" || character === "θ" || character === "∞") {
+            tokens.push({ type: "symbol", value: character });
+            i++;
+            continue;
+        }
+        if (character === "√") {
+            tokens.push({ type: "ident", value: "sqrt" });
+            i++;
+            continue;
+        }
+        if (SUPERSCRIPTS[character]) {
+            let value = "";
+            while (i < source.length && SUPERSCRIPTS[source[i]]) {
+                value += SUPERSCRIPTS[source[i++]];
+            }
+            tokens.push({ type: "superscript", value });
+            continue;
+        }
+        if (SUBSCRIPTS[character]) {
+            let value = "";
+            while (i < source.length && SUBSCRIPTS[source[i]]) {
+                value += SUBSCRIPTS[source[i++]];
+            }
+            tokens.push({ type: "subscript", value });
+            continue;
+        }
+        if (character === "<" && rest[1] === "=") {
+            tokens.push({ type: "op", value: "≤" }); i += 2; continue;
+        }
+        if (character === ">" && rest[1] === "=") {
+            tokens.push({ type: "op", value: "≥" }); i += 2; continue;
+        }
+        tokens.push({ type: "text", value: character });
+        i++;
+    }
+
+    let pos = 0;
+    let absDepth = 0;
+    const peek = () => tokens[pos];
+    const next = () => tokens[pos++];
+    const isOp = (token, values) =>
+        token && token.type === "op" && values.includes(token.value);
+    const node = (html, kind = "atom", inner = null) => ({ html, kind, inner });
+
+    function renderNumber(value) {
+        const scientific = value.match(/^(\d+(?:\.\d*)?|\.\d+)[eE]([+-]?\d+)$/);
+        if (scientific) {
+            const exponent = scientific[2].replace("-", "−").replace(/^\+/, "");
+            return node(
+                `${escapeMathHtml(scientific[1])}<span class="math-op">×</span>10` +
+                `<sup class="math-sup">${escapeMathHtml(exponent)}</sup>`,
+                "number"
+            );
+        }
+        return node(escapeMathHtml(value), "number");
+    }
+
+    function stripParens(item) {
+        return item && item.kind === "paren" && item.inner !== null
+            ? item.inner : item.html;
+    }
+
+    function fraction(numerator, denominator) {
+        return node(
+            `<span class="math-frac"><span class="math-frac-num">` +
+            `${stripParens(numerator)}</span>` +
+            `<span class="math-frac-den">${stripParens(denominator)}</span></span>`,
+            "fraction"
+        );
+    }
+
+    function parseExpression() {
+        let left = parseTerm();
+        while (isOp(peek(), ["+", "-", "−"])) {
+            const operator = next().value === "+" ? "+" : "−";
+            const right = parseTerm();
+            if (!right) {
+                left = node(`${left.html}<span class="math-op">${operator}</span>`);
+                break;
+            }
+            left = node(
+                `${left.html}<span class="math-op math-op-spaced">${operator}</span>${right.html}`,
+                "sum"
+            );
+        }
+        return left;
+    }
+
+    function startsPrimary(token) {
+        return token && (token.type === "number" || token.type === "ident" ||
+            token.type === "symbol" || isOp(token, ["("]) ||
+            (absDepth === 0 && isOp(token, ["|"])));
+    }
+
+    function parseTerm() {
+        let left = parseUnary();
+        if (!left) return null;
+        while (true) {
+            const token = peek();
+            if (isOp(token, ["/", "÷"])) {
+                next();
+                const right = parseUnary();
+                if (!right) {
+                    left = node(`${left.html}<span class="math-op">/</span>`);
+                    break;
+                }
+                left = fraction(left, right);
+            } else if (isOp(token, ["*", "×", "·"])) {
+                next();
+                const right = parseUnary();
+                if (!right) {
+                    left = node(`${left.html}<span class="math-op">·</span>`);
+                    break;
+                }
+                const separator = left.kind === "number" && right.kind === "number"
+                    ? `<span class="math-op">×</span>` : `<span class="math-thin"></span>`;
+                left = node(`${left.html}${separator}${right.html}`, "product");
+            } else if (startsPrimary(token)) {
+                const right = parseUnary();
+                if (!right) break;
+                left = node(`${left.html}<span class="math-thin"></span>${right.html}`,
+                    "product");
+            } else {
+                break;
+            }
+        }
+        return left;
+    }
+
+    function parseUnary() {
+        if (isOp(peek(), ["-", "−"])) {
+            next();
+            const operand = parseUnary();
+            return operand
+                ? node(`<span class="math-op">−</span>${operand.html}`, "negation")
+                : node(`<span class="math-op">−</span>`);
+        }
+        if (isOp(peek(), ["+"])) {
+            next();
+            return parseUnary();
+        }
+        return parsePower();
+    }
+
+    function parseExponent() {
+        // After ^ : a parenthesized expression, a signed primary, or a
+        // primary that may itself carry a power (right-associative).
+        if (isOp(peek(), ["("])) {
+            next();
+            const inner = parseExpression();
+            if (isOp(peek(), [")"])) next();
+            return inner ? inner.html : "";
+        }
+        if (isOp(peek(), ["-", "−", "+"])) {
+            const sign = next().value === "+" ? "+" : "−";
+            const operand = parsePower();
+            return operand ? `${sign}${operand.html}` : sign;
+        }
+        const operand = parsePower();
+        return operand ? operand.html : "";
+    }
+
+    function parsePower() {
+        let base = parsePrimary();
+        if (!base) return null;
+        while (true) {
+            if (isOp(peek(), ["^"])) {
+                next();
+                const exponent = parseExponent();
+                const baseHtml = base.kind === "fraction" || base.kind === "sum"
+                    ? `(${base.html})` : base.html;
+                base = node(
+                    `${baseHtml}<sup class="math-sup">${exponent}</sup>`, "power");
+            } else if (peek() && peek().type === "superscript") {
+                const exponent = escapeMathHtml(next().value);
+                base = node(
+                    `${base.html}<sup class="math-sup">${exponent}</sup>`, "power");
+            } else if (isOp(peek(), ["_"]) ||
+                       (peek() && peek().type === "subscript")) {
+                let subscript;
+                if (peek().type === "subscript") {
+                    subscript = escapeMathHtml(next().value);
+                } else {
+                    next();
+                    if (isOp(peek(), ["("])) {
+                        next();
+                        const inner = parseExpression();
+                        if (isOp(peek(), [")"])) next();
+                        subscript = inner ? inner.html : "";
+                    } else {
+                        const operand = parsePrimary();
+                        subscript = operand ? operand.html : "";
+                    }
+                }
+                base = node(
+                    `${base.html}<sub class="math-sub">${subscript}</sub>`, "atom");
+            } else {
+                break;
+            }
+        }
+        return base;
+    }
+
+    function parseFunctionArgument() {
+        if (isOp(peek(), ["("])) {
+            next();
+            const inner = parseExpression();
+            const closed = isOp(peek(), [")"]);
+            if (closed) next();
+            return {
+                html: inner ? inner.html : "",
+                parenthesized: true,
+                closed
+            };
+        }
+        const operand = parsePrimary();
+        return operand
+            ? { html: operand.html, parenthesized: false, closed: true }
+            : null;
+    }
+
+    function parsePrimary() {
+        const token = peek();
+        if (!token) return null;
+
+        if (token.type === "number") {
+            next();
+            return renderNumber(token.value);
+        }
+        if (token.type === "symbol") {
+            next();
+            return node(`<span class="math-var">${token.value}</span>`);
+        }
+        if (isOp(token, ["("])) {
+            next();
+            const inner = parseExpression();
+            const closed = isOp(peek(), [")"]);
+            if (closed) next();
+            const innerHtml = inner ? inner.html : "";
+            return node(`(${innerHtml}${closed ? ")" : ""}`, "paren", innerHtml);
+        }
+        if (isOp(token, ["|"])) {
+            next();
+            absDepth++;
+            const inner = parseExpression();
+            absDepth--;
+            const closed = isOp(peek(), ["|"]);
+            if (closed) next();
+            return node(
+                `<span class="math-abs">|${inner ? inner.html : ""}${closed ? "|" : ""}</span>`);
+        }
+        if (token.type === "ident") {
+            next();
+            const lower = token.value.toLowerCase();
+            if (FUNCTIONS.has(lower)) {
+                // Function power: sin^2(x) -> sin²(x)
+                let exponentHtml = "";
+                if (isOp(peek(), ["^"])) {
+                    next();
+                    exponentHtml = parseExponent();
+                } else if (peek() && peek().type === "superscript") {
+                    exponentHtml = escapeMathHtml(next().value);
+                }
+                const argument = parseFunctionArgument();
+                if (lower === "sqrt" && !exponentHtml) {
+                    const radicand = argument ? argument.html : "";
+                    return node(
+                        `<span class="math-sqrt"><span class="math-radical">√</span>` +
+                        `<span class="math-radicand">${radicand}</span></span>`);
+                }
+                if (lower === "abs" && !exponentHtml) {
+                    const inner = argument ? argument.html : "";
+                    return node(`<span class="math-abs">|${inner}|</span>`);
+                }
+                const name = `<span class="math-fn">${lower}</span>` +
+                    (exponentHtml
+                        ? `<sup class="math-sup">${exponentHtml}</sup>` : "");
+                if (!argument) return node(name, "function");
+                const argumentHtml = argument.parenthesized
+                    ? `(${argument.html}${argument.closed ? ")" : ""}`
+                    : `<span class="math-thin"></span>${argument.html}`;
+                return node(`${name}${argumentHtml}`, "function");
+            }
+            if (GREEK[lower]) {
+                return node(`<span class="math-var">${GREEK[lower]}</span>`);
+            }
+            if (lower === "infinity" || lower === "inf") {
+                return node(`<span class="math-var">∞</span>`);
+            }
+            if (token.value.length === 1) {
+                return node(
+                    `<span class="math-var">${escapeMathHtml(token.value)}</span>`);
+            }
+            return node(
+                `<span class="math-ident">${escapeMathHtml(token.value)}</span>`);
+        }
+        if (token.type === "text" || isOp(token, [",", "≤", "≥"])) {
+            next();
+            const spaced = ["=", "<", ">", "≤", "≥"].includes(token.value);
+            return node(
+                `<span class="math-op${spaced ? " math-op-spaced" : ""}">` +
+                `${escapeMathHtml(token.value)}</span>`, "text");
+        }
+        return null;
+    }
+
+    const result = parseExpression();
+    let html = result ? result.html : "";
+    // Render any leftovers (unbalanced input) as escaped literal text.
+    while (pos < tokens.length) {
+        html += escapeMathHtml(tokens[pos++].value);
+    }
+    return html;
+}
+// MATH TYPESET END
 
 const TRANSLATIONS = {
     fr: {
@@ -1236,14 +1634,48 @@ function updateAdvancedActiveCount() {
     advancedActiveCount.hidden = activeCount === 0;
 }
 
+function updateMathPreviews() {
+    const previews = [
+        [exprPreview, "f(x)", exprInput.value],
+        [gExprPreview, "g(x)", gExpressionRow.hidden ? "" : gExprInput.value],
+        [sequenceExprPreview, "u\u2099", sequenceExprInput.value]
+    ];
+    for (const [element, label, value] of previews) {
+        if (!element) continue;
+        const expression = value.trim();
+        element.hidden = !expression;
+        element.innerHTML = expression
+            ? `<span class="math-preview-label">${label} =</span>` +
+              `<span class="math-typeset">${renderMathHTML(expression)}</span>`
+            : "";
+    }
+}
+
+function typesetStaticMathLabels() {
+    document.querySelectorAll(".preset").forEach(button => {
+        const label = button.querySelector("span");
+        if (!label || label.hasAttribute("data-i18n")) return;
+        label.innerHTML =
+            `<span class="math-typeset">${renderMathHTML(label.textContent)}</span>`;
+    });
+    document.querySelectorAll(".sequence-preset").forEach(button => {
+        if (button.dataset.sequencePreset === "recursive") return;
+        button.setAttribute("aria-label", button.textContent.trim());
+        button.innerHTML =
+            `<span class="math-typeset">${renderMathHTML(button.textContent)}</span>`;
+    });
+}
+
 function renderExpressionHistory() {
     historyChips.replaceChildren();
     for (const expression of expressionHistoryItems) {
         const chip = document.createElement("button");
         chip.className = "history-chip";
         chip.type = "button";
-        chip.textContent = expression;
+        chip.innerHTML =
+            `<span class="math-typeset">${renderMathHTML(expression)}</span>`;
         chip.title = expression;
+        chip.setAttribute("aria-label", expression);
         chip.addEventListener("click", () => {
             exprInput.value = expression;
             gExprInput.value = "";
@@ -1458,6 +1890,7 @@ function renderSequenceTerms(terms) {
 }
 
 async function fetchSequenceAndPlot(fitView = false) {
+    updateMathPreviews();
     const requestId = ++plotRequestId;
     const expr = sequenceExprInput.value.trim();
     if (!expr) {
@@ -2402,6 +2835,7 @@ const MathEngine = {
 };
 
 async function fetchAndPlot(options = null) {
+    updateMathPreviews();
     const isAnimationFrame = Boolean(options && options.animation);
     if (workspaceMode === "sequence") {
         return fetchSequenceAndPlot(Boolean(options && options.fitSequence));
@@ -4662,6 +5096,9 @@ exprInput.addEventListener("input", () => {
     updateParameterAvailability();
     scheduleAutoPlot();
 });
+[exprInput, gExprInput, sequenceExprInput].forEach(input => {
+    input.addEventListener("input", updateMathPreviews);
+});
 exprInput.addEventListener("keydown", event => {
     if (event.key === "Enter") {
         fetchAndPlot();
@@ -4723,8 +5160,10 @@ updateGraphToggle(gridToggle, showGrid);
 updateGraphToggle(integralToggle, showIntegralArea);
 updateAnalysisActiveCount();
 updateAdvancedActiveCount();
+typesetStaticMathLabels();
 loadExpressionHistory();
 restoreSharedGraphState();
+updateMathPreviews();
 MathEngine.initialize();
 window.addEventListener("pagehide", () => MathEngine.releaseBuffers());
 document.addEventListener("visibilitychange", () => {
