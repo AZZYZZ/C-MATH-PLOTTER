@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
-    <link rel="stylesheet" href="style.css?v=72">
+    <link rel="stylesheet" href="style.css?v=73">
     <noscript><style>html:not(.i18n-ready) body{visibility:visible;animation:none}</style></noscript>
     <script type="application/ld+json">
     {
@@ -55,6 +55,31 @@
 </head>
 <body>
     <div class="app">
+<dialog class="guide-dialog terms-dialog" id="termsDialog" aria-labelledby="termsTitle" aria-describedby="termsIntro">
+            <div class="guide-card">
+                <div class="guide-heading">
+                    <div>
+                        <span class="eyebrow" data-i18n="termsEyebrow">C-MATH PLOTTER</span>
+                        <h2 id="termsTitle" data-i18n="termsTitle">Conditions d'utilisation</h2>
+                    </div>
+                    <button class="guide-close" id="termsCloseButton" type="button" hidden
+                            aria-label="Fermer les conditions" data-i18n-aria-label="closeTerms">×</button>
+                </div>
+                <div class="guide-scroll terms-scroll">
+                    <p class="guide-intro" id="termsIntro" data-i18n="termsIntro">En utilisant C-Math Plotter, vous acceptez les conditions suivantes.</p>
+                    <ul class="terms-list">
+                        <li data-i18n="termsEducational">Usage éducatif : l'application est destinée à l'apprentissage et à l'enseignement des mathématiques.</li>
+                        <li data-i18n="termsAsIs">Résultats fournis « tels quels », sans garantie d'exactitude : vérifiez toujours les résultats importants par un autre moyen.</li>
+                        <li data-i18n="termsNoAbuse">Aucun abus : ne surchargez pas le service (requêtes automatisées massives, tentatives de contournement des limites ou d'attaque).</li>
+                        <li data-i18n="termsCopyright">Propriété intellectuelle : le code et le contenu sont © 2026 Abdelaziz Jaairi, tous droits réservés. Toute copie ou réutilisation sans autorisation écrite est interdite.</li>
+                        <li data-i18n="termsPrivacy">Confidentialité : aucun compte n'est requis. Vos expressions sont traitées localement dans votre navigateur (WebAssembly) ou, en repli, envoyées au serveur uniquement pour le calcul du graphe.</li>
+                    </ul>
+                </div>
+                <div class="terms-actions">
+                    <button class="terms-accept" id="termsAcceptButton" type="button" data-i18n="termsAccept">J'accepte</button>
+                </div>
+            </div>
+        </dialog>
         <dialog class="guide-dialog" id="guideDialog" aria-labelledby="guideTitle">
             <div class="guide-card">
                 <div class="guide-heading">
@@ -1136,6 +1161,7 @@
                     <ul class="footer-link-list">
                         <li><a class="footer-link" href="mailto:c.math.plotter@gmail.com">c.math.plotter@<wbr>gmail.com</a></li>
                         <li><a class="footer-link" href="https://github.com" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+                        <li><button class="footer-link-btn" id="footerTermsBtn" type="button" aria-haspopup="dialog" aria-controls="termsDialog" data-i18n="terms">Conditions d'utilisation</button></li>
                         <li><span class="footer-text-item"><span data-i18n="version">Version</span> <span class="footer-badge">v2.2.0</span></span></li>
                     </ul>
                 </div>
@@ -1158,6 +1184,6 @@
        
     </div>
     <script src="wasm_loader.js?v=1" defer></script>
-    <script src="script.js?v=62" defer></script>
+    <script src="script.js?v=63" defer></script>
 </body>
 </html>

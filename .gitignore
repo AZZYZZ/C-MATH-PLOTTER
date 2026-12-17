@@ -6,3 +6,12 @@ server
 programme
 wasm_engine.js
 wasm_engine.wasm
+
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+*secret*
