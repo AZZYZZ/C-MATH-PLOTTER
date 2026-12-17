@@ -25,6 +25,10 @@ const showGDerivativeInput = document.getElementById("showGDerivative");
 const gDerivativeToggle = document.getElementById("gDerivativeToggle");
 const showKeyPointsInput = document.getElementById("showKeyPoints");
 const showTangentInput = document.getElementById("showTangent");
+const showExtremaInput = document.getElementById("showExtrema");
+const showAreaBetweenInput = document.getElementById("showAreaBetween");
+const areaBetweenToggle = document.getElementById("areaBetweenToggle");
+const analysisSummary = document.getElementById("analysisSummary");
 const tangentResultItem = document.getElementById("tangentResultItem");
 const tangentResult = document.getElementById("tangentResult");
 const tooltip = document.getElementById("graphTooltip");
@@ -259,6 +263,8 @@ const GUIDE_EN_HTML = `
     <p>These markers are numerical estimates over the sampled window. Tangency to zero without a sign change, discontinuities, or very narrow regions may not be detected as inflection points.</p>
     <h4>Key points: roots and intersections</h4>
     <p>Enable <strong>Key points</strong> to find roots of <code>f(x) = 0</code> and, when g exists, intersections where <code>f(x) = g(x)</code>. Markers and coordinates are numerical approximations inside the visible interval. Zoom into a region or narrow the X bounds to locate a point; a root outside the interval cannot appear.</p>
+    <h4>Local extrema & area between curves</h4>
+    <p><strong>Local extrema</strong> marks the minima and maxima of f(x) on the visible interval with their coordinates. When g(x) is defined, <strong>Area between f and g</strong> shades the region between the curves and shows ∫|f(x) − g(x)|dx over the integration bounds. Roots, extrema and intersections are also listed under the results.</p>
     <h4>Tangent line</h4>
     <p>Enable <strong>Tangent line</strong> to plot the tangent to <code>f</code> at <code>x = x₀</code>. Its equation is <code>T : y = f'(x₀)(x - x₀) + f(x₀)</code>. Near <code>x₀</code>, it provides a linear approximation: <code>f(x₀ + h) ≈ f(x₀) + f'(x₀)h</code>. It is less reliable far from <code>x₀</code> or where the function is not differentiable.</p>
 </section>
@@ -1672,6 +1678,16 @@ const TRANSLATIONS = {
         rootsIntersections: "Racines f(x)=0 & Intersections f=g",
         tangentLine: "Droite tangente",
         tangentAtX: "Tangente à f(x) au point x",
+        showExtrema: "Extrema locaux",
+        plotExtrema: "Minimums & maximums de f(x)",
+        areaBetween: "Aire entre f et g",
+        areaBetweenSub: "∫|f(x) − g(x)|dx sur les bornes",
+        rootsLabel: "Racines",
+        extremaLabel: "Extrema",
+        intersectionsLabel: "Intersections f = g",
+        areaLabel: "Aire ∫|f − g|",
+        localMin: "min",
+        localMax: "max",
         advancedSettings: "Paramètres avancés",
         yAxis: "Axe Y",
         yMin: "Y minimum",
@@ -1850,6 +1866,16 @@ const TRANSLATIONS = {
         rootsIntersections: "Roots f(x)=0 & intersections f=g",
         tangentLine: "Tangent line",
         tangentAtX: "Tangent to f(x) at x",
+        showExtrema: "Local extrema",
+        plotExtrema: "Minima & maxima of f(x)",
+        areaBetween: "Area between f and g",
+        areaBetweenSub: "∫|f(x) − g(x)|dx over the bounds",
+        rootsLabel: "Roots",
+        extremaLabel: "Extrema",
+        intersectionsLabel: "Intersections f = g",
+        areaLabel: "Area ∫|f − g|",
+        localMin: "min",
+        localMax: "max",
         advancedSettings: "Advanced settings",
         yAxis: "Y Axis",
         yMin: "Y minimum",
@@ -2239,7 +2265,7 @@ function updateResultBarVisibility() {
     gResultsRow.hidden = isSequenceMode || !hasFunctionResults || !hasGExpression;
     resultBar.hidden = functionResultsRow.hidden &&
         sequenceResultsRow.hidden && gResultsRow.hidden &&
-        graphModeSwitch.hidden;
+        graphModeSwitch.hidden && analysisSummary.hidden;
     resultBar.classList.toggle("has-results", !resultBar.hidden);
 }
 
@@ -2275,6 +2301,11 @@ function updateWorkspaceModeUI() {
     functionExamplesContent.hidden = isSequenceMode;
     sequenceExamplesContent.hidden = !isSequenceMode;
     resultBar.classList.toggle("is-sequence-mode", isSequenceMode);
+    if (isSequenceMode) {
+        updateAnalysisSummary({
+            roots: null, extrema: null, intersections: null, areaBetween: null
+        });
+    }
     updateResultBarVisibility();
     graphTitle.textContent = isSequenceMode ? t("sequenceMode") : t("graph");
     sequenceLegend.hidden = !isSequenceMode;
@@ -2340,7 +2371,9 @@ function updateAnalysisActiveCount() {
         showGDerivativeInput,
         showConcavityInput,
         showKeyPointsInput,
-        showTangentInput
+        showTangentInput,
+        showExtremaInput,
+        showAreaBetweenInput
     ].filter(input => input.checked && !input.closest(".derivative-toggle").hidden).length;
     analysisActiveCount.textContent = String(activeCount);
     analysisActiveCount.hidden = activeCount === 0;
@@ -2383,6 +2416,7 @@ function renderExpressionHistory() {
             gExprInput.value = "";
             gExpressionRow.hidden = true;
             gDerivativeToggle.hidden = true;
+            areaBetweenToggle.hidden = true;
             addGButton.hidden = false;
             addGButton.setAttribute("aria-expanded", "false");
             showGDerivativeInput.checked = false;
@@ -2458,6 +2492,7 @@ function restoreSharedGraphState() {
         gExprInput.value = sharedG;
         gExpressionRow.hidden = false;
         gDerivativeToggle.hidden = false;
+        areaBetweenToggle.hidden = false;
         addGButton.hidden = true;
         addGButton.setAttribute("aria-expanded", "true");
         displayMode = sharedF ? "both" : "g";
@@ -2501,6 +2536,12 @@ function restoreSharedGraphState() {
     }
     if (params.has("tangent")) {
         showTangentInput.checked = params.get("tangent") !== "0";
+    }
+    if (params.has("extrema")) {
+        showExtremaInput.checked = params.get("extrema") !== "0";
+    }
+    if (params.has("areaBetween")) {
+        showAreaBetweenInput.checked = params.get("areaBetween") !== "0";
     }
     updateYAxisModeUI();
     updateGraphToggle(gridToggle, showGrid);
@@ -3150,11 +3191,10 @@ function updateTangentResult() {
         return;
     }
 
-    const slope = currentData.derivative;
-    const intercept = currentData.yval - slope * currentData.xval;
-    const sign = intercept < 0 ? "−" : "+";
-    tangentResult.textContent =
-        `T: y = ${formatNumber(slope, 3)}x ${sign} ${formatNumber(Math.abs(intercept), 3)}`;
+    const plain = tangentEquationPlain(
+        currentData.xval, currentData.yval, currentData.derivative);
+    tangentResult.innerHTML =
+        `<span class="math-typeset tangent-math">${renderMathHTML(plain)}</span>`;
 }
 
 function zoomByFactor(factor) {
@@ -3745,6 +3785,217 @@ function getMedianMagnitude(points, getValue = point => point && point.y) {
     return magnitudes[Math.floor(magnitudes.length / 2)];
 }
 
+// ANALYSIS START
+// Pure sample-based analysis: roots, extrema, intersections, area
+// between curves and tangent equation. Self-contained so it can be
+// unit-tested in node (tests/analysis.test.js).
+function analysisMedianMagnitude(values) {
+    const magnitudes = values
+        .filter(value => Number.isFinite(value) && Math.abs(value) < 1e6)
+        .map(value => Math.abs(value))
+        .sort((a, b) => a - b);
+    return magnitudes.length
+        ? magnitudes[Math.floor(magnitudes.length / 2)]
+        : 0;
+}
+
+function analysisValidPoint(point) {
+    return point && Number.isFinite(point.x) &&
+        point.y !== null && Number.isFinite(point.y) &&
+        Math.abs(point.y) < 1e6;
+}
+
+// Zero crossings of a sampled difference, refined by bisection on the
+// piecewise-linear interpolant. Sign changes across a vertical
+// asymptote (huge jump, e.g. 1/x at 0) are rejected by magnitude.
+function findCrossingsFromSamples(samples) {
+    // samples: [{x, y, diff}] with diff possibly NaN for gaps.
+    const crossings = [];
+    const typical = analysisMedianMagnitude(samples.map(s => s && s.diff));
+    const tolerance = typical > 0 ? Math.min(1e-6, typical * 1e-3) : 1e-6;
+    let previous = null;
+    let inZeroRun = false;
+    for (const sample of samples) {
+        if (!sample || !Number.isFinite(sample.x) ||
+            !Number.isFinite(sample.diff) || !Number.isFinite(sample.y)) {
+            previous = null;
+            inZeroRun = false;
+            continue;
+        }
+        if (Math.abs(sample.diff) <= tolerance) {
+            if (!inZeroRun) crossings.push({ x: sample.x, y: sample.y });
+            inZeroRun = true;
+            previous = sample;
+            continue;
+        }
+        if (previous && !inZeroRun &&
+            Math.sign(previous.diff) !== Math.sign(sample.diff)) {
+            const jump = Math.abs(previous.diff) + Math.abs(sample.diff);
+            const asymptote = typical > tolerance && jump > typical * 30;
+            if (!asymptote) {
+                // Bisection on the linear interpolant of diff.
+                let lo = previous.x, hi = sample.x;
+                let loDiff = previous.diff;
+                for (let i = 0; i < 48; i++) {
+                    const mid = (lo + hi) / 2;
+                    const ratio = (mid - previous.x) / (sample.x - previous.x);
+                    const midDiff = previous.diff +
+                        (sample.diff - previous.diff) * ratio;
+                    if (Math.sign(midDiff) === Math.sign(loDiff)) {
+                        lo = mid; loDiff = midDiff;
+                    } else {
+                        hi = mid;
+                    }
+                }
+                const x = (lo + hi) / 2;
+                const ratio = (x - previous.x) / (sample.x - previous.x);
+                crossings.push({
+                    x,
+                    y: previous.y + (sample.y - previous.y) * ratio
+                });
+            }
+        }
+        previous = sample;
+        inZeroRun = false;
+    }
+    return crossings;
+}
+
+function findRootsFromSamples(points) {
+    if (!Array.isArray(points)) return [];
+    return findCrossingsFromSamples(points.map(point =>
+        analysisValidPoint(point)
+            ? { x: point.x, y: 0, diff: point.y }
+            : null));
+}
+
+function findIntersectionsFromSamples(functionPoints, secondPoints) {
+    if (!Array.isArray(functionPoints) || !Array.isArray(secondPoints)) {
+        return [];
+    }
+    const length = Math.min(functionPoints.length, secondPoints.length);
+    const samples = [];
+    for (let i = 0; i < length; i++) {
+        const f = functionPoints[i];
+        const g = secondPoints[i];
+        samples.push(analysisValidPoint(f) && analysisValidPoint(g) &&
+            Math.abs(f.x - g.x) <= 1e-8
+            ? { x: f.x, y: f.y, diff: f.y - g.y }
+            : null);
+    }
+    return findCrossingsFromSamples(samples);
+}
+
+// Local minima/maxima from samples, refined by parabolic interpolation
+// through the three points around each extremum.
+function findExtremaFromSamples(points) {
+    if (!Array.isArray(points) || points.length < 3) return [];
+    const typical = analysisMedianMagnitude(
+        points.map(point => point && point.y));
+    const extrema = [];
+    for (let i = 1; i < points.length - 1; i++) {
+        const left = points[i - 1];
+        const point = points[i];
+        const right = points[i + 1];
+        if (!analysisValidPoint(left) || !analysisValidPoint(point) ||
+            !analysisValidPoint(right)) continue;
+        const isMax = point.y > left.y && point.y >= right.y;
+        const isMin = point.y < left.y && point.y <= right.y;
+        if (!isMax && !isMin) continue;
+        // Reject asymptote artefacts: neighbours wildly larger in
+        // magnitude than the typical value.
+        if (typical > 0 &&
+            (Math.abs(left.y - point.y) > typical * 30 ||
+             Math.abs(right.y - point.y) > typical * 30)) continue;
+        // Parabolic refinement (uniform-ish spacing assumed locally).
+        let x = point.x;
+        let y = point.y;
+        const denom = left.y - 2 * point.y + right.y;
+        if (denom !== 0) {
+            const offset = 0.5 * (left.y - right.y) / denom;
+            if (Number.isFinite(offset) && Math.abs(offset) <= 1) {
+                const step = (right.x - left.x) / 2;
+                x = point.x + offset * step;
+                y = point.y - 0.25 * (left.y - right.y) * offset;
+            }
+        }
+        const kind = isMax ? "max" : "min";
+        const last = extrema[extrema.length - 1];
+        if (last && last.kind === kind &&
+            Math.abs(last.x - x) <= Math.abs(right.x - left.x)) {
+            if ((kind === "max" && y > last.y) ||
+                (kind === "min" && y < last.y)) {
+                last.x = x; last.y = y;
+            }
+            continue;
+        }
+        extrema.push({ x, y, kind });
+    }
+    return extrema;
+}
+
+// Exact integral of |f-g| for the piecewise-linear interpolants over
+// [minX, maxX], with bound interpolation. Returns null on gaps.
+function areaBetweenFromSamples(functionPoints, secondPoints, minX, maxX) {
+    if (!Array.isArray(functionPoints) || !Array.isArray(secondPoints) ||
+        !Number.isFinite(minX) || !Number.isFinite(maxX)) return null;
+    const lo = Math.min(minX, maxX);
+    const hi = Math.max(minX, maxX);
+    if (hi <= lo) return null;
+    const length = Math.min(functionPoints.length, secondPoints.length);
+    const diffAt = index => {
+        const f = functionPoints[index];
+        const g = secondPoints[index];
+        return analysisValidPoint(f) && analysisValidPoint(g) &&
+            Math.abs(f.x - g.x) <= 1e-8
+            ? { x: f.x, diff: f.y - g.y }
+            : null;
+    };
+    let area = 0;
+    let covered = false;
+    for (let i = 1; i < length; i++) {
+        const a = diffAt(i - 1);
+        const b = diffAt(i);
+        if (!a || !b || b.x <= lo || a.x >= hi) continue;
+        const x0 = Math.max(a.x, lo);
+        const x1 = Math.min(b.x, hi);
+        if (x1 <= x0) continue;
+        const span = b.x - a.x;
+        const d0 = a.diff + (b.diff - a.diff) * ((x0 - a.x) / span);
+        const d1 = a.diff + (b.diff - a.diff) * ((x1 - a.x) / span);
+        const width = x1 - x0;
+        if (d0 === 0 || d1 === 0 || Math.sign(d0) === Math.sign(d1)) {
+            area += width * (Math.abs(d0) + Math.abs(d1)) / 2;
+        } else {
+            // Two triangles where the difference crosses zero.
+            const total = Math.abs(d0) + Math.abs(d1);
+            area += width * (d0 * d0 + d1 * d1) / (2 * total);
+        }
+        covered = true;
+    }
+    return covered ? area : null;
+}
+
+// Plain-syntax tangent equation, e.g. "y=4*x-4", ready to typeset.
+function tangentEquationPlain(x0, y0, slope) {
+    if (![x0, y0, slope].every(Number.isFinite)) return "";
+    const trim = value => {
+        const rounded = Math.round(value * 1000) / 1000;
+        return String(Object.is(rounded, -0) ? 0 : rounded);
+    };
+    const intercept = y0 - slope * x0;
+    let linear = "";
+    if (slope === 1) linear = "x";
+    else if (slope === -1) linear = "-x";
+    else if (slope !== 0) linear = `${trim(slope)}*x`;
+    if (!linear) return `y=${trim(intercept)}`;
+    if (Math.abs(intercept) < 5e-4) return `y=${linear}`;
+    return intercept > 0
+        ? `y=${linear}+${trim(intercept)}`
+        : `y=${linear}-${trim(Math.abs(intercept))}`;
+}
+// ANALYSIS END
+
 function getInflectionPoints(secondDerivativePoints, functionPoints) {
     if (!Array.isArray(secondDerivativePoints) || !Array.isArray(functionPoints)) return [];
     const points = [];
@@ -4015,6 +4266,170 @@ function drawMinorGrid(min, max, majorStep, toPixel, horizontal, plotWidth, plot
         }
     }
     ctx.stroke();
+}
+
+function drawAreaBetween(fPoints, gPoints, xmin, xmax, toX, toY, plotWidth, plotHeight) {
+    const minX = Math.max(Math.min(xmin, xmax), view.xmin);
+    const maxX = Math.min(Math.max(xmin, xmax), view.xmax);
+    if (!(maxX > minX)) return;
+    const length = Math.min(fPoints.length, gPoints.length);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plotBounds.left, plotBounds.top, plotWidth, plotHeight);
+    ctx.clip();
+    ctx.fillStyle = "rgba(124, 58, 237, 0.14)";
+    let segment = [];
+    const fillSegment = () => {
+        if (segment.length >= 2) {
+            ctx.beginPath();
+            ctx.moveTo(toX(segment[0].x), toY(segment[0].fy));
+            for (const point of segment) ctx.lineTo(toX(point.x), toY(point.fy));
+            for (let i = segment.length - 1; i >= 0; i--) {
+                ctx.lineTo(toX(segment[i].x), toY(segment[i].gy));
+            }
+            ctx.closePath();
+            ctx.fill();
+        }
+        segment = [];
+    };
+    for (let i = 0; i < length; i++) {
+        const f = fPoints[i];
+        const g = gPoints[i];
+        if (!analysisValidPoint(f) || !analysisValidPoint(g) ||
+            Math.abs(f.x - g.x) > 1e-8) {
+            fillSegment();
+            continue;
+        }
+        if (f.x < minX) continue;
+        if (f.x > maxX) break;
+        segment.push({ x: f.x, fy: f.y, gy: g.y });
+    }
+    fillSegment();
+    ctx.restore();
+}
+
+function drawExtremaMarkers(extrema, toX, toY, plotWidth, plotHeight) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plotBounds.left, plotBounds.top, plotWidth, plotHeight);
+    ctx.clip();
+    for (const point of extrema) {
+        const px = toX(point.x);
+        const py = toY(point.y);
+        if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
+        ctx.beginPath();
+        ctx.moveTo(px, py - 6);
+        ctx.lineTo(px + 6, py);
+        ctx.lineTo(px, py + 6);
+        ctx.lineTo(px - 6, py);
+        ctx.closePath();
+        ctx.fillStyle = point.kind === "max"
+            ? canvasPalette.pink : canvasPalette.purple;
+        ctx.strokeStyle = canvasPalette.canvas;
+        ctx.lineWidth = 1.5;
+        ctx.fill();
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+// Coordinate labels with simple overlap avoidance; capped so dense
+// functions (sin over a wide view) stay readable.
+function drawAnalysisLabels(items, toX, toY, xAxisY, plotWidth, plotHeight) {
+    if (!items.length) return;
+    const colors = {
+        root: canvasPalette.green,
+        intersection: canvasPalette.blue,
+        min: canvasPalette.purple,
+        max: canvasPalette.pink
+    };
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plotBounds.left, plotBounds.top, plotWidth, plotHeight);
+    ctx.clip();
+    ctx.font = '600 11px "JetBrains Mono", ui-monospace, monospace';
+    ctx.textBaseline = "middle";
+    const placed = [];
+    let drawn = 0;
+    for (const point of items) {
+        if (drawn >= 14) break;
+        if (!Number.isFinite(point.x) || !Number.isFinite(point.y) ||
+            point.x < view.xmin || point.x > view.xmax) continue;
+        const label = point.type === "root"
+            ? `(${formatNumber(point.x, 2)}, 0)`
+            : `(${formatNumber(point.x, 2)}, ${formatNumber(point.y, 2)})`;
+        const width = ctx.measureText(label).width + 12;
+        const height = 18;
+        const px = toX(point.x);
+        const py = point.type === "root" ? xAxisY : toY(point.y);
+        const above = point.type !== "max";
+        let lx = Math.max(plotBounds.left + 2,
+            Math.min(px - width / 2, plotBounds.left + plotWidth - width - 2));
+        let ly = above ? py - height - 10 : py + 10;
+        ly = Math.max(plotBounds.top + 2,
+            Math.min(ly, plotBounds.top + plotHeight - height - 2));
+        const overlaps = placed.some(rect =>
+            lx < rect.x + rect.w && lx + width > rect.x &&
+            ly < rect.y + rect.h && ly + height > rect.y);
+        if (overlaps) continue;
+        placed.push({ x: lx, y: ly, w: width, h: height });
+        ctx.beginPath();
+        if (typeof ctx.roundRect === "function") {
+            ctx.roundRect(lx, ly, width, height, 9);
+        } else {
+            ctx.rect(lx, ly, width, height);
+        }
+        ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+        ctx.fill();
+        ctx.strokeStyle = colors[point.type] || canvasPalette.muted;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = canvasPalette.text;
+        ctx.textAlign = "center";
+        ctx.fillText(label, lx + width / 2, ly + height / 2 + 0.5);
+        drawn++;
+    }
+    ctx.restore();
+}
+
+let lastAnalysisSummaryKey = "";
+function updateAnalysisSummary({ roots, extrema, intersections, areaBetween }) {
+    const coord = point =>
+        `(${formatNumber(point.x, 3)}, ${formatNumber(point.y, 3)})`;
+    const cap = (list, format) => list.length > 8
+        ? `${list.slice(0, 8).map(format).join("  ")}  … (+${list.length - 8})`
+        : list.map(format).join("  ");
+    const chips = [];
+    if (roots && roots.length) {
+        chips.push([t("rootsLabel"), cap(roots, p => `x = ${formatNumber(p.x, 3)}`)]);
+    }
+    if (extrema && extrema.length) {
+        chips.push([t("extremaLabel"), cap(extrema,
+            p => `${t(p.kind === "max" ? "localMax" : "localMin")} ${coord(p)}`)]);
+    }
+    if (intersections && intersections.length) {
+        chips.push([t("intersectionsLabel"), cap(intersections, coord)]);
+    }
+    if (areaBetween !== null && areaBetween !== undefined) {
+        chips.push([t("areaLabel"), formatNumber(areaBetween, 4)]);
+    }
+    const key = JSON.stringify(chips);
+    if (key === lastAnalysisSummaryKey) return;
+    lastAnalysisSummaryKey = key;
+    analysisSummary.replaceChildren();
+    for (const [label, value] of chips) {
+        const chip = document.createElement("span");
+        chip.className = "analysis-chip";
+        const labelEl = document.createElement("span");
+        labelEl.className = "result-label";
+        labelEl.textContent = label;
+        const valueEl = document.createElement("strong");
+        valueEl.textContent = value;
+        chip.append(labelEl, valueEl);
+        analysisSummary.appendChild(chip);
+    }
+    analysisSummary.hidden = chips.length === 0;
+    updateResultBarVisibility();
 }
 
 function drawIntegralArea(points, xmin, xmax, baselineY, toX, toY, plotWidth, plotHeight, fillColor) {
@@ -4319,15 +4734,31 @@ function drawGraph() {
     const inflectionPoints = hasConcavity
         ? getInflectionPoints(currentData.secondDerivativePoints, currentData.points)
         : [];
+    const integrationBounds = getIntegrationBounds();
     const roots = hasKeyPoints
-        ? getZeroCrossings(currentData.points, point => point.y)
+        ? findRootsFromSamples(currentData.points)
         : [];
     const intercept = hasKeyPoints
         ? getYIntercept(currentData.points)
         : null;
     const intersections = hasKeyPoints && hasGData
-        ? getFunctionIntersections(currentData.points, gData.points)
+        ? findIntersectionsFromSamples(currentData.points, gData.points)
         : [];
+    const extrema = showExtremaInput.checked && hasCurrentData
+        ? findExtremaFromSamples(currentData.points)
+        : [];
+    const areaBetween = showAreaBetweenInput.checked &&
+        hasCurrentData && hasGData
+        ? areaBetweenFromSamples(
+            currentData.points, gData.points,
+            integrationBounds.min, integrationBounds.max)
+        : null;
+    updateAnalysisSummary({
+        roots: hasKeyPoints ? roots : null,
+        extrema: showExtremaInput.checked && hasCurrentData ? extrema : null,
+        intersections: hasKeyPoints && hasGData ? intersections : null,
+        areaBetween
+    });
     fLegend.classList.toggle("is-mode-hidden", !showF);
     fDerivativeLegend.classList.toggle("is-mode-hidden", !showF);
     fDerivativeLegend.classList.toggle("is-hidden", !showDerivativeInput.checked);
@@ -4359,7 +4790,6 @@ function drawGraph() {
 
     const plotWidth = width - plotBounds.left - plotBounds.right;
     const plotHeight = height - plotBounds.top - plotBounds.bottom;
-    const integrationBounds = getIntegrationBounds();
     const toX = x => plotBounds.left + ((x - view.xmin) / (view.xmax - view.xmin)) * plotWidth;
     const toY = y => plotBounds.top + plotHeight - ((y - ymin) / (ymax - ymin)) * plotHeight;
     const xAxisY = Math.max(plotBounds.top, Math.min(plotBounds.top + plotHeight, toY(0)));
@@ -4454,6 +4884,13 @@ function drawGraph() {
         );
     }
 
+    if (areaBetween !== null) {
+        drawAreaBetween(
+            currentData.points, gData.points,
+            integrationBounds.min, integrationBounds.max,
+            toX, toY, plotWidth, plotHeight
+        );
+    }
     if (hasCurrentData) {
         drawSeries(currentData.points, canvasPalette.blue, 2.25);
     }
@@ -4481,6 +4918,17 @@ function drawGraph() {
             roots, intersections, intercept, toX, toY, xAxisY, plotWidth, plotHeight
         );
     }
+    if (extrema.length) {
+        drawExtremaMarkers(extrema, toX, toY, plotWidth, plotHeight);
+    }
+    drawAnalysisLabels(
+        [
+            ...roots.map(point => ({ ...point, type: "root" })),
+            ...extrema.map(point => ({ ...point, type: point.kind })),
+            ...intersections.map(point => ({ ...point, type: "intersection" }))
+        ],
+        toX, toY, xAxisY, plotWidth, plotHeight
+    );
 
     if (hoverPoint && Number.isFinite(hoverPoint.x) &&
         hoverPoint.x >= view.xmin && hoverPoint.x <= view.xmax) {
@@ -4625,6 +5073,8 @@ function buildShareUrl() {
     params.set("concavity", showConcavityInput.checked ? "1" : "0");
     params.set("keypoints", showKeyPointsInput.checked ? "1" : "0");
     params.set("tangent", showTangentInput.checked ? "1" : "0");
+    params.set("extrema", showExtremaInput.checked ? "1" : "0");
+    params.set("areaBetween", showAreaBetweenInput.checked ? "1" : "0");
     params.set("gDerivative", showGDerivativeInput.checked ? "1" : "0");
     params.set("display", displayMode);
     url.search = params.toString();
@@ -5551,6 +6001,7 @@ addGButton.addEventListener("click", () => {
     gExpressionRow.style.removeProperty("display");
     gExpressionRow.hidden = false;
     gDerivativeToggle.hidden = false;
+        areaBetweenToggle.hidden = false;
     addGButton.style.removeProperty("display");
     addGButton.hidden = true;
     addGButton.setAttribute("aria-expanded", "true");
@@ -5562,6 +6013,7 @@ removeGButton.addEventListener("click", () => {
     gExpressionRow.style.removeProperty("display");
     gExpressionRow.hidden = true;
     gDerivativeToggle.hidden = true;
+            areaBetweenToggle.hidden = true;
     showGDerivativeInput.checked = false;
     addGButton.style.removeProperty("display");
     addGButton.hidden = false;
@@ -5598,7 +6050,8 @@ guideDialog.addEventListener("close", () => {
     guideScroll.scrollTop = 0;
     guideOpenButton.focus();
 });
-[showDerivativeInput, showGDerivativeInput, showConcavityInput, showKeyPointsInput]
+[showDerivativeInput, showGDerivativeInput, showConcavityInput, showKeyPointsInput,
+ showExtremaInput, showAreaBetweenInput]
     .forEach(input => {
         input.addEventListener("change", () => {
             updateAnalysisActiveCount();

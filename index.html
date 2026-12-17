@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
-    <link rel="stylesheet" href="style.css?v=64">
+    <link rel="stylesheet" href="style.css?v=65">
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -235,6 +235,8 @@
                             Pour repérer un point, zoomez dans sa zone ou resserrez les bornes X;
                             une racine hors de l'intervalle ne peut pas apparaître.
                         </p>
+                        <h4>Extrema locaux & aire entre courbes</h4>
+                        <p><strong>Extrema locaux</strong> marque les minimums et maximums de f(x) sur l'intervalle visible, avec leurs coordonnées. Quand g(x) est définie, <strong>Aire entre f et g</strong> ombre la région entre les deux courbes et affiche ∫|f(x) − g(x)|dx sur les bornes d'intégration. Les racines, extrema et intersections sont aussi listés sous les résultats.</p>
                         <h4>Droite tangente</h4>
                         <p>
                             Activez <strong>Droite tangente</strong> pour tracer la tangente à
@@ -672,6 +674,26 @@
                                        aria-label="Points remarquables" data-i18n-aria-label="keyPoints">
                                 <span class="switch" aria-hidden="true"></span>
                             </label>
+                            <label class="derivative-toggle" id="extremaToggle"
+                                   for="showExtrema">
+                                <span class="toggle-copy">
+                                    <span class="toggle-title" data-i18n="showExtrema">Extrema locaux</span>
+                                    <span class="toggle-subtitle" data-i18n="plotExtrema">Minimums & maximums de f(x)</span>
+                                </span>
+                                <input type="checkbox" id="showExtrema" checked
+                                       aria-label="Extrema locaux" data-i18n-aria-label="showExtrema">
+                                <span class="switch" aria-hidden="true"></span>
+                            </label>
+                            <label class="derivative-toggle" id="areaBetweenToggle"
+                                   for="showAreaBetween" hidden>
+                                <span class="toggle-copy">
+                                    <span class="toggle-title" data-i18n="areaBetween">Aire entre f et g</span>
+                                    <span class="toggle-subtitle" data-i18n="areaBetweenSub">∫|f(x) − g(x)|dx sur les bornes</span>
+                                </span>
+                                <input type="checkbox" id="showAreaBetween" checked
+                                       aria-label="Aire entre f et g" data-i18n-aria-label="areaBetween">
+                                <span class="switch" aria-hidden="true"></span>
+                            </label>
                             <label class="derivative-toggle" id="tangentToggle"
                                    for="showTangent">
                                 <span class="toggle-copy">
@@ -972,6 +994,7 @@
                             <span class="result-label">∫ g(x) dx</span><strong id="gIntegralResult"></strong>
                         </span>
                     </div>
+                    <div class="analysis-summary" id="analysisSummary" hidden></div>
                     <div class="result-row sequence-results-row" id="sequenceResultsRow" hidden>
                         <span class="result-item sequence-result-item">
                             <span class="result-label">u<sub id="sequenceEvalIndex">5</sub></span>
@@ -1097,6 +1120,6 @@
        
     </div>
     <script src="wasm_loader.js?v=1" defer></script>
-    <script src="script.js?v=50" defer></script>
+    <script src="script.js?v=51" defer></script>
 </body>
 </html>

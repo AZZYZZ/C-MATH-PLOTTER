@@ -1,0 +1,91 @@
+// Unit tests for the sample-based analysis section of script.js.
+// Run: node --test tests/analysis.test.js
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const source = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
+const section = source.slice(
+    source.indexOf("// ANALYSIS START"),
+    source.indexOf("// ANALYSIS END"));
+const sandbox = {};
+vm.createContext(sandbox);
+vm.runInContext(section, sandbox);
+const {
+    findRootsFromSamples,
+    findExtremaFromSamples,
+    findIntersectionsFromSamples,
+    areaBetweenFromSamples,
+    tangentEquationPlain
+} = sandbox;
+
+const sample = (fn, xmin = -10, xmax = 10, n = 501) =>
+    Array.from({ length: n }, (_, i) => {
+        const x = xmin + (xmax - xmin) * i / (n - 1);
+        const y = fn(x);
+        return { x, y: Number.isFinite(y) ? y : null };
+    });
+
+test("roots of x^2-4 are -2 and 2", () => {
+    const roots = findRootsFromSamples(sample(x => x * x - 4));
+    assert.equal(roots.length, 2);
+    assert.ok(Math.abs(roots[0].x + 2) < 1e-3, roots[0].x);
+    assert.ok(Math.abs(roots[1].x - 2) < 1e-3, roots[1].x);
+});
+
+test("1/x has no false root across the asymptote", () => {
+    const roots = findRootsFromSamples(sample(x => 1 / x));
+    assert.equal(roots.length, 0);
+});
+
+test("sin(x) extrema near pi/2 + k*pi with alternating kinds", () => {
+    const extrema = findExtremaFromSamples(sample(Math.sin, -10, 10));
+    assert.ok(extrema.length >= 6, extrema.length);
+    for (const e of extrema) {
+        assert.ok(Math.abs(Math.abs(e.y) - 1) < 0.01, e);
+        assert.equal(e.kind, e.y > 0 ? "max" : "min");
+    }
+    const near = extrema.find(e => Math.abs(e.x - Math.PI / 2) < 0.05);
+    assert.ok(near && near.kind === "max");
+});
+
+test("x^2-4 minimum at (0,-4)", () => {
+    const extrema = findExtremaFromSamples(sample(x => x * x - 4));
+    assert.equal(extrema.length, 1);
+    assert.equal(extrema[0].kind, "min");
+    assert.ok(Math.abs(extrema[0].x) < 0.05);
+    assert.ok(Math.abs(extrema[0].y + 4) < 0.01);
+});
+
+test("intersections of x^2 and x are 0 and 1", () => {
+    const points = findIntersectionsFromSamples(
+        sample(x => x * x, -2, 2), sample(x => x, -2, 2));
+    assert.equal(points.length, 2);
+    assert.ok(Math.abs(points[0].x) < 1e-3, points[0].x);
+    assert.ok(Math.abs(points[1].x - 1) < 1e-3, points[1].x);
+    assert.ok(Math.abs(points[1].y - 1) < 1e-3);
+});
+
+test("area between x^2 and x on [0,1] is 1/6", () => {
+    const area = areaBetweenFromSamples(
+        sample(x => x * x, -2, 2), sample(x => x, -2, 2), 0, 1);
+    assert.ok(Math.abs(area - 1 / 6) < 1e-3, area);
+});
+
+test("area between sin and cos on [0, 2pi] approx 4*sqrt(2)", () => {
+    const area = areaBetweenFromSamples(
+        sample(Math.sin, 0, 2 * Math.PI, 2001),
+        sample(Math.cos, 0, 2 * Math.PI, 2001),
+        0, 2 * Math.PI);
+    assert.ok(Math.abs(area - 4 * Math.SQRT2) < 0.01, area);
+});
+
+test("tangent to x^2 at x=2 is y=4x-4", () => {
+    assert.equal(tangentEquationPlain(2, 4, 4), "y=4*x-4");
+    assert.equal(tangentEquationPlain(0, 1, 0), "y=1");
+    assert.equal(tangentEquationPlain(1, 2, 1), "y=x+1");
+    assert.equal(tangentEquationPlain(0, 0, -1), "y=-x");
+    assert.equal(tangentEquationPlain(3, 9, 6), "y=6*x-9");
+});
