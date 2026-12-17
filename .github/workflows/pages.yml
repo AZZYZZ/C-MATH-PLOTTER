@@ -1,0 +1,63 @@
+name: Deploy to Cloudflare Pages
+
+# Phase 1 split: static frontend + WASM on Cloudflare Pages
+# (c-math-plotter.pages.dev), Render stays the API fallback.
+# Requires repository secrets CLOUDFLARE_API_TOKEN (Pages: Edit) and
+# CLOUDFLARE_ACCOUNT_ID. The Pages project "c-math-plotter" must exist
+# as a Direct Upload project before the first run.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: cloudflare-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run JS tests
+        run: node --test tests/math-editor.test.js tests/analysis.test.js
+
+      # Same emcc flags and pinned emsdk as the Dockerfile wasm stage.
+      - name: Build WASM engine (pinned emsdk)
+        run: |
+          docker run --rm \
+            -v "$PWD:/src" -w /src \
+            -u "$(id -u):$(id -g)" \
+            emscripten/emsdk:7.0.1 \
+            emcc programme.c -O3 --no-entry -s WASM=1 \
+              -s EXPORTED_FUNCTIONS='["_wasm_eval_point","_wasm_eval_batch","_wasm_eval_point_params","_wasm_eval_batch_params","_malloc","_free"]' \
+              -s EXPORTED_RUNTIME_METHODS='["ccall","cwrap","HEAPF64","HEAPU8","lengthBytesUTF8","stringToUTF8"]' \
+              -s ALLOW_MEMORY_GROWTH=1 -lm -o wasm_engine.js
+
+      - name: Assemble dist (whitelist)
+        run: |
+          rm -rf dist
+          mkdir dist
+          cp index.html style.css script.js wasm_loader.js \
+             wasm_engine.js wasm_engine.wasm favicon.png \
+             robots.txt sitemap.xml manifest.webmanifest _headers \
+             dist/
+          ls -la dist
+          test -f dist/_headers
+          test ! -e dist/programme.c
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+          wranglerVersion: "4.136.3"
+          command: pages deploy dist --project-name=c-math-plotter --branch=main
