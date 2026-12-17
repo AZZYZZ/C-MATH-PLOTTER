@@ -4032,9 +4032,9 @@ button,
     .terms-details summary::after { transition: none; }
 }
 
-/* Mobile footer (<=639px): compact professional card — brand,
-   essential links, visible contact pill, copyright. Filled but
-   modest height; desktop columns and fullscreen hiding unchanged. */
+/* Mobile footer (<=639px): compact professional, NO box/card —
+   transparent on page background, brand, essential links, visible
+   contact pill, copyright. Desktop/fullscreen unchanged. */
 .footer-mobile { display: none; }
 @media (max-width: 639px) {
     .app-footer {
@@ -4048,12 +4048,15 @@ button,
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 8px;
-        padding: 16px 16px 13px;
-        border: 1px solid var(--hairline);
-        border-radius: 20px;
-        background: var(--surface);
-        box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 8px 24px rgba(0,0,0,0.05);
+        gap: 10px;
+        width: 100%;
+        max-width: 420px;
+        margin: 0 auto;
+        padding: 6px 8px 2px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
         text-align: center;
     }
     .footer-mobile-brand-row {
@@ -4091,7 +4094,7 @@ button,
         text-overflow: ellipsis;
         border: 1px solid var(--hairline);
         border-radius: 999px;
-        background: #f5f5f7;
+        background: #ffffff;
         color: var(--text);
         font: inherit;
         font-size: 0.82rem;
