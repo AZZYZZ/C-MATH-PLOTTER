@@ -124,9 +124,12 @@ const sequenceExamplesContent = document.getElementById("sequenceExamplesContent
 const langSwitch = document.getElementById("langSwitch");
 const langFrButton = document.getElementById("langFrButton");
 const langEnButton = document.getElementById("langEnButton");
-const exprPreview = document.getElementById("exprPreview");
-const gExprPreview = document.getElementById("gExprPreview");
-const sequenceExprPreview = document.getElementById("sequenceExprPreview");
+const mathEditorStates = new WeakMap();
+// The expression fields are typeset math editors; set them up before
+// anything reads .value / selectionStart from them.
+setupMathEditor(exprInput);
+setupMathEditor(gExprInput);
+setupMathEditor(sequenceExprInput);
 
 const initialView = { xmin: -10, xmax: 10 };
 const expressionHistoryStorageKey = "cMathPlotter.recentExpressions";
@@ -499,8 +502,10 @@ function needsImplicitMultiplication(prefix, current, functionNames) {
 // superscript, sqrt(x) -> √x with a vinculum, (x+1)/(x-1) -> a stacked
 // fraction, sin^2(x) -> sin²(x), pi -> π, u_n -> u with subscript n.
 // Pure string -> HTML; every character of user input is escaped, so the
-// result is safe to assign to innerHTML. The editable inputs keep the plain
-// typed syntax; this is display only.
+// result is safe to assign to innerHTML. With annotate=true (the math
+// editor), leaves carry data-s/data-e plain-source offsets so the caret
+// can be mapped between the typeset display and the plain syntax, which
+// remains the source of truth internally (x^2, sin^2(x), sqrt(x), pi).
 function escapeMathHtml(text) {
     return String(text).replace(/[&<>"']/g, character => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;",
@@ -508,10 +513,10 @@ function escapeMathHtml(text) {
     }[character]));
 }
 
-function renderMathHTML(raw) {
+function renderMathHTML(raw, annotate = false) {
     if (typeof raw !== "string") return "";
-    const source = raw.trim();
-    if (!source) return "";
+    const source = annotate ? raw : raw.trim();
+    if (!source.trim()) return "";
 
     const FUNCTIONS = new Set([
         "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh",
@@ -544,7 +549,8 @@ function renderMathHTML(raw) {
         if (/\s/.test(character)) { i++; continue; }
         let match = rest.match(/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/);
         if (match) {
-            tokens.push({ type: "number", value: match[0] });
+            tokens.push({ type: "number", value: match[0],
+                start: i, end: i + match[0].length });
             i += match[0].length;
             continue;
         }
@@ -554,58 +560,66 @@ function renderMathHTML(raw) {
             // can typeset a real subscript.
             const parts = match[0].split("_");
             if (parts.length > 1 && parts[0]) {
-                tokens.push({ type: "ident", value: parts[0] });
-                tokens.push({ type: "op", value: "_" });
+                tokens.push({ type: "ident", value: parts[0],
+                    start: i, end: i + parts[0].length });
+                tokens.push({ type: "op", value: "_",
+                    start: i + parts[0].length, end: i + parts[0].length + 1 });
                 const tail = parts.slice(1).join("_");
                 if (tail) {
+                    const tailStart = i + parts[0].length + 1;
                     tokens.push(/^\d+$/.test(tail)
-                        ? { type: "number", value: tail }
-                        : { type: "ident", value: tail });
+                        ? { type: "number", value: tail,
+                            start: tailStart, end: tailStart + tail.length }
+                        : { type: "ident", value: tail,
+                            start: tailStart, end: tailStart + tail.length });
                 }
             } else {
-                tokens.push({ type: "ident", value: match[0] });
+                tokens.push({ type: "ident", value: match[0],
+                    start: i, end: i + match[0].length });
             }
             i += match[0].length;
             continue;
         }
         if ("+-−*/×·÷^_(),|".includes(character)) {
-            tokens.push({ type: "op", value: character });
+            tokens.push({ type: "op", value: character, start: i, end: i + 1 });
             i++;
             continue;
         }
         if (character === "π" || character === "θ" || character === "∞") {
-            tokens.push({ type: "symbol", value: character });
+            tokens.push({ type: "symbol", value: character, start: i, end: i + 1 });
             i++;
             continue;
         }
         if (character === "√") {
-            tokens.push({ type: "ident", value: "sqrt" });
+            tokens.push({ type: "ident", value: "sqrt", start: i, end: i + 1 });
             i++;
             continue;
         }
         if (SUPERSCRIPTS[character]) {
             let value = "";
+            const start = i;
             while (i < source.length && SUPERSCRIPTS[source[i]]) {
                 value += SUPERSCRIPTS[source[i++]];
             }
-            tokens.push({ type: "superscript", value });
+            tokens.push({ type: "superscript", value, start, end: i });
             continue;
         }
         if (SUBSCRIPTS[character]) {
             let value = "";
+            const start = i;
             while (i < source.length && SUBSCRIPTS[source[i]]) {
                 value += SUBSCRIPTS[source[i++]];
             }
-            tokens.push({ type: "subscript", value });
+            tokens.push({ type: "subscript", value, start, end: i });
             continue;
         }
         if (character === "<" && rest[1] === "=") {
-            tokens.push({ type: "op", value: "≤" }); i += 2; continue;
+            tokens.push({ type: "op", value: "≤", start: i, end: i + 2 }); i += 2; continue;
         }
         if (character === ">" && rest[1] === "=") {
-            tokens.push({ type: "op", value: "≥" }); i += 2; continue;
+            tokens.push({ type: "op", value: "≥", start: i, end: i + 2 }); i += 2; continue;
         }
-        tokens.push({ type: "text", value: character });
+        tokens.push({ type: "text", value: character, start: i, end: i + 1 });
         i++;
     }
 
@@ -616,18 +630,30 @@ function renderMathHTML(raw) {
     const isOp = (token, values) =>
         token && token.type === "op" && values.includes(token.value);
     const node = (html, kind = "atom", inner = null) => ({ html, kind, inner });
+    // Wrap a rendered leaf with its plain-source range for caret mapping.
+    const leaf = (html, start, end) => annotate
+        ? `<span class="math-leaf" data-s="${start}" data-e="${end}">${html}</span>`
+        : html;
+    const emptyLeaf = at => annotate
+        ? `<span class="math-leaf math-empty" data-s="${at}" data-e="${at}"></span>`
+        : "";
 
-    function renderNumber(value) {
+    function renderNumber(token) {
+        const value = token.value;
         const scientific = value.match(/^(\d+(?:\.\d*)?|\.\d+)[eE]([+-]?\d+)$/);
         if (scientific) {
             const exponent = scientific[2].replace("-", "−").replace(/^\+/, "");
+            const eIndex = token.start + scientific[1].length;
             return node(
-                `${escapeMathHtml(scientific[1])}<span class="math-op math-dot">·</span>10` +
-                `<sup class="math-sup">${escapeMathHtml(exponent)}</sup>`,
+                leaf(escapeMathHtml(scientific[1]), token.start, eIndex) +
+                leaf(`<span class="math-op math-dot">·</span>`, eIndex, eIndex + 1) +
+                leaf("10", eIndex + 1, token.end) +
+                `<sup class="math-sup">${leaf(escapeMathHtml(exponent),
+                    eIndex + 1, token.end)}</sup>`,
                 "number"
             );
         }
-        return node(escapeMathHtml(value), "number");
+        return node(leaf(escapeMathHtml(value), token.start, token.end), "number");
     }
 
     function stripParens(item) {
@@ -647,16 +673,17 @@ function renderMathHTML(raw) {
     function parseExpression() {
         let left = parseTerm();
         while (isOp(peek(), ["+", "-", "−"])) {
-            const operator = next().value === "+" ? "+" : "−";
+            const opToken = next();
+            const operator = opToken.value === "+" ? "+" : "−";
             const right = parseTerm();
+            const opHtml = leaf(
+                `<span class="math-op math-op-spaced">${operator}</span>`,
+                opToken.start, opToken.end);
             if (!right) {
-                left = node(`${left.html}<span class="math-op">${operator}</span>`);
+                left = node(`${left.html}${opHtml}`);
                 break;
             }
-            left = node(
-                `${left.html}<span class="math-op math-op-spaced">${operator}</span>${right.html}`,
-                "sum"
-            );
+            left = node(`${left.html}${opHtml}${right.html}`, "sum");
         }
         return left;
     }
@@ -676,25 +703,32 @@ function renderMathHTML(raw) {
                 next();
                 const right = parseUnary();
                 if (!right) {
-                    left = node(`${left.html}<span class="math-op">/</span>`);
+                    // Just typed / : show a fraction with an empty
+                    // denominator box, never the slash itself.
+                    left = annotate
+                        ? fraction(left, node(emptyLeaf(token.end)))
+                        : node(`${left.html}<span class="math-op">/</span>`);
                     break;
                 }
                 left = fraction(left, right);
             } else if (isOp(token, ["*", "×", "·"])) {
                 next();
                 const right = parseUnary();
+                const separator = leaf(
+                    `<span class="math-op math-dot">·</span>`,
+                    token.start, token.end);
                 if (!right) {
-                    left = node(`${left.html}<span class="math-op">·</span>`);
+                    left = node(`${left.html}${separator}`);
                     break;
                 }
-                const separator = `<span class="math-op math-dot">·</span>`;
                 left = node(`${left.html}${separator}${right.html}`, "product");
             } else if (startsPrimary(token)) {
                 const right = parseUnary();
                 if (!right) break;
-                left = node(
-                    `${left.html}<span class="math-op math-dot">·</span>${right.html}`,
-                    "product");
+                const separator = leaf(
+                    `<span class="math-op math-dot">·</span>`,
+                    token.start, token.start);
+                left = node(`${left.html}${separator}${right.html}`, "product");
             } else {
                 break;
             }
@@ -704,11 +738,13 @@ function renderMathHTML(raw) {
 
     function parseUnary() {
         if (isOp(peek(), ["-", "−"])) {
-            next();
+            const opToken = next();
             const operand = parseUnary();
+            const opHtml = leaf(`<span class="math-op">−</span>`,
+                opToken.start, opToken.end);
             return operand
-                ? node(`<span class="math-op">−</span>${operand.html}`, "negation")
-                : node(`<span class="math-op">−</span>`);
+                ? node(`${opHtml}${operand.html}`, "negation")
+                : node(opHtml);
         }
         if (isOp(peek(), ["+"])) {
             next();
@@ -727,9 +763,12 @@ function renderMathHTML(raw) {
             return inner ? inner.html : "";
         }
         if (isOp(peek(), ["-", "−", "+"])) {
-            const sign = next().value === "+" ? "+" : "−";
+            const signToken = next();
+            const sign = signToken.value === "+" ? "+" : "−";
+            const signHtml = leaf(escapeMathHtml(sign),
+                signToken.start, signToken.end);
             const operand = parsePower();
-            return operand ? `${sign}${operand.html}` : sign;
+            return operand ? `${signHtml}${operand.html}` : signHtml;
         }
         const operand = parsePower();
         return operand ? operand.html : "";
@@ -740,23 +779,29 @@ function renderMathHTML(raw) {
         if (!base) return null;
         while (true) {
             if (isOp(peek(), ["^"])) {
-                next();
-                const exponent = parseExponent();
+                const caretToken = next();
+                // The ^ itself never shows: the exponent renders raised,
+                // with an empty box while nothing is typed yet.
+                const exponent = parseExponent() || emptyLeaf(caretToken.end);
                 const baseHtml = base.kind === "fraction" || base.kind === "sum"
                     ? `(${base.html})` : base.html;
                 base = node(
                     `${baseHtml}<sup class="math-sup">${exponent}</sup>`, "power");
             } else if (peek() && peek().type === "superscript") {
-                const exponent = escapeMathHtml(next().value);
+                const supToken = next();
+                const exponent = leaf(escapeMathHtml(supToken.value),
+                    supToken.start, supToken.end);
                 base = node(
                     `${base.html}<sup class="math-sup">${exponent}</sup>`, "power");
             } else if (isOp(peek(), ["_"]) ||
                        (peek() && peek().type === "subscript")) {
                 let subscript;
                 if (peek().type === "subscript") {
-                    subscript = escapeMathHtml(next().value);
+                    const subToken = next();
+                    subscript = leaf(escapeMathHtml(subToken.value),
+                        subToken.start, subToken.end);
                 } else {
-                    next();
+                    const underscoreToken = next();
                     if (isOp(peek(), ["("])) {
                         next();
                         const inner = parseExpression();
@@ -764,7 +809,8 @@ function renderMathHTML(raw) {
                         subscript = inner ? inner.html : "";
                     } else {
                         const operand = parsePrimary();
-                        subscript = operand ? operand.html : "";
+                        subscript = operand ? operand.html
+                            : emptyLeaf(underscoreToken.end);
                     }
                 }
                 base = node(
@@ -778,14 +824,16 @@ function renderMathHTML(raw) {
 
     function parseFunctionArgument() {
         if (isOp(peek(), ["("])) {
-            next();
+            const openToken = next();
             const inner = parseExpression();
             const closed = isOp(peek(), [")"]);
-            if (closed) next();
+            const closeToken = closed ? next() : null;
             return {
-                html: inner ? inner.html : "",
+                html: inner ? inner.html : emptyLeaf(openToken.end),
                 parenthesized: true,
-                closed
+                closed,
+                openToken,
+                closeToken
             };
         }
         const operand = parsePrimary();
@@ -800,19 +848,23 @@ function renderMathHTML(raw) {
 
         if (token.type === "number") {
             next();
-            return renderNumber(token.value);
+            return renderNumber(token);
         }
         if (token.type === "symbol") {
             next();
-            return node(`<span class="math-var">${token.value}</span>`);
+            return node(leaf(`<span class="math-var">${token.value}</span>`,
+                token.start, token.end));
         }
         if (isOp(token, ["("])) {
             next();
             const inner = parseExpression();
             const closed = isOp(peek(), [")"]);
-            if (closed) next();
-            const innerHtml = inner ? inner.html : "";
-            return node(`(${innerHtml}${closed ? ")" : ""}`, "paren", innerHtml);
+            const closeToken = closed ? next() : null;
+            const innerHtml = inner ? inner.html : emptyLeaf(token.end);
+            return node(
+                `${leaf("(", token.start, token.end)}${innerHtml}` +
+                (closeToken ? leaf(")", closeToken.start, closeToken.end) : ""),
+                "paren", innerHtml);
         }
         if (isOp(token, ["|"])) {
             next();
@@ -820,9 +872,11 @@ function renderMathHTML(raw) {
             const inner = parseExpression();
             absDepth--;
             const closed = isOp(peek(), ["|"]);
-            if (closed) next();
+            const closeToken = closed ? next() : null;
             return node(
-                `<span class="math-abs">|${inner ? inner.html : ""}${closed ? "|" : ""}</span>`);
+                `<span class="math-abs">${leaf("|", token.start, token.end)}` +
+                `${inner ? inner.html : emptyLeaf(token.end)}` +
+                `${closeToken ? leaf("|", closeToken.start, closeToken.end) : ""}</span>`);
         }
         if (token.type === "ident") {
             next();
@@ -831,50 +885,69 @@ function renderMathHTML(raw) {
                 // Function power: sin^2(x) -> sin²(x)
                 let exponentHtml = "";
                 if (isOp(peek(), ["^"])) {
-                    next();
-                    exponentHtml = parseExponent();
+                    const caretToken = next();
+                    exponentHtml = parseExponent() || emptyLeaf(caretToken.end);
                 } else if (peek() && peek().type === "superscript") {
-                    exponentHtml = escapeMathHtml(next().value);
+                    const supToken = next();
+                    exponentHtml = leaf(escapeMathHtml(supToken.value),
+                        supToken.start, supToken.end);
                 }
                 const argument = parseFunctionArgument();
                 if (lower === "sqrt" && !exponentHtml) {
-                    const radicand = argument ? argument.html : "";
+                    const radicand = argument ? argument.html
+                        : emptyLeaf(token.end);
                     return node(
-                        `<span class="math-sqrt"><span class="math-radical">√</span>` +
+                        `<span class="math-sqrt">` +
+                        `${leaf(`<span class="math-radical">√</span>`,
+                            token.start, token.end)}` +
                         `<span class="math-radicand">${radicand}</span></span>`);
                 }
                 if (lower === "abs" && !exponentHtml) {
-                    const inner = argument ? argument.html : "";
-                    return node(`<span class="math-abs">|${inner}|</span>`);
+                    const inner = argument ? argument.html : emptyLeaf(token.end);
+                    return node(
+                        `<span class="math-abs">` +
+                        `${leaf("|", token.start, token.end)}${inner}` +
+                        `${leaf("|", token.end, token.end)}</span>`);
                 }
-                const name = `<span class="math-fn">${lower}</span>` +
+                const name = leaf(`<span class="math-fn">${lower}</span>`,
+                        token.start, token.end) +
                     (exponentHtml
                         ? `<sup class="math-sup">${exponentHtml}</sup>` : "");
                 if (!argument) return node(name, "function");
                 const argumentHtml = argument.parenthesized
-                    ? `(${argument.html}${argument.closed ? ")" : ""}`
+                    ? `${leaf("(", argument.openToken.start,
+                            argument.openToken.end)}${argument.html}` +
+                      (argument.closeToken
+                          ? leaf(")", argument.closeToken.start,
+                                argument.closeToken.end)
+                          : "")
                     : `<span class="math-thin"></span>${argument.html}`;
                 return node(`${name}${argumentHtml}`, "function");
             }
             if (GREEK[lower]) {
-                return node(`<span class="math-var">${GREEK[lower]}</span>`);
+                return node(leaf(`<span class="math-var">${GREEK[lower]}</span>`,
+                    token.start, token.end));
             }
             if (lower === "infinity" || lower === "inf") {
-                return node(`<span class="math-var">∞</span>`);
+                return node(leaf(`<span class="math-var">∞</span>`,
+                    token.start, token.end));
             }
             if (token.value.length === 1) {
-                return node(
-                    `<span class="math-var">${escapeMathHtml(token.value)}</span>`);
+                return node(leaf(
+                    `<span class="math-var">${escapeMathHtml(token.value)}</span>`,
+                    token.start, token.end));
             }
-            return node(
-                `<span class="math-ident">${escapeMathHtml(token.value)}</span>`);
+            return node(leaf(
+                `<span class="math-ident">${escapeMathHtml(token.value)}</span>`,
+                token.start, token.end));
         }
         if (token.type === "text" || isOp(token, [",", "≤", "≥"])) {
             next();
             const spaced = ["=", "<", ">", "≤", "≥"].includes(token.value);
-            return node(
+            return node(leaf(
                 `<span class="math-op${spaced ? " math-op-spaced" : ""}">` +
-                `${escapeMathHtml(token.value)}</span>`, "text");
+                `${escapeMathHtml(token.value)}</span>`,
+                token.start, token.end), "text");
         }
         return null;
     }
@@ -883,11 +956,527 @@ function renderMathHTML(raw) {
     let html = result ? result.html : "";
     // Render any leftovers (unbalanced input) as escaped literal text.
     while (pos < tokens.length) {
-        html += escapeMathHtml(tokens[pos++].value);
+        const leftover = tokens[pos++];
+        html += leaf(escapeMathHtml(leftover.value),
+            leftover.start, leftover.end);
     }
     return html;
 }
 // MATH TYPESET END
+
+
+// MATH EDITOR START
+// Typeset expression editor (Desmos-style): the field itself shows real
+// mathematics while typing. Typing ^ moves into a raised exponent box
+// (the ^ never shows), * shows as ·, sqrt( as √, pi as π, a/b as a
+// stacked fraction. The plain syntax (x-e^(x^2)) stays the source of
+// truth internally; the contenteditable only renders it via the escaped
+// renderMathHTML(..., true) leaves, whose data-s/data-e plain offsets
+// map the caret both ways. An input-compatible adapter (value,
+// selectionStart/End, setSelectionRange, setRangeText, maxLength) keeps
+// every existing call site working unchanged.
+
+function mathEditorRender(state) {
+    const element = state.element;
+    element.innerHTML = state.value
+        ? `<span class="math-typeset">${renderMathHTML(state.value, true)}</span>`
+        : "";
+    element.classList.toggle("is-empty", !state.value);
+}
+
+function mathEditorLeaves(state) {
+    return Array.from(state.element.querySelectorAll(".math-leaf"));
+}
+
+// Plain offset -> DOM position {node, offset} inside a leaf's text.
+function mathEditorDomPosition(state, plainOffset) {
+    const leaves = mathEditorLeaves(state);
+    if (!leaves.length) return { node: state.element, offset: 0 };
+    let chosen = null;
+    for (const leafEl of leaves) {
+        const start = Number(leafEl.dataset.s);
+        const end = Number(leafEl.dataset.e);
+        if (plainOffset < start) break;
+        if (plainOffset <= end) { chosen = leafEl; break; }
+        chosen = leafEl;
+    }
+    if (!chosen) chosen = leaves[0];
+    const start = Number(chosen.dataset.s);
+    const end = Number(chosen.dataset.e);
+    const textNode = chosen.firstChild && chosen.firstChild.nodeType === 3
+        ? chosen.firstChild
+        : chosen.querySelector("*")?.firstChild;
+    if (!textNode || textNode.nodeType !== 3) {
+        return { node: chosen, offset: plainOffset >= end ? chosen.childNodes.length : 0 };
+    }
+    const span = Math.max(1, end - start);
+    const ratio = Math.min(1, Math.max(0, (plainOffset - start) / span));
+    return {
+        node: textNode,
+        offset: Math.round(ratio * textNode.textContent.length)
+    };
+}
+
+// DOM position -> plain offset.
+function mathEditorPlainOffset(state, node, offset) {
+    let leafEl = node.nodeType === 1 ? node : node.parentElement;
+    while (leafEl && leafEl !== state.element &&
+           !leafEl.classList?.contains("math-leaf")) {
+        leafEl = leafEl.parentElement;
+    }
+    if (!leafEl || leafEl === state.element) {
+        // Click in empty area: before first leaf or after last, by position.
+        const leaves = mathEditorLeaves(state);
+        if (!leaves.length) return 0;
+        return offset === 0 ? 0 : state.value.length;
+    }
+    const start = Number(leafEl.dataset.s);
+    const end = Number(leafEl.dataset.e);
+    const text = leafEl.textContent;
+    if (!text.length) return start;
+    let textOffset = offset;
+    if (node.nodeType === 1) {
+        textOffset = offset === 0 ? 0 : text.length;
+    }
+    const ratio = Math.min(1, Math.max(0, textOffset / text.length));
+    return start + Math.round(ratio * (end - start));
+}
+
+function mathEditorSyncDomSelection(state) {
+    if (document.activeElement !== state.element) return;
+    const selection = window.getSelection();
+    if (!selection) return;
+    const anchor = mathEditorDomPosition(state, state.anchor);
+    const focus = mathEditorDomPosition(state, state.focus);
+    state.syncingSelection = true;
+    try {
+        selection.setBaseAndExtent(
+            anchor.node, anchor.offset, focus.node, focus.offset);
+    } catch (error) {
+        // Detached node during re-render; next sync will fix it.
+    }
+    state.syncingSelection = false;
+    mathEditorScrollCaretIntoView(state);
+}
+
+function mathEditorScrollCaretIntoView(state) {
+    const element = state.element;
+    const leaves = mathEditorLeaves(state);
+    const focus = Math.max(state.anchor, state.focus);
+    let target = null;
+    for (const leafEl of leaves) {
+        if (Number(leafEl.dataset.s) <= focus) target = leafEl;
+    }
+    if (!target) { element.scrollLeft = 0; return; }
+    const left = target.offsetLeft;
+    const right = left + target.offsetWidth;
+    if (right > element.scrollLeft + element.clientWidth - 8) {
+        element.scrollLeft = right - element.clientWidth + 16;
+    } else if (left < element.scrollLeft + 8) {
+        element.scrollLeft = Math.max(0, left - 16);
+    }
+}
+
+function mathEditorSetSelection(state, start, end, anchorFirst = true) {
+    const length = state.value.length;
+    start = Math.max(0, Math.min(start, length));
+    end = Math.max(0, Math.min(end, length));
+    if (anchorFirst) {
+        state.anchor = start;
+        state.focus = end;
+    } else {
+        state.anchor = end;
+        state.focus = start;
+    }
+    mathEditorSyncDomSelection(state);
+}
+
+function mathEditorSelectionRange(state) {
+    return {
+        start: Math.min(state.anchor, state.focus),
+        end: Math.max(state.anchor, state.focus)
+    };
+}
+
+function mathEditorPushUndo(state) {
+    state.undoStack.push({
+        value: state.value, anchor: state.anchor, focus: state.focus
+    });
+    if (state.undoStack.length > 100) state.undoStack.shift();
+    state.redoStack.length = 0;
+}
+
+function mathEditorApplyEdit(state, newValue, newAnchor, newFocus,
+                             recordUndo = true) {
+    if (recordUndo) mathEditorPushUndo(state);
+    state.value = newValue.slice(0, state.maxLength);
+    state.anchor = Math.min(newAnchor, state.value.length);
+    state.focus = Math.min(newFocus, state.value.length);
+    mathEditorRender(state);
+    mathEditorSyncDomSelection(state);
+    state.element.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+// Extent [start, end) of the exponent the caret is inside, or null.
+// Handles x^2, x^12, x^-2, x^(1/2), sin^2(x). Parenthesized exponents
+// report parenthesized=true (operators stay inside the parentheses).
+function mathEditorExponentAt(value, caret) {
+    let index = caret - 1;
+    let depth = 0;
+    while (index >= 0) {
+        const character = value[index];
+        if (character === ")") depth++;
+        else if (character === "(") {
+            if (depth === 0) {
+                if (value[index - 1] === "^") {
+                    // Inside ^( ... : find matching close.
+                    let closeDepth = 1;
+                    let close = index + 1;
+                    while (close < value.length && closeDepth > 0) {
+                        if (value[close] === "(") closeDepth++;
+                        else if (value[close] === ")") closeDepth--;
+                        close++;
+                    }
+                    return {
+                        start: index - 1,
+                        contentStart: index + 1,
+                        end: closeDepth === 0 ? close : value.length,
+                        parenthesized: true
+                    };
+                }
+                return null;
+            }
+            depth--;
+        } else if (character === "^" && depth === 0) {
+            // Exponent content: optional sign, then one primary-ish run
+            // (number, identifier, or balanced parens handled above).
+            let end = index + 1;
+            if (value[end] === "-" || value[end] === "+") end++;
+            const run = value.slice(end).match(
+                /^(?:\d+(?:\.\d*)?|\.\d+|[A-Za-z_][A-Za-z0-9_]*)/);
+            if (run) end += run[0].length;
+            // Nested power: x^2^3 exponent continues.
+            while (value[end] === "^") {
+                end++;
+                if (value[end] === "-" || value[end] === "+") end++;
+                const nested = value.slice(end).match(
+                    /^(?:\d+(?:\.\d*)?|\.\d+|[A-Za-z_][A-Za-z0-9_]*)/);
+                if (!nested) break;
+                end += nested[0].length;
+            }
+            return {
+                start: index,
+                contentStart: index + 1,
+                end,
+                parenthesized: false
+            };
+        } else if (depth === 0 &&
+                   "+-*/=<>,".includes(character) && index < caret - 1) {
+            return null;
+        }
+        index--;
+    }
+    return null;
+}
+
+function mathEditorInsertText(state, text) {
+    const clean = text.replace(/[\r\n\t]+/g, " ");
+    if (!clean) return;
+    const { start, end } = mathEditorSelectionRange(state);
+    let insertAt = start;
+    let replaceEnd = end;
+    // Typing an operator while inside a bare exponent exits it first
+    // (Desmos behavior): x^2 then + continues at the base level.
+    if (start === end && /^[+\-*/=<>]$/.test(clean)) {
+        const exponent = mathEditorExponentAt(state.value, start);
+        if (exponent && !exponent.parenthesized &&
+            start > exponent.contentStart && start < exponent.end) {
+            insertAt = exponent.end;
+            replaceEnd = exponent.end;
+        }
+    }
+    const room = state.maxLength - (state.value.length - (replaceEnd - insertAt));
+    const inserted = clean.slice(0, Math.max(0, room));
+    if (!inserted) return;
+    const newValue = state.value.slice(0, insertAt) + inserted +
+        state.value.slice(replaceEnd);
+    const caret = insertAt + inserted.length;
+    mathEditorApplyEdit(state, newValue, caret, caret);
+}
+
+function mathEditorDelete(state, direction) {
+    const { start, end } = mathEditorSelectionRange(state);
+    if (start !== end) {
+        mathEditorApplyEdit(state,
+            state.value.slice(0, start) + state.value.slice(end), start, start);
+        return;
+    }
+    if (direction < 0 && start > 0) {
+        mathEditorApplyEdit(state,
+            state.value.slice(0, start - 1) + state.value.slice(start),
+            start - 1, start - 1);
+    } else if (direction > 0 && start < state.value.length) {
+        mathEditorApplyEdit(state,
+            state.value.slice(0, start) + state.value.slice(start + 1),
+            start, start);
+    }
+}
+
+function mathEditorUndo(state, redo = false) {
+    const from = redo ? state.redoStack : state.undoStack;
+    const to = redo ? state.undoStack : state.redoStack;
+    const entry = from.pop();
+    if (!entry) return;
+    to.push({ value: state.value, anchor: state.anchor, focus: state.focus });
+    state.value = entry.value;
+    state.anchor = entry.anchor;
+    state.focus = entry.focus;
+    mathEditorRender(state);
+    mathEditorSyncDomSelection(state);
+    state.element.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function setupMathEditor(element) {
+    const state = {
+        element,
+        value: "",
+        anchor: 0,
+        focus: 0,
+        maxLength: 255,
+        undoStack: [],
+        redoStack: [],
+        composing: false,
+        syncingSelection: false
+    };
+    mathEditorStates.set(element, state);
+
+    Object.defineProperties(element, {
+        value: {
+            get: () => state.value,
+            set: next => {
+                state.value = String(next ?? "").slice(0, state.maxLength);
+                state.anchor = state.focus = state.value.length;
+                state.undoStack.length = 0;
+                state.redoStack.length = 0;
+                mathEditorRender(state);
+                mathEditorSyncDomSelection(state);
+            }
+        },
+        selectionStart: {
+            get: () => Math.min(state.anchor, state.focus)
+        },
+        selectionEnd: {
+            get: () => Math.max(state.anchor, state.focus)
+        },
+        maxLength: { get: () => state.maxLength }
+    });
+    element.setSelectionRange = (start, end) => {
+        mathEditorSetSelection(state, start, end ?? start);
+    };
+    element.setRangeText = (text, start, end, mode = "preserve") => {
+        const newValue = state.value.slice(0, start) + text +
+            state.value.slice(end);
+        let anchor = start;
+        let focus = start;
+        if (mode === "end") anchor = focus = start + text.length;
+        else if (mode === "select") { anchor = start; focus = start + text.length; }
+        else if (mode === "preserve") {
+            anchor = state.anchor <= start ? state.anchor
+                : state.anchor >= end
+                    ? state.anchor + text.length - (end - start) : start;
+            focus = state.focus <= start ? state.focus
+                : state.focus >= end
+                    ? state.focus + text.length - (end - start) : start;
+        }
+        mathEditorApplyEdit(state, newValue, anchor, focus);
+    };
+    element.select = () => mathEditorSetSelection(state, 0, state.value.length);
+
+    element.addEventListener("beforeinput", event => {
+        if (state.composing) return;
+        const type = event.inputType;
+        if (type === "insertText" && event.data != null) {
+            event.preventDefault();
+            mathEditorInsertText(state, event.data);
+        } else if (type === "deleteContentBackward") {
+            event.preventDefault();
+            mathEditorDelete(state, -1);
+        } else if (type === "deleteContentForward") {
+            event.preventDefault();
+            mathEditorDelete(state, 1);
+        } else if (type === "deleteByCut") {
+            event.preventDefault();
+            const { start, end } = mathEditorSelectionRange(state);
+            if (start !== end) {
+                mathEditorApplyEdit(state,
+                    state.value.slice(0, start) + state.value.slice(end),
+                    start, start);
+            }
+        } else if (type === "historyUndo") {
+            event.preventDefault();
+            mathEditorUndo(state);
+        } else if (type === "historyRedo") {
+            event.preventDefault();
+            mathEditorUndo(state, true);
+        } else if (type.startsWith("insert") || type.startsWith("delete")) {
+            // Paste/drop/paragraph etc. are handled by their own events;
+            // never let the browser mutate the typeset DOM directly.
+            event.preventDefault();
+        }
+    });
+
+    element.addEventListener("keydown", event => {
+        const mod = event.ctrlKey || event.metaKey;
+        if (mod && !event.altKey) {
+            const key = event.key.toLowerCase();
+            if (key === "a") {
+                event.preventDefault();
+                mathEditorSetSelection(state, 0, state.value.length);
+            } else if (key === "z" && !event.shiftKey) {
+                event.preventDefault();
+                mathEditorUndo(state);
+            } else if (key === "y" || (key === "z" && event.shiftKey)) {
+                event.preventDefault();
+                mathEditorUndo(state, true);
+            }
+            return; // copy/cut/paste handled by clipboard events
+        }
+        if (event.altKey) return;
+        const { start, end } = mathEditorSelectionRange(state);
+        switch (event.key) {
+            case "Backspace":
+                event.preventDefault();
+                mathEditorDelete(state, -1);
+                break;
+            case "Delete":
+                event.preventDefault();
+                mathEditorDelete(state, 1);
+                break;
+            case "ArrowLeft": {
+                event.preventDefault();
+                const target = event.shiftKey
+                    ? Math.max(0, state.focus - 1)
+                    : (start !== end ? start : Math.max(0, start - 1));
+                if (event.shiftKey) {
+                    state.focus = target;
+                    mathEditorSyncDomSelection(state);
+                } else {
+                    mathEditorSetSelection(state, target, target);
+                }
+                break;
+            }
+            case "ArrowRight": {
+                event.preventDefault();
+                let target;
+                if (event.shiftKey) {
+                    target = Math.min(state.value.length, state.focus + 1);
+                    state.focus = target;
+                    mathEditorSyncDomSelection(state);
+                } else if (start !== end) {
+                    mathEditorSetSelection(state, end, end);
+                } else {
+                    // Inside an exponent, ArrowRight exits it (Desmos).
+                    const exponent = mathEditorExponentAt(state.value, start);
+                    target = exponent && start >= exponent.contentStart &&
+                            start < exponent.end
+                        ? exponent.end
+                        : Math.min(state.value.length, start + 1);
+                    mathEditorSetSelection(state, target, target);
+                }
+                break;
+            }
+            case "Home":
+                event.preventDefault();
+                if (event.shiftKey) {
+                    state.focus = 0;
+                    mathEditorSyncDomSelection(state);
+                } else mathEditorSetSelection(state, 0, 0);
+                break;
+            case "End":
+                event.preventDefault();
+                if (event.shiftKey) {
+                    state.focus = state.value.length;
+                    mathEditorSyncDomSelection(state);
+                } else {
+                    mathEditorSetSelection(state,
+                        state.value.length, state.value.length);
+                }
+                break;
+            default:
+                if (event.key.length === 1) {
+                    event.preventDefault();
+                    mathEditorInsertText(state, event.key);
+                }
+                // Enter/Tab/Escape fall through to existing handlers.
+        }
+    });
+
+    element.addEventListener("paste", event => {
+        event.preventDefault();
+        const text = event.clipboardData?.getData("text/plain") || "";
+        mathEditorInsertText(state, text);
+    });
+    element.addEventListener("copy", event => {
+        const { start, end } = mathEditorSelectionRange(state);
+        if (start === end) return;
+        event.preventDefault();
+        event.clipboardData?.setData("text/plain",
+            state.value.slice(start, end));
+    });
+    element.addEventListener("cut", event => {
+        const { start, end } = mathEditorSelectionRange(state);
+        if (start === end) return;
+        event.preventDefault();
+        event.clipboardData?.setData("text/plain",
+            state.value.slice(start, end));
+        mathEditorApplyEdit(state,
+            state.value.slice(0, start) + state.value.slice(end), start, start);
+    });
+    element.addEventListener("drop", event => {
+        event.preventDefault();
+        const text = event.dataTransfer?.getData("text/plain") || "";
+        if (text) mathEditorInsertText(state, text);
+    });
+    element.addEventListener("dragover", event => event.preventDefault());
+
+    element.addEventListener("compositionstart", () => {
+        state.composing = true;
+    });
+    element.addEventListener("compositionend", event => {
+        state.composing = false;
+        mathEditorRender(state);
+        if (event.data) mathEditorInsertText(state, event.data);
+        else mathEditorSyncDomSelection(state);
+    });
+
+    // Mouse/touch selection: sync plain offsets from the DOM selection.
+    document.addEventListener("selectionchange", () => {
+        if (state.syncingSelection || state.composing) return;
+        if (document.activeElement !== element) return;
+        const selection = window.getSelection();
+        if (!selection || !selection.anchorNode) return;
+        if (!element.contains(selection.anchorNode) ||
+            !element.contains(selection.focusNode)) return;
+        state.anchor = mathEditorPlainOffset(
+            state, selection.anchorNode, selection.anchorOffset);
+        state.focus = mathEditorPlainOffset(
+            state, selection.focusNode, selection.focusOffset);
+        element.dispatchEvent(new Event("select", { bubbles: true }));
+    });
+
+    element.addEventListener("focus", () => {
+        mathEditorSyncDomSelection(state);
+    });
+
+    const label = document.querySelector(`label[for="${element.id}"]`);
+    if (label) {
+        label.addEventListener("click", () => element.focus());
+    }
+
+    mathEditorRender(state);
+    return state;
+}
+// MATH EDITOR END
 
 const TRANSLATIONS = {
     fr: {
@@ -1634,23 +2223,6 @@ function updateAdvancedActiveCount() {
     advancedActiveCount.hidden = activeCount === 0;
 }
 
-function updateMathPreviews() {
-    const previews = [
-        [exprPreview, "f(x)", exprInput.value],
-        [gExprPreview, "g(x)", gExpressionRow.hidden ? "" : gExprInput.value],
-        [sequenceExprPreview, "u\u2099", sequenceExprInput.value]
-    ];
-    for (const [element, label, value] of previews) {
-        if (!element) continue;
-        const expression = value.trim();
-        element.hidden = !expression;
-        element.innerHTML = expression
-            ? `<span class="math-preview-label">${label} =</span>` +
-              `<span class="math-typeset">${renderMathHTML(expression)}</span>`
-            : "";
-    }
-}
-
 function typesetStaticMathLabels() {
     document.querySelectorAll(".preset").forEach(button => {
         const label = button.querySelector("span");
@@ -1890,7 +2462,6 @@ function renderSequenceTerms(terms) {
 }
 
 async function fetchSequenceAndPlot(fitView = false) {
-    updateMathPreviews();
     const requestId = ++plotRequestId;
     const expr = sequenceExprInput.value.trim();
     if (!expr) {
@@ -2835,7 +3406,6 @@ const MathEngine = {
 };
 
 async function fetchAndPlot(options = null) {
-    updateMathPreviews();
     const isAnimationFrame = Boolean(options && options.animation);
     if (workspaceMode === "sequence") {
         return fetchSequenceAndPlot(Boolean(options && options.fitSequence));
@@ -5096,9 +5666,6 @@ exprInput.addEventListener("input", () => {
     updateParameterAvailability();
     scheduleAutoPlot();
 });
-[exprInput, gExprInput, sequenceExprInput].forEach(input => {
-    input.addEventListener("input", updateMathPreviews);
-});
 exprInput.addEventListener("keydown", event => {
     if (event.key === "Enter") {
         fetchAndPlot();
@@ -5163,7 +5730,6 @@ updateAdvancedActiveCount();
 typesetStaticMathLabels();
 loadExpressionHistory();
 restoreSharedGraphState();
-updateMathPreviews();
 MathEngine.initialize();
 window.addEventListener("pagehide", () => MathEngine.releaseBuffers());
 document.addEventListener("visibilitychange", () => {

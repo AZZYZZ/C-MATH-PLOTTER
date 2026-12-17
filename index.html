@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
-    <link rel="stylesheet" href="style.css?v=63">
+    <link rel="stylesheet" href="style.css?v=64">
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -547,11 +547,14 @@
                         <div class="expression-input-row">
                             <div class="expression-input">
                                 <span class="expression-prefix">f(x) =</span>
-                                <input type="text" id="expr" aria-label="Expression mathématique"
-                                       data-i18n-aria-label="expressionAria"
-                                       placeholder="ex: sin(x) × x"
-                                       data-i18n-placeholder="expressionPlaceholder"
-                                       autocomplete="off" spellcheck="false" maxlength="255">
+                                <div id="expr" class="math-editor" contenteditable="true"
+                                     role="textbox" aria-multiline="false"
+                                     aria-label="Expression mathématique"
+                                     data-i18n-aria-label="expressionAria"
+                                     placeholder="ex: sin(x) · x"
+                                     data-i18n-placeholder="expressionPlaceholder"
+                                     autocomplete="off" autocapitalize="off"
+                                     spellcheck="false" enterkeyhint="go"></div>
                             </div>
                             <button class="keypad-toggle" id="keypadToggle" type="button"
                                     aria-label="Clavier mathématique" data-i18n-aria-label="mathKeyboard"
@@ -565,7 +568,6 @@
                                 </svg>
                             </button>
                         </div>
-                        <div class="math-preview" id="exprPreview" aria-hidden="true" hidden></div>
                         <button class="add-function-button" id="addGButton" type="button"
                                 aria-expanded="false" aria-controls="gExpressionRow">
                             <span aria-hidden="true">+</span> <span data-i18n="addG">Ajouter g(x)</span>
@@ -573,16 +575,18 @@
                         <div class="g-expression-row" id="gExpressionRow" hidden>
                             <div class="expression-input">
                                 <span class="expression-prefix">g(x) =</span>
-                                <input type="text" id="gExpr" aria-label="Expression g(x)"
-                                       data-i18n-aria-label="gExpressionAria"
-                                       placeholder="ex: cos(x) + 1"
-                                       data-i18n-placeholder="gExpressionPlaceholder" autocomplete="off"
-                                       spellcheck="false" maxlength="255">
+                                <div id="gExpr" class="math-editor" contenteditable="true"
+                                     role="textbox" aria-multiline="false"
+                                     aria-label="Expression g(x)"
+                                     data-i18n-aria-label="gExpressionAria"
+                                     placeholder="ex: cos(x) + 1"
+                                     data-i18n-placeholder="gExpressionPlaceholder"
+                                     autocomplete="off" autocapitalize="off"
+                                     spellcheck="false" enterkeyhint="go"></div>
                                 <button class="remove-function-button" id="removeGButton"
                                         type="button" aria-label="Retirer g(x)"
                                         data-i18n-aria-label="removeG">×</button>
                             </div>
-                            <div class="math-preview" id="gExprPreview" aria-hidden="true" hidden></div>
                         </div>
                         <span id="functionKeyboardSlot" hidden></span>
                     </section>
@@ -751,11 +755,14 @@
                     <div class="expression-input-row sequence-expression-row">
                         <div class="expression-input sequence-expression">
                             <span class="expression-prefix" id="sequenceExpressionPrefix">uₙ =</span>
-                            <input type="text" id="sequenceExpr" aria-label="Expression de la suite"
-                                   data-i18n-aria-label="sequenceExpression"
-                                   placeholder="ex: 1 ÷ n"
-                                   data-i18n-placeholder="sequenceExpressionPlaceholder"
-                                   autocomplete="off" spellcheck="false" maxlength="255">
+                            <div id="sequenceExpr" class="math-editor" contenteditable="true"
+                                 role="textbox" aria-multiline="false"
+                                 aria-label="Expression de la suite"
+                                 data-i18n-aria-label="sequenceExpression"
+                                 placeholder="ex: 1 ÷ n"
+                                 data-i18n-placeholder="sequenceExpressionPlaceholder"
+                                 autocomplete="off" autocapitalize="off"
+                                 spellcheck="false" enterkeyhint="go"></div>
                         </div>
                         <button class="keypad-toggle" id="sequenceKeypadToggle" type="button"
                                 aria-label="Clavier mathématique" data-i18n-aria-label="mathKeyboard"
@@ -769,7 +776,6 @@
                             </svg>
                         </button>
                     </div>
-                    <div class="math-preview" id="sequenceExprPreview" aria-hidden="true" hidden></div>
                     <span id="sequenceKeyboardSlot" hidden></span>
                     <div class="sequence-type-switch" id="sequenceTypeSwitch" role="group"
                          aria-label="Type de suite" data-i18n-aria-label="sequenceType">
@@ -1091,6 +1097,6 @@
        
     </div>
     <script src="wasm_loader.js?v=1" defer></script>
-    <script src="script.js?v=47" defer></script>
+    <script src="script.js?v=48" defer></script>
 </body>
 </html>

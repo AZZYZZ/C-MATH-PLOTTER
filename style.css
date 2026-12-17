@@ -3134,36 +3134,7 @@ button,
     }
 }
 
-/* ---------- Mathematical typesetting (display only) ---------- */
-.math-preview {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 10px;
-    padding: 10px 14px;
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    background: var(--surface-hover);
-    overflow-x: auto;
-    scrollbar-width: none;
-}
-
-.math-preview::-webkit-scrollbar {
-    display: none;
-}
-
-.math-preview[hidden] {
-    display: none !important;
-}
-
-.math-preview-label {
-    flex: none;
-    font-family: "STIX Two Math", "Latin Modern Math", Georgia,
-        "Times New Roman", serif;
-    font-style: italic;
-    font-size: 17px;
-    color: var(--text-secondary);
-}
+/* ---------- Mathematical typesetting ---------- */
 
 .math-typeset {
     font-family: "STIX Two Math", "Latin Modern Math", Georgia,
@@ -3263,4 +3234,68 @@ button,
 .math-typeset .math-dot {
     margin: 0 0.22em;
     font-weight: 700;
+}
+
+/* ---------- Typeset math editor (the field itself) ---------- */
+.expression-input {
+    height: auto;
+    min-height: 46px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+}
+
+.math-editor {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 4px 2px;
+    outline: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    scrollbar-width: none;
+    caret-color: var(--accent);
+    cursor: text;
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.math-editor::-webkit-scrollbar {
+    display: none;
+}
+
+.math-editor .math-typeset {
+    font-size: 20px;
+}
+
+.math-editor.is-empty::before {
+    content: attr(placeholder);
+    color: #86868b;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    pointer-events: none;
+}
+
+/* Empty exponent / denominator / radicand box while typing */
+.math-typeset .math-empty {
+    display: inline-block;
+    min-width: 0.55em;
+    min-height: 0.9em;
+    margin: 0 0.05em;
+    border: 1.5px dashed rgba(0, 113, 227, 0.45);
+    border-radius: 4px;
+    vertical-align: middle;
+}
+
+.math-typeset .math-sup .math-empty,
+.math-typeset .math-sub .math-empty {
+    min-width: 0.7em;
+    min-height: 1em;
+}
+
+.expression-prefix {
+    font-family: "STIX Two Math", "Latin Modern Math", Georgia,
+        "Times New Roman", serif;
+    font-style: italic;
+    font-size: 1rem;
+    color: var(--text-secondary);
 }
