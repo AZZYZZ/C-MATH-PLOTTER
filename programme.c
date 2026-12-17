@@ -23,6 +23,7 @@ typedef SOCKET socket_t;
 #include <arpa/inet.h>
 #include <sys/time.h>
 #include <unistd.h>
+#include <signal.h>
 typedef int socket_t;
 #define INVALID_SOCKET (-1)
 #define SOCKET_ERROR (-1)
@@ -33,7 +34,7 @@ typedef int socket_t;
 #define DEFAULT_PORT 8080
 #define RESPONSE_BUFFER_SIZE (2 * 1024 * 1024)
 #define MAX_HTTP_REQUEST_SIZE 8192
-#define MAX_EXPRESSION_LENGTH 255
+#define MAX_EXPRESSION_LENGTH 1024
 #define MAX_WASM_BATCH_POINTS 65536
 #define MAX_PARSE_DEPTH 32
 #define CLIENT_RECEIVE_TIMEOUT_SECONDS 2
@@ -82,18 +83,29 @@ void skip_spaces(const char **p) {
     while (**p && isspace((unsigned char)**p)) (*p)++;
 }
 
+/* Case-insensitive prefix match for function/constant names (SIN, Pi, ...). */
+static int starts_with_ci(const char *p, const char *name) {
+    while (*name) {
+        if (tolower((unsigned char)*p) != (unsigned char)*name) return 0;
+        p++;
+        name++;
+    }
+    return 1;
+}
+
 int starts_primary(const char **p) {
     skip_spaces(p);
     if (**p == '(' || **p == 'x' || **p == 'X' ||
         **p == 'n' || **p == 'N' || **p == 'u' || **p == 'U' ||
-        **p == 'a' || **p == 'A' || **p == 'b' || **p == 'B' || **p == 'e' ||
+        **p == 'a' || **p == 'A' || **p == 'b' || **p == 'B' ||
+        **p == 'e' || **p == 'E' ||
         isdigit((unsigned char)**p)) return 1;
     if (**p == '.' && isdigit((unsigned char)(*p)[1])) return 1;
-    return strncmp(*p, "sin", 3) == 0 || strncmp(*p, "cos", 3) == 0 ||
-           strncmp(*p, "tan", 3) == 0 || strncmp(*p, "sqrt", 4) == 0 ||
-           strncmp(*p, "abs", 3) == 0 || strncmp(*p, "exp", 3) == 0 ||
-           strncmp(*p, "log", 3) == 0 || strncmp(*p, "ln", 2) == 0 ||
-           strncmp(*p, "pi", 2) == 0;
+    return starts_with_ci(*p, "sin") || starts_with_ci(*p, "cos") ||
+           starts_with_ci(*p, "tan") || starts_with_ci(*p, "sqrt") ||
+           starts_with_ci(*p, "abs") || starts_with_ci(*p, "exp") ||
+           starts_with_ci(*p, "log") || starts_with_ci(*p, "ln") ||
+           starts_with_ci(*p, "pi");
 }
 
 double parse_primary(const char **p, const EvalContext *context) {
@@ -110,71 +122,91 @@ double parse_primary(const char **p, const EvalContext *context) {
         return val;
     }
 
-    if (strncmp(*p, "sin", 3) == 0) {
+    /* Unsupported function names must not be silently misparsed, e.g.
+       asin(x) as a*sin(x) or sinh(x) as sin(h*x). Consume the name and
+       return NAN so the whole expression is reported as undefined. */
+    {
+        static const char *const unsupported[] = {
+            "asin", "acos", "atan", "sinh", "cosh", "tanh",
+            "floor", "ceil", "round", "sign", "min", "max"
+        };
+        for (size_t i = 0; i < sizeof(unsupported) / sizeof(unsupported[0]); i++) {
+            if (starts_with_ci(*p, unsupported[i])) {
+                *p += strlen(unsupported[i]);
+                return NAN;
+            }
+        }
+    }
+    if (starts_with_ci(*p, "sin")) {
         *p += 3;
         if (!enter_parse_depth(context)) return NAN;
         double value = parse_primary(p, context);
         leave_parse_depth(context);
         return sin(context->angle_degrees ? value * PI_VAL / 180.0 : value);
     }
-    if (strncmp(*p, "cos", 3) == 0) {
+    if (starts_with_ci(*p, "cos")) {
         *p += 3;
         if (!enter_parse_depth(context)) return NAN;
         double value = parse_primary(p, context);
         leave_parse_depth(context);
         return cos(context->angle_degrees ? value * PI_VAL / 180.0 : value);
     }
-    if (strncmp(*p, "tan", 3) == 0) {
+    if (starts_with_ci(*p, "tan")) {
         *p += 3;
         if (!enter_parse_depth(context)) return NAN;
         double value = parse_primary(p, context);
         leave_parse_depth(context);
         return tan(context->angle_degrees ? value * PI_VAL / 180.0 : value);
     }
-    if (strncmp(*p, "sqrt", 4) == 0) {
+    if (starts_with_ci(*p, "sqrt")) {
         *p += 4;
         if (!enter_parse_depth(context)) return NAN;
         double value = parse_primary(p, context);
         leave_parse_depth(context);
         return sqrt(value);
     }
-    if (strncmp(*p, "abs", 3) == 0) {
+    if (starts_with_ci(*p, "abs")) {
         *p += 3;
         if (!enter_parse_depth(context)) return NAN;
         double value = parse_primary(p, context);
         leave_parse_depth(context);
         return fabs(value);
     }
-    if (strncmp(*p, "exp", 3) == 0) {
+    if (starts_with_ci(*p, "exp")) {
         *p += 3;
         if (!enter_parse_depth(context)) return NAN;
         double value = parse_primary(p, context);
         leave_parse_depth(context);
         return exp(value);
     }
-    if (strncmp(*p, "log", 3) == 0) {
+    if (starts_with_ci(*p, "log")) {
         *p += 3;
         if (!enter_parse_depth(context)) return NAN;
         double value = parse_primary(p, context);
         leave_parse_depth(context);
         return log10(value);
     }
-    if (strncmp(*p, "ln", 2) == 0) {
+    if (starts_with_ci(*p, "ln")) {
         *p += 2;
         if (!enter_parse_depth(context)) return NAN;
         double value = parse_primary(p, context);
         leave_parse_depth(context);
         return log(value);
     }
-    if (strncmp(*p, "pi", 2) == 0)   { *p += 2; return PI_VAL; }
+    if (starts_with_ci(*p, "pi"))   { *p += 2; return PI_VAL; }
 
     if (**p == 'x' || **p == 'X' || **p == 'n' || **p == 'N' ||
         **p == 'u' || **p == 'U') { (*p)++; return context->x; }
     if (**p == 'a' || **p == 'A') { (*p)++; return context->a; }
     if (**p == 'b' || **p == 'B') { (*p)++; return context->b; }
-    if (**p == 'e')               { (*p)++; return E_VAL; }
+    if (**p == 'e' || **p == 'E') { (*p)++; return E_VAL; }
 
-    // Les nombres
+    // Les nombres (décimaux uniquement : strtod accepterait aussi
+    // l'hexadécimal, ex. 0x10 = 16, ce qui n'est pas la syntaxe annoncée)
+    if ((*p)[0] == '0' && ((*p)[1] == 'x' || (*p)[1] == 'X')) {
+        *p += 2;
+        return NAN;
+    }
     char *end;
     double val = strtod(*p, &end);
     if (end != *p) {
@@ -265,6 +297,7 @@ double second_derivative_function(const char *expr, double x) {
 double integrate_function(const char *expr, double xmin, double xmax,
                           double a, double b, int angle_degrees) {
     const int steps = 1000;
+    if (xmin == xmax) return 0.0;
     double dx = (xmax - xmin) / steps;
     if (!isfinite(dx) || dx == 0.0) return NAN;
     double sum = eval_function(expr, xmin, a, b, angle_degrees) +
@@ -918,6 +951,12 @@ int main(void) {
     int port;
     if (get_server_port(&port) != 0) return 1;
 
+#if !defined(_WIN32) && defined(SIGPIPE)
+    /* A client disconnecting mid-response must not kill the server on
+       platforms without MSG_NOSIGNAL (e.g. macOS). */
+    signal(SIGPIPE, SIG_IGN);
+#endif
+
 #ifdef _WIN32
     WSADATA wsa;
     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
@@ -981,6 +1020,7 @@ int main(void) {
     }
 
     printf("C-Math Plotter listening on http://0.0.0.0:%d\n", port);
+    fflush(stdout);
     char *response = (char *)malloc(RESPONSE_BUFFER_SIZE);
     if (!response) {
         fprintf(stderr, "Unable to allocate response buffer.\n");
@@ -1073,7 +1113,7 @@ int main(void) {
         }
 
         char method[16];
-        char request_path[1024];
+        char request_path[4096];
         if (parse_request_line(req, method, sizeof(method),
                 request_path, sizeof(request_path)) != 0) {
             send_text_response(client, "400 Bad Request", "Bad Request\n");

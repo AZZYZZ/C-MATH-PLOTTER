@@ -128,7 +128,7 @@ const langEnButton = document.getElementById("langEnButton");
 const initialView = { xmin: -10, xmax: 10 };
 const expressionHistoryStorageKey = "cMathPlotter.recentExpressions";
 const languageStorageKey = "cmath_lang";
-const MAX_EXPRESSION_LENGTH = 255;
+const MAX_EXPRESSION_LENGTH = 1024;
 const plotBounds = { left: 58, right: 18, top: 42, bottom: 42 };
 let currentData = null;
 let gData = null;
@@ -298,6 +298,68 @@ const GUIDE_EN_HTML = `
     </ul>
 </section>`;
 
+function convertNestedNotation(expression) {
+    // Convert √(...) and |...| with balanced nesting, which flat regexes
+    // cannot handle (e.g. √((x+1)), √(√(x)), |x-|y||).
+    let result = "";
+    let i = 0;
+    while (i < expression.length) {
+        const character = expression[i];
+        if (character === "√") {
+            let j = i + 1;
+            while (expression[j] === " ") j++;
+            if (expression[j] === "(") {
+                let depth = 0;
+                let k = j;
+                for (; k < expression.length; k++) {
+                    if (expression[k] === "(") depth++;
+                    else if (expression[k] === ")" && --depth === 0) break;
+                }
+                if (k < expression.length) {
+                    const inner = convertNestedNotation(expression.slice(j + 1, k));
+                    result += ` sqrt(${inner})`;
+                    i = k + 1;
+                    continue;
+                }
+            }
+            const operand = expression.slice(i + 1)
+                .match(/^\s*([A-Za-z][A-Za-z0-9_]*|\d+(?:\.\d+)?)/);
+            if (operand) {
+                result += ` sqrt(${operand[1]})`;
+                i += 1 + operand[0].length;
+                continue;
+            }
+            result += character;
+            i++;
+            continue;
+        }
+        if (character === "|") {
+            // Find the matching bar: a bar opens after an operator or "("
+            // and closes after an operand or ")".
+            let depth = 1;
+            let k = i + 1;
+            for (; k < expression.length; k++) {
+                if (expression[k] !== "|") continue;
+                const before = expression.slice(i + 1, k).trimEnd().slice(-1);
+                if (before === "" || "(+-*/^".includes(before)) depth++;
+                else if (--depth === 0) break;
+            }
+            if (k < expression.length && depth === 0) {
+                const inner = convertNestedNotation(expression.slice(i + 1, k));
+                result += ` abs(${inner})`;
+                i = k + 1;
+                continue;
+            }
+            result += character;
+            i++;
+            continue;
+        }
+        result += character;
+        i++;
+    }
+    return result;
+}
+
 function normalizeMathExpression(raw) {
     if (typeof raw !== "string") return "";
 
@@ -308,21 +370,23 @@ function normalizeMathExpression(raw) {
     };
     const superscriptPattern = /([A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?|\))([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ⁿˣ]+)/g;
 
+    // Keep whitespace as an identifier boundary: removing it would merge
+    // "a sin(x)" into "asin(x)" and "πx" into a parameter named "pix".
     let expression = raw
-        .replace(/\s+/g, "")
-        .replace(/[πΠ]/g, "pi")
+        .replace(/\s+/g, " ")
+        .replace(/[πΠ]/g, " pi ")
         .replace(/[×·]/g, "*")
         .replace(/÷/g, "/")
         .replace(/−/g, "-")
-        .replace(/eˣ/g, "exp(x)")
-        .replace(/e⁻ˣ/g, "exp(-x)")
+        .replace(/(?<![A-Za-z0-9_])eˣ/g, "exp(x)")
+        .replace(/(?<![A-Za-z0-9_])e⁻ˣ/g, "exp(-x)")
         .replace(superscriptPattern, (_, base, power) => {
             const exponent = [...power].map(character => superscripts[character]).join("");
             return `${base}^(${exponent})`;
         });
 
-    expression = expression.replace(/e\^\(([^()]*)\)/g, "exp($1)");
-    expression = expression.replace(/e\^([+-]?(?:\d+(?:\.\d+)?[A-Za-z][A-Za-z0-9_]*|\d+(?:\.\d+)?|[A-Za-z][A-Za-z0-9_]*))/g,
+    expression = expression.replace(/(?<![A-Za-z])e\^\(([^()]*)\)/g, "exp($1)");
+    expression = expression.replace(/(?<![A-Za-z])e\^([+-]?(?:\d+(?:\.\d+)?[A-Za-z][A-Za-z0-9_]*|\d+(?:\.\d+)?|[A-Za-z][A-Za-z0-9_]*))/g,
         (_, exponent) => {
             const normalizedExponent = exponent.replace(
                 /^([+-]?\d+(?:\.\d+)?)([A-Za-z][A-Za-z0-9_]*)$/,
@@ -331,17 +395,14 @@ function normalizeMathExpression(raw) {
             return `exp(${normalizedExponent})`;
         });
 
-    expression = expression.replace(/√\(([^()]*)\)/g, "sqrt($1)");
-    expression = expression.replace(/√([A-Za-z][A-Za-z0-9_]*|\d+(?:\.\d+)?)/g, "sqrt($1)");
-
-    expression = expression.replace(/\|([^|]+)\|/g, "abs($1)");
+    expression = convertNestedNotation(expression);
 
     const functionNames = new Set([
         "sin", "cos", "tan", "asin", "acos", "atan",
         "sinh", "cosh", "tanh", "sqrt", "log", "ln", "exp", "abs",
         "floor", "ceil", "round", "sign", "min", "max", "pi"
     ]);
-    const tokens = expression.match(/[A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?|[()+\-*/]/g) || [];
+    const tokens = expression.match(/[A-Za-z_][A-Za-z0-9_]*|(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|[()+\-*/]/g) || [];
     let normalized = "";
     let cursor = 0;
 
@@ -357,18 +418,18 @@ function normalizeMathExpression(raw) {
     }
     normalized += expression.slice(cursor);
 
-    return normalized;
+    return normalized.trim();
 }
 
 function needsImplicitMultiplication(prefix, current, functionNames) {
-    const previousMatch = prefix.match(/([A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?|\))$/);
+    const previousMatch = prefix.match(/([A-Za-z_][A-Za-z0-9_]*|(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|\))\s*$/);
     if (!previousMatch) return false;
 
     const previous = previousMatch[1];
-    const previousIsNumber = /^\d/.test(previous);
+    const previousIsNumber = /^[\d.]/.test(previous);
     const previousIsIdentifier = /^[A-Za-z_]/.test(previous);
-    const previousIsFunction = functionNames.has(previous);
-    const currentIsNumber = /^\d/.test(current);
+    const previousIsFunction = functionNames.has(previous.toLowerCase());
+    const currentIsNumber = /^[\d.]/.test(current);
     const currentIsIdentifier = /^[A-Za-z_]/.test(current);
 
     if (previous === ")") {
@@ -1423,6 +1484,7 @@ async function fetchSequenceAndPlot(fitView = false) {
 function setWorkspaceMode(mode) {
     if (workspaceMode === mode) return Promise.resolve();
     workspaceMode = mode;
+    clearTimeout(settingsPlotTimer);
     activeInput = mode === "sequence" ? sequenceExprInput : exprInput;
     setMathKeyboardExpanded(false);
     ++plotRequestId;
@@ -1588,7 +1650,10 @@ function renderParameterControls() {
             state.playing = !state.playing;
             updatePlayButton();
             if (state.playing) startParameterAnimation();
-            else if (!hasPlayingParameters()) stopParameterAnimationFrame();
+            else if (!hasPlayingParameters()) {
+                stopParameterAnimationFrame();
+                if (workspaceMode === "function") fetchAndPlot();
+            }
         });
 
         const pauseWhileEditing = () => {
@@ -1797,6 +1862,7 @@ function stopParameterAnimationFrame() {
 }
 
 function stopParameterAnimations() {
+    const wasPlaying = hasPlayingParameters();
     for (const [name, state] of parameterStates) {
         if (!state.playing) continue;
         state.playing = false;
@@ -1813,6 +1879,9 @@ function stopParameterAnimations() {
         }
     }
     stopParameterAnimationFrame();
+    if (wasPlaying && workspaceMode === "function" && !document.hidden) {
+        fetchAndPlot();
+    }
 }
 
 function animateParameters(timestamp) {
@@ -1958,6 +2027,15 @@ const MathEngine = {
                 this.evalBatchParams = module._wasm_eval_batch_params;
                 this.mode = "wasm";
                 engineMode = "wasm";
+                // A shared-link plot attempted before WASM was ready may
+                // have failed on the server; retry it now.
+                if (workspaceMode === "function" && !currentData &&
+                    exprInput.value.trim()) {
+                    fetchAndPlot();
+                } else if (workspaceMode === "sequence" && !sequenceData &&
+                    sequenceExprInput.value.trim()) {
+                    fetchSequenceAndPlot(true);
+                }
             } catch (error) {
                 this.disable(error);
             }
@@ -2129,7 +2207,7 @@ const MathEngine = {
         }
         const steps = 1000;
         const dx = (intMax - intMin) / steps;
-        let integral = NaN;
+        let integral = intMin === intMax ? 0 : NaN;
         if (Number.isFinite(dx) && dx !== 0) {
             let sum = yAt(intMin) + yAt(intMax);
             if (Number.isFinite(sum)) {
@@ -2267,6 +2345,9 @@ async function fetchAndPlot(options = null) {
     if (!Number.isFinite(xmin) || !Number.isFinite(xmax) ||
         !Number.isFinite(xmax - xmin) || xmin >= xmax ||
         !Number.isFinite(xval) || !Number.isFinite(intMin) || !Number.isFinite(intMax)) {
+        ++plotRequestId;
+        ++hoverRequestId;
+        setLoading(false);
         fResult.textContent = t("invalidValues");
         return;
     }
@@ -2499,11 +2580,15 @@ function getInflectionPoints(secondDerivativePoints, functionPoints) {
 function getZeroCrossings(points, getDifference, interpolateY = () => 0) {
     if (!Array.isArray(points)) return [];
     const crossings = [];
-    const tolerance = 1e-6;
     const typicalMagnitude = getMedianMagnitude(
         points,
         point => point ? getDifference(point) : NaN
     );
+    // Scale the zero tolerance so tiny functions (e.g. 1e-7) do not
+    // report false roots everywhere.
+    const tolerance = typicalMagnitude > 0
+        ? Math.min(1e-6, typicalMagnitude * 1e-3)
+        : 1e-6;
     let previous = null;
     let inZeroRun = false;
 
@@ -3345,12 +3430,13 @@ async function copyShareUrl() {
     }
     try {
         clearTimeout(shareFeedbackTimer);
-        shareButton.textContent = t("share");
+        const shareLabel = shareButton.querySelector("[data-i18n]") || shareButton;
+        shareLabel.textContent = t("shareLink");
         await navigator.clipboard.writeText(buildShareUrl());
-        shareButton.textContent = t("copied");
+        shareLabel.textContent = t("copied");
         setGraphActionStatus("");
         shareFeedbackTimer = setTimeout(() => {
-            shareButton.textContent = t("share");
+            shareLabel.textContent = t("shareLink");
         }, 2000);
     } catch (error) {
         console.error("Unable to copy the share URL.", error);
@@ -4468,7 +4554,9 @@ sequenceExprInput.addEventListener("focus", () => {
 });
 function scheduleSequencePlot() {
     clearTimeout(settingsPlotTimer);
-    settingsPlotTimer = setTimeout(() => fetchSequenceAndPlot(true), 180);
+    settingsPlotTimer = setTimeout(() => {
+        if (workspaceMode === "sequence") fetchSequenceAndPlot(true);
+    }, 180);
 }
 [sequenceExprInput, sequenceNminInput, sequenceNmaxInput, sequenceEvalNInput, sequenceU0Input]
     .forEach(input => {
@@ -4629,10 +4717,10 @@ langEnButton.addEventListener("click", () => setLanguage("en"));
             } else {
                 if (workspaceMode === "sequence") await setWorkspaceMode("function");
                 document.getElementById("analysisAccordion").open = true;
-                if (action === "derivative") showDerivativeInput.click();
-                if (action === "integral") integralToggle.click();
-                if (action === "tangent") showTangentInput.click();
-                if (action === "concavity") showConcavityInput.click();
+                if (action === "derivative" && !showDerivativeInput.checked) showDerivativeInput.click();
+                if (action === "integral" && !showIntegralArea) integralToggle.click();
+                if (action === "tangent" && !showTangentInput.checked) showTangentInput.click();
+                if (action === "concavity" && !showConcavityInput.checked) showConcavityInput.click();
             }
 
         });
