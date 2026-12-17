@@ -1,0 +1,8 @@
+# Build artifacts
+*.exe
+*.o
+*.obj
+server
+programme
+wasm_engine.js
+wasm_engine.wasm

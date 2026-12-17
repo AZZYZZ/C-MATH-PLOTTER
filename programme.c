@@ -58,26 +58,62 @@ typedef int socket_t;
         "object-src 'none'; frame-src 'none'; worker-src 'none'; " \
         "base-uri 'none'; form-action 'self'; frame-ancestors 'none'\r\n"
 
-// --- 1. PARSEUR MATHÉMATIQUE (Recursive Descent) ---
+// --- 1. PARSEUR MATHÉMATIQUE (compilation RPN, évaluation par point) ---
+/* L'expression est compilée UNE fois en notation polonaise inverse
+   (RPN), puis évaluée pour chaque point d'échantillonnage. Le
+   compilateur suit exactement la même grammaire et les mêmes
+   comportements limites que l'ancien parseur récursif qui
+   ré-analysait la chaîne à chaque évaluation : notation sin^2(x),
+   multiplication implicite, fonctions non supportées (asin, sinh…)
+   donnant NAN, hexadécimal refusé, limite de profondeur, et tout
+   caractère restant après l'expression rend le résultat NAN. */
+typedef enum {
+    OP_CONST, OP_X, OP_A, OP_B,
+    OP_ADD, OP_SUB, OP_MUL, OP_DIV, OP_POW, OP_POW_SWAP, OP_NEG,
+    OP_SIN, OP_COS, OP_TAN, OP_SQRT, OP_ABS, OP_EXP, OP_LOG10, OP_LN,
+    OP_DROP
+} RpnOp;
+
+/* Implicit multiplication emits an extra OP_MUL per primary, so a
+   1024-char expression like "xxx..." needs ~2 tokens per character. */
+#define MAX_RPN_TOKENS (2 * MAX_EXPRESSION_LENGTH + 64)
+/* RPN stack depth is bounded by the parse-depth limit (right-nested
+   constructs) plus a few pending operands per level; 512 is far
+   above anything the grammar can produce. */
+#define MAX_RPN_STACK 512
+
 typedef struct {
-    double x;
-    double a;
-    double b;
+    double values[MAX_RPN_TOKENS];
+    unsigned char ops[MAX_RPN_TOKENS];
+    int count;
+    int valid;
     int angle_degrees;
-    unsigned *parse_depth;
-} EvalContext;
+} CompiledExpr;
 
-double parse_expr(const char **p, const EvalContext *context);
-double parse_unary(const char **p, const EvalContext *context);
+typedef struct {
+    CompiledExpr *out;
+    unsigned parse_depth;
+    int overflow;
+} CompileContext;
 
-static int enter_parse_depth(const EvalContext *context) {
-    if (*context->parse_depth >= MAX_PARSE_DEPTH) return 0;
-    (*context->parse_depth)++;
+static void emit(CompileContext *context, RpnOp op, double value) {
+    if (context->out->count >= MAX_RPN_TOKENS) {
+        context->overflow = 1;
+        return;
+    }
+    context->out->ops[context->out->count] = (unsigned char)op;
+    context->out->values[context->out->count] = value;
+    context->out->count++;
+}
+
+static int enter_parse_depth(CompileContext *context) {
+    if (context->parse_depth >= MAX_PARSE_DEPTH) return 0;
+    context->parse_depth++;
     return 1;
 }
 
-static void leave_parse_depth(const EvalContext *context) {
-    (*context->parse_depth)--;
+static void leave_parse_depth(CompileContext *context) {
+    context->parse_depth--;
 }
 
 void skip_spaces(const char **p) {
@@ -109,42 +145,66 @@ int starts_primary(const char **p) {
            starts_with_ci(*p, "pi");
 }
 
+void compile_expr(const char **p, CompileContext *context);
+void compile_unary(const char **p, CompileContext *context);
+void compile_primary(const char **p, CompileContext *context);
+
 /* Function-power notation: sin^2(x) means (sin(x))^2. After a function
-   name, consume an optional ^exponent (sin^2, cos^-1, ln^(1/2)) and
-   return 1 with the exponent set; the caller then parses the argument
-   and raises the function value to that power. A negative exponent is
-   a power, never an inverse function: tan^-1(x) is 1/tan(x). */
-static int parse_function_power(const char **p, const EvalContext *context,
-                                double *exponent) {
+   name, consume an optional ^exponent (sin^2, cos^-1, ln^(1/2)); the
+   exponent tokens are emitted first and OP_POW_SWAP later combines
+   them with the function value. A negative exponent is a power, never
+   an inverse function: tan^-1(x) is 1/tan(x). */
+static int compile_function_power(const char **p, CompileContext *context) {
     skip_spaces(p);
     if (**p != '^') return 0;
     (*p)++;
     if (!enter_parse_depth(context)) {
-        *exponent = NAN;
+        emit(context, OP_CONST, NAN);
         return 1;
     }
-    *exponent = parse_unary(p, context);
+    compile_unary(p, context);
     leave_parse_depth(context);
     return 1;
 }
 
-double parse_primary(const char **p, const EvalContext *context) {
+static void compile_function(const char **p, CompileContext *context, RpnOp op) {
+    int has_power = compile_function_power(p, context);
+    if (!enter_parse_depth(context)) {
+        if (has_power) emit(context, OP_DROP, 0.0);
+        emit(context, OP_CONST, NAN);
+        return;
+    }
+    /* Argument is a primary only: sin 2x is sin(2)*x, sin x+1 is sin(x)+1. */
+    compile_primary(p, context);
+    leave_parse_depth(context);
+    emit(context, op, 0.0);
+    if (has_power) emit(context, OP_POW_SWAP, 0.0);
+}
+
+void compile_primary(const char **p, CompileContext *context) {
     skip_spaces(p);
 
     if (**p == '(') {
         (*p)++;
-        if (!enter_parse_depth(context)) return NAN;
-        double val = parse_expr(p, context);
+        if (!enter_parse_depth(context)) {
+            emit(context, OP_CONST, NAN);
+            return;
+        }
+        compile_expr(p, context);
         leave_parse_depth(context);
         skip_spaces(p);
-        if (**p != ')') return NAN;
+        if (**p != ')') {
+            emit(context, OP_DROP, 0.0);
+            emit(context, OP_CONST, NAN);
+            return;
+        }
         (*p)++;
-        return val;
+        return;
     }
 
     /* Unsupported function names must not be silently misparsed, e.g.
        asin(x) as a*sin(x) or sinh(x) as sin(h*x). Consume the name and
-       return NAN so the whole expression is reported as undefined. */
+       emit NAN so the whole expression is reported as undefined. */
     {
         static const char *const unsupported[] = {
             "asin", "acos", "atan", "sinh", "cosh", "tanh",
@@ -153,210 +213,224 @@ double parse_primary(const char **p, const EvalContext *context) {
         for (size_t i = 0; i < sizeof(unsupported) / sizeof(unsupported[0]); i++) {
             if (starts_with_ci(*p, unsupported[i])) {
                 *p += strlen(unsupported[i]);
-                return NAN;
+                emit(context, OP_CONST, NAN);
+                return;
             }
         }
     }
-    if (starts_with_ci(*p, "sin")) {
-        *p += 3;
-        double exponent = 1.0;
-        int has_power = parse_function_power(p, context, &exponent);
-        if (!enter_parse_depth(context)) return NAN;
-        double value = parse_primary(p, context);
-        leave_parse_depth(context);
-        double result = sin(context->angle_degrees ? value * PI_VAL / 180.0 : value);
-        return has_power ? pow(result, exponent) : result;
-    }
-    if (starts_with_ci(*p, "cos")) {
-        *p += 3;
-        double exponent = 1.0;
-        int has_power = parse_function_power(p, context, &exponent);
-        if (!enter_parse_depth(context)) return NAN;
-        double value = parse_primary(p, context);
-        leave_parse_depth(context);
-        double result = cos(context->angle_degrees ? value * PI_VAL / 180.0 : value);
-        return has_power ? pow(result, exponent) : result;
-    }
-    if (starts_with_ci(*p, "tan")) {
-        *p += 3;
-        double exponent = 1.0;
-        int has_power = parse_function_power(p, context, &exponent);
-        if (!enter_parse_depth(context)) return NAN;
-        double value = parse_primary(p, context);
-        leave_parse_depth(context);
-        double result = tan(context->angle_degrees ? value * PI_VAL / 180.0 : value);
-        return has_power ? pow(result, exponent) : result;
-    }
-    if (starts_with_ci(*p, "sqrt")) {
-        *p += 4;
-        double exponent = 1.0;
-        int has_power = parse_function_power(p, context, &exponent);
-        if (!enter_parse_depth(context)) return NAN;
-        double value = parse_primary(p, context);
-        leave_parse_depth(context);
-        double result = sqrt(value);
-        return has_power ? pow(result, exponent) : result;
-    }
-    if (starts_with_ci(*p, "abs")) {
-        *p += 3;
-        double exponent = 1.0;
-        int has_power = parse_function_power(p, context, &exponent);
-        if (!enter_parse_depth(context)) return NAN;
-        double value = parse_primary(p, context);
-        leave_parse_depth(context);
-        double result = fabs(value);
-        return has_power ? pow(result, exponent) : result;
-    }
-    if (starts_with_ci(*p, "exp")) {
-        *p += 3;
-        double exponent = 1.0;
-        int has_power = parse_function_power(p, context, &exponent);
-        if (!enter_parse_depth(context)) return NAN;
-        double value = parse_primary(p, context);
-        leave_parse_depth(context);
-        double result = exp(value);
-        return has_power ? pow(result, exponent) : result;
-    }
-    if (starts_with_ci(*p, "log")) {
-        *p += 3;
-        double exponent = 1.0;
-        int has_power = parse_function_power(p, context, &exponent);
-        if (!enter_parse_depth(context)) return NAN;
-        double value = parse_primary(p, context);
-        leave_parse_depth(context);
-        double result = log10(value);
-        return has_power ? pow(result, exponent) : result;
-    }
-    if (starts_with_ci(*p, "ln")) {
-        *p += 2;
-        double exponent = 1.0;
-        int has_power = parse_function_power(p, context, &exponent);
-        if (!enter_parse_depth(context)) return NAN;
-        double value = parse_primary(p, context);
-        leave_parse_depth(context);
-        double result = log(value);
-        return has_power ? pow(result, exponent) : result;
-    }
-    if (starts_with_ci(*p, "pi"))   { *p += 2; return PI_VAL; }
+    if (starts_with_ci(*p, "sin"))  { *p += 3; compile_function(p, context, OP_SIN); return; }
+    if (starts_with_ci(*p, "cos"))  { *p += 3; compile_function(p, context, OP_COS); return; }
+    if (starts_with_ci(*p, "tan"))  { *p += 3; compile_function(p, context, OP_TAN); return; }
+    if (starts_with_ci(*p, "sqrt")) { *p += 4; compile_function(p, context, OP_SQRT); return; }
+    if (starts_with_ci(*p, "abs"))  { *p += 3; compile_function(p, context, OP_ABS); return; }
+    if (starts_with_ci(*p, "exp"))  { *p += 3; compile_function(p, context, OP_EXP); return; }
+    if (starts_with_ci(*p, "log"))  { *p += 3; compile_function(p, context, OP_LOG10); return; }
+    if (starts_with_ci(*p, "ln"))   { *p += 2; compile_function(p, context, OP_LN); return; }
+    if (starts_with_ci(*p, "pi"))   { *p += 2; emit(context, OP_CONST, PI_VAL); return; }
 
     if (**p == 'x' || **p == 'X' || **p == 'n' || **p == 'N' ||
-        **p == 'u' || **p == 'U') { (*p)++; return context->x; }
-    if (**p == 'a' || **p == 'A') { (*p)++; return context->a; }
-    if (**p == 'b' || **p == 'B') { (*p)++; return context->b; }
-    if (**p == 'e' || **p == 'E') { (*p)++; return E_VAL; }
+        **p == 'u' || **p == 'U') { (*p)++; emit(context, OP_X, 0.0); return; }
+    if (**p == 'a' || **p == 'A') { (*p)++; emit(context, OP_A, 0.0); return; }
+    if (**p == 'b' || **p == 'B') { (*p)++; emit(context, OP_B, 0.0); return; }
+    if (**p == 'e' || **p == 'E') { (*p)++; emit(context, OP_CONST, E_VAL); return; }
 
     // Les nombres (décimaux uniquement : strtod accepterait aussi
     // l'hexadécimal, ex. 0x10 = 16, ce qui n'est pas la syntaxe annoncée)
     if ((*p)[0] == '0' && ((*p)[1] == 'x' || (*p)[1] == 'X')) {
         *p += 2;
-        return NAN;
+        emit(context, OP_CONST, NAN);
+        return;
     }
     char *end;
     double val = strtod(*p, &end);
     if (end != *p) {
         *p = end;
-        return val;
+        emit(context, OP_CONST, val);
+        return;
     }
-    return NAN;
+    emit(context, OP_CONST, NAN);
 }
 
-double parse_power(const char **p, const EvalContext *context);
+void compile_power(const char **p, CompileContext *context);
 
-double parse_unary(const char **p, const EvalContext *context) {
+void compile_unary(const char **p, CompileContext *context) {
     skip_spaces(p);
     if (**p == '-' || **p == '+') {
         int negative = **p == '-';
         (*p)++;
-        if (!enter_parse_depth(context)) return NAN;
-        double value = parse_unary(p, context);
+        if (!enter_parse_depth(context)) {
+            emit(context, OP_CONST, NAN);
+            return;
+        }
+        compile_unary(p, context);
         leave_parse_depth(context);
-        return negative ? -value : value;
+        if (negative) emit(context, OP_NEG, 0.0);
+        return;
     }
-    return parse_power(p, context);
+    compile_power(p, context);
 }
 
-double parse_power(const char **p, const EvalContext *context) {
-    double base = parse_primary(p, context);
+void compile_power(const char **p, CompileContext *context) {
+    compile_primary(p, context);
     skip_spaces(p);
     if (**p == '^') {
         (*p)++;
-        if (!enter_parse_depth(context)) return NAN;
-        double exp_val = parse_unary(p, context);
+        if (!enter_parse_depth(context)) {
+            emit(context, OP_DROP, 0.0);
+            emit(context, OP_CONST, NAN);
+            return;
+        }
+        compile_unary(p, context);
         leave_parse_depth(context);
-        return pow(base, exp_val);
+        emit(context, OP_POW, 0.0);
     }
-    return base;
 }
 
-double parse_term(const char **p, const EvalContext *context) {
-    double val = parse_unary(p, context);
+void compile_term(const char **p, CompileContext *context) {
+    compile_unary(p, context);
     while (1) {
         skip_spaces(p);
-        if (**p == '*') { (*p)++; val *= parse_unary(p, context); }
-        else if (**p == '/') { (*p)++; val /= parse_unary(p, context); }
-        else if (starts_primary(p)) val *= parse_unary(p, context);
+        if (**p == '*') { (*p)++; compile_unary(p, context); emit(context, OP_MUL, 0.0); }
+        else if (**p == '/') { (*p)++; compile_unary(p, context); emit(context, OP_DIV, 0.0); }
+        else if (starts_primary(p)) { compile_unary(p, context); emit(context, OP_MUL, 0.0); }
         else break;
     }
-    return val;
 }
 
-double parse_expr(const char **p, const EvalContext *context) {
-    double val = parse_term(p, context);
+void compile_expr(const char **p, CompileContext *context) {
+    compile_term(p, context);
     while (1) {
         skip_spaces(p);
-        if (**p == '+') { (*p)++; val += parse_term(p, context); }
-        else if (**p == '-') { (*p)++; val -= parse_term(p, context); }
+        if (**p == '+') { (*p)++; compile_term(p, context); emit(context, OP_ADD, 0.0); }
+        else if (**p == '-') { (*p)++; compile_term(p, context); emit(context, OP_SUB, 0.0); }
         else break;
     }
-    return val;
+}
+
+/* Compile once; valid is 0 when trailing characters remain (the old
+   evaluator returned NAN in that case) or on token overflow. */
+static void compile_expression(const char *expr, int angle_degrees, CompiledExpr *out) {
+    const char *p = expr;
+    CompileContext context = { out, 0, 0 };
+    out->count = 0;
+    out->angle_degrees = angle_degrees;
+    compile_expr(&p, &context);
+    skip_spaces(&p);
+    out->valid = (*p == '\0' && !context.overflow);
+}
+
+static double eval_compiled(const CompiledExpr *prog, double x, double a, double b) {
+    if (!prog->valid) return NAN;
+    double stack[MAX_RPN_STACK];
+    int sp = 0;
+    for (int i = 0; i < prog->count; i++) {
+        if (sp >= MAX_RPN_STACK) return NAN;
+        switch ((RpnOp)prog->ops[i]) {
+            case OP_CONST: stack[sp++] = prog->values[i]; break;
+            case OP_X: stack[sp++] = x; break;
+            case OP_A: stack[sp++] = a; break;
+            case OP_B: stack[sp++] = b; break;
+            case OP_ADD: sp--; stack[sp - 1] += stack[sp]; break;
+            case OP_SUB: sp--; stack[sp - 1] -= stack[sp]; break;
+            case OP_MUL: sp--; stack[sp - 1] *= stack[sp]; break;
+            case OP_DIV: sp--; stack[sp - 1] /= stack[sp]; break;
+            case OP_POW: sp--; stack[sp - 1] = pow(stack[sp - 1], stack[sp]); break;
+            case OP_POW_SWAP: {
+                /* Stack: [..., exponent, function value] */
+                double function_value = stack[--sp];
+                double exponent = stack[--sp];
+                stack[sp++] = pow(function_value, exponent);
+                break;
+            }
+            case OP_NEG: stack[sp - 1] = -stack[sp - 1]; break;
+            case OP_SIN: {
+                double v = stack[sp - 1];
+                stack[sp - 1] = sin(prog->angle_degrees ? v * PI_VAL / 180.0 : v);
+                break;
+            }
+            case OP_COS: {
+                double v = stack[sp - 1];
+                stack[sp - 1] = cos(prog->angle_degrees ? v * PI_VAL / 180.0 : v);
+                break;
+            }
+            case OP_TAN: {
+                double v = stack[sp - 1];
+                stack[sp - 1] = tan(prog->angle_degrees ? v * PI_VAL / 180.0 : v);
+                break;
+            }
+            case OP_SQRT: stack[sp - 1] = sqrt(stack[sp - 1]); break;
+            case OP_ABS: stack[sp - 1] = fabs(stack[sp - 1]); break;
+            case OP_EXP: stack[sp - 1] = exp(stack[sp - 1]); break;
+            case OP_LOG10: stack[sp - 1] = log10(stack[sp - 1]); break;
+            case OP_LN: stack[sp - 1] = log(stack[sp - 1]); break;
+            case OP_DROP: sp--; break;
+        }
+    }
+    return sp == 1 ? stack[0] : NAN;
 }
 
 double eval_function(const char *expr, double x, double a, double b, int angle_degrees) {
-    const char *p = expr;
-    unsigned parse_depth = 0;
-    EvalContext context = { x, a, b, angle_degrees, &parse_depth };
-    double result = parse_expr(&p, &context);
-    skip_spaces(&p);
-    return *p ? NAN : result;
+    CompiledExpr prog;
+    compile_expression(expr, angle_degrees, &prog);
+    return eval_compiled(&prog, x, a, b);
+}
+
+static double derivative_compiled(const CompiledExpr *prog, double x, double a, double b) {
+    /* Undefined where f itself is undefined (e.g. 1/x at 0): the central
+       difference alone would report a huge bogus slope across the pole. */
+    if (!isfinite(eval_compiled(prog, x, a, b))) return NAN;
+    double h = 1e-5 * fmax(1.0, fabs(x));
+    return (eval_compiled(prog, x + h, a, b) -
+            eval_compiled(prog, x - h, a, b)) / (2.0 * h);
 }
 
 double derivative_function(const char *expr, double x, double a, double b, int angle_degrees) {
-    /* Undefined where f itself is undefined (e.g. 1/x at 0): the central
-       difference alone would report a huge bogus slope across the pole. */
-    if (!isfinite(eval_function(expr, x, a, b, angle_degrees))) return NAN;
-    double h = 1e-5 * fmax(1.0, fabs(x));
-    return (eval_function(expr, x + h, a, b, angle_degrees) -
-            eval_function(expr, x - h, a, b, angle_degrees)) / (2.0 * h);
+    CompiledExpr prog;
+    compile_expression(expr, angle_degrees, &prog);
+    return derivative_compiled(&prog, x, a, b);
+}
+
+static double second_derivative_compiled(const CompiledExpr *prog, double x,
+                                         double a, double b) {
+    double h = 1e-4 * fmax(1.0, fabs(x));
+    return (eval_compiled(prog, x + h, a, b) -
+            2.0 * eval_compiled(prog, x, a, b) +
+            eval_compiled(prog, x - h, a, b)) / (h * h);
 }
 
 static double second_derivative_with_context(const char *expr, double x,
                                             double a, double b, int angle_degrees) {
-    double h = 1e-4 * fmax(1.0, fabs(x));
-    return (eval_function(expr, x + h, a, b, angle_degrees) -
-            2.0 * eval_function(expr, x, a, b, angle_degrees) +
-            eval_function(expr, x - h, a, b, angle_degrees)) / (h * h);
+    CompiledExpr prog;
+    compile_expression(expr, angle_degrees, &prog);
+    return second_derivative_compiled(&prog, x, a, b);
 }
 
 double second_derivative_function(const char *expr, double x) {
     return second_derivative_with_context(expr, x, 1.0, 1.0, 0);
 }
 
-double integrate_function(const char *expr, double xmin, double xmax,
-                          double a, double b, int angle_degrees) {
+static double integrate_compiled(const CompiledExpr *prog, double xmin, double xmax,
+                                 double a, double b) {
     const int steps = 1000;
     if (xmin == xmax) return 0.0;
     double dx = (xmax - xmin) / steps;
     if (!isfinite(dx) || dx == 0.0) return NAN;
-    double sum = eval_function(expr, xmin, a, b, angle_degrees) +
-                 eval_function(expr, xmax, a, b, angle_degrees);
+    double sum = eval_compiled(prog, xmin, a, b) + eval_compiled(prog, xmax, a, b);
 
     if (!isfinite(sum)) return NAN;
     for (int i = 1; i < steps; i++) {
-        double y = eval_function(expr, xmin + i * dx, a, b, angle_degrees);
+        double y = eval_compiled(prog, xmin + i * dx, a, b);
         if (!isfinite(y)) return NAN;
         sum += (i % 2 ? 4.0 : 2.0) * y;
     }
     return sum * dx / 3.0;
+}
+
+double integrate_function(const char *expr, double xmin, double xmax,
+                          double a, double b, int angle_degrees) {
+    CompiledExpr prog;
+    compile_expression(expr, angle_degrees, &prog);
+    return integrate_compiled(&prog, xmin, xmax, a, b);
 }
 
 #ifdef __EMSCRIPTEN__
@@ -391,12 +465,14 @@ void wasm_eval_batch(const char *expr, double x_min, double x_max, int num_point
         return;
     }
 
+    CompiledExpr prog;
+    compile_expression(expr, angle_degrees != 0, &prog);
     const double dx = num_points > 1
         ? (x_max - x_min) / (double)(num_points - 1)
         : 0.0;
     for (int i = 0; i < num_points; i++) {
         const double x = num_points > 1 ? x_min + i * dx : x_min;
-        const double y = eval_function(expr, x, 1.0, 1.0, angle_degrees != 0);
+        const double y = eval_compiled(&prog, x, 1.0, 1.0);
         out_y[i] = isfinite(y) ? y : NAN;
     }
 }
@@ -413,12 +489,14 @@ void wasm_eval_batch_params(const char *expr, double x_min, double x_max,
         return;
     }
 
+    CompiledExpr prog;
+    compile_expression(expr, angle_degrees != 0, &prog);
     const double dx = num_points > 1
         ? (x_max - x_min) / (double)(num_points - 1)
         : 0.0;
     for (int i = 0; i < num_points; i++) {
         const double x = num_points > 1 ? x_min + i * dx : x_min;
-        const double y = eval_function(expr, x, a, b, angle_degrees != 0);
+        const double y = eval_compiled(&prog, x, a, b);
         out_y[i] = isfinite(y) ? y : NAN;
     }
 }
@@ -764,6 +842,8 @@ static int build_sequence_response(char *buffer, size_t capacity, size_t *respon
                                   double a, double b, int angle_degrees,
                                   const char *cors_origin) {
     double values[500];
+    CompiledExpr prog;
+    compile_expression(expr, angle_degrees, &prog);
     int first_n;
     int term_count;
     double eval_u;
@@ -775,16 +855,16 @@ static int build_sequence_response(char *buffer, size_t capacity, size_t *respon
         term_count = (int)count;
         for (int i = 0; i < term_count; i++) {
             int n = (int)((long long)nmin + i);
-            values[i] = eval_function(expr, (double)n, a, b, angle_degrees);
+            values[i] = eval_compiled(&prog, (double)n, a, b);
         }
-        eval_u = eval_function(expr, (double)eval_n, a, b, angle_degrees);
+        eval_u = eval_compiled(&prog, (double)eval_n, a, b);
     } else {
         if (nmax < 0 || nmax >= 500 || eval_n < 0 || eval_n > nmax) return -1;
         first_n = 0;
         term_count = nmax + 1;
         values[0] = u0;
         for (int i = 1; i < term_count; i++) {
-            values[i] = eval_function(expr, values[i - 1], a, b, angle_degrees);
+            values[i] = eval_compiled(&prog, values[i - 1], a, b);
         }
         eval_u = values[eval_n];
     }
@@ -866,7 +946,9 @@ static int build_plot_response(char *buffer, size_t capacity, size_t *response_l
                                int angle_degrees, int value_only,
                                const char *cors_origin) {
     size_t offset = 0;
-    double yval = eval_function(expr, xval, a, b, angle_degrees);
+    CompiledExpr prog;
+    compile_expression(expr, angle_degrees, &prog);
+    double yval = eval_compiled(&prog, xval, a, b);
     if (append_format(buffer, capacity, &offset,
         "HTTP/1.1 200 OK\r\n"
         "Content-Type: application/json\r\n"
@@ -887,10 +969,9 @@ static int build_plot_response(char *buffer, size_t capacity, size_t *response_l
         return 0;
     }
 
-    double derivative = derivative_function(expr, xval, a, b, angle_degrees);
-    double second_derivative =
-        second_derivative_with_context(expr, xval, a, b, angle_degrees);
-    double integral = integrate_function(expr, int_min, int_max, a, b, angle_degrees);
+    double derivative = derivative_compiled(&prog, xval, a, b);
+    double second_derivative = second_derivative_compiled(&prog, xval, a, b);
+    double integral = integrate_compiled(&prog, int_min, int_max, a, b);
     if (append_format(buffer, capacity, &offset,
             ",\"intMin\":%.10g,\"intMax\":%.10g,\"derivative\":",
             int_min, int_max) != 0 ||
@@ -906,7 +987,7 @@ static int build_plot_response(char *buffer, size_t capacity, size_t *response_l
     const double dx = (xmax - xmin) / steps;
     for (int i = 0; i <= steps; i++) {
         double cx = xmin + i * dx;
-        double cy = eval_function(expr, cx, a, b, angle_degrees);
+        double cy = eval_compiled(&prog, cx, a, b);
         if ((i > 0 && append_format(buffer, capacity, &offset, ",") != 0) ||
             (isfinite(cx)
                 ? (isfinite(cy)
@@ -921,7 +1002,7 @@ static int build_plot_response(char *buffer, size_t capacity, size_t *response_l
 
     for (int i = 0; i <= steps; i++) {
         double cx = xmin + i * dx;
-        double cy = derivative_function(expr, cx, a, b, angle_degrees);
+        double cy = derivative_compiled(&prog, cx, a, b);
         if ((i > 0 && append_format(buffer, capacity, &offset, ",") != 0) ||
             (isfinite(cx)
                 ? (isfinite(cy)
@@ -936,7 +1017,7 @@ static int build_plot_response(char *buffer, size_t capacity, size_t *response_l
 
     for (int i = 0; i <= steps; i++) {
         double cx = xmin + i * dx;
-        double cy = second_derivative_with_context(expr, cx, a, b, angle_degrees);
+        double cy = second_derivative_compiled(&prog, cx, a, b);
         if ((i > 0 && append_format(buffer, capacity, &offset, ",") != 0) ||
             (isfinite(cx)
                 ? (isfinite(cy)

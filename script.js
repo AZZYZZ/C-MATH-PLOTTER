@@ -1776,7 +1776,7 @@ const TRANSLATIONS = {
         historySaveError: "Historique non enregistré sur ce navigateur.",
         historyClearError: "Impossible d’effacer l’historique enregistré.",
         invalidValues: "Vérifiez les valeurs saisies",
-        serverError: "Erreur : démarrez server.exe puis réessayez",
+        serverError: "Le serveur se réveille, réessayez dans quelques secondes",
         shareMissingExpression: "Saisissez une expression avant de la partager.",
         share: "Partager",
         copied: "Copié ✓",
@@ -1964,7 +1964,7 @@ const TRANSLATIONS = {
         historySaveError: "History could not be saved in this browser.",
         historyClearError: "Unable to clear saved history.",
         invalidValues: "Check the entered values",
-        serverError: "Error: start server.exe and try again",
+        serverError: "The server is waking up, please retry in a few seconds",
         shareMissingExpression: "Enter an expression before sharing it.",
         share: "Share",
         copied: "Copied ✓",
@@ -2084,7 +2084,7 @@ const staticTextTranslations = {
     "Vérifiez les indices (maximum 500 termes).": "Check the indices (maximum 500 terms).",
     "Impossible de calculer la suite. Vérifiez l'expression et le serveur.": "Unable to calculate the sequence. Check the expression and server.",
     "Vérifiez les valeurs saisies": "Check the entered values",
-    "Erreur : démarrez server.exe puis réessayez": "Error: start server.exe and try again",
+    "Le serveur se réveille, réessayez dans quelques secondes": "The server is waking up, please retry in a few seconds",
     "Saisissez une expression avant de la partager.": "Enter an expression before sharing it.",
     "Copié ✓": "Copied ✓",
     "Copie impossible. Vérifiez les permissions du presse-papiers.": "Copy failed. Check clipboard permissions.",
@@ -3436,16 +3436,24 @@ const MathEngine = {
         if (options.valueOnly) return { xval, yval };
 
         const points = this.samplePoints(expression, xmin, xmax, 501, a, b, angleDegrees);
-        const derivativeAt = x => {
+        // Undefined where f itself is undefined (e.g. 1/x at 0): the
+        // central difference alone would report a huge bogus slope
+        // across the pole. Mirrors the C derivative_function guard.
+        // knownY reuses an already-sampled value when available.
+        const derivativeAt = (x, knownY) => {
+            const y = knownY === undefined ? yAt(x) : knownY;
+            if (!Number.isFinite(y)) return NaN;
             const h = 1e-5 * Math.max(1, Math.abs(x));
             return (yAt(x + h) - yAt(x - h)) / (2 * h);
         };
-        const secondDerivativeAt = x => {
+        const secondDerivativeAt = (x, knownY) => {
+            const y = knownY === undefined ? yAt(x) : knownY;
+            if (!Number.isFinite(y)) return NaN;
             const h = 1e-4 * Math.max(1, Math.abs(x));
-            return (yAt(x + h) - 2 * yAt(x) + yAt(x - h)) / (h * h);
+            return (yAt(x + h) - 2 * y + yAt(x - h)) / (h * h);
         };
-        const derivative = finiteOrNull(derivativeAt(xval));
-        const secondDerivative = finiteOrNull(secondDerivativeAt(xval));
+        const derivative = finiteOrNull(derivativeAt(xval, yval));
+        const secondDerivative = finiteOrNull(secondDerivativeAt(xval, yval));
         const intMin = Number(options.intMin);
         const intMax = Number(options.intMax);
         if (!options.valueOnly &&
@@ -3473,11 +3481,11 @@ const MathEngine = {
 
         const derivativePoints = points.map(point => ({
             x: point.x,
-            y: finiteOrNull(derivativeAt(point.x))
+            y: finiteOrNull(derivativeAt(point.x, point.y))
         }));
         const secondDerivativePoints = points.map(point => ({
             x: point.x,
-            y: finiteOrNull(secondDerivativeAt(point.x))
+            y: finiteOrNull(secondDerivativeAt(point.x, point.y))
         }));
         return {
             xval,
