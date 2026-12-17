@@ -4032,14 +4032,15 @@ button,
     .terms-details summary::after { transition: none; }
 }
 
-/* Mobile footer (<=639px): compact professional, NO box/card —
-   transparent on page background, brand, essential links, visible
-   contact pill, copyright. Desktop/fullscreen unchanged. */
+/* Mobile footer (<=639px): two-column pro layout on page background,
+   NO card. Left: logo+brand+tagline. Right: plain text links
+   (Guide/Tableau/Conditions, no boxes). ONLY contact is a box/pill,
+   full-width below. Copyright bottom. Desktop/fullscreen unchanged. */
 .footer-mobile { display: none; }
 @media (max-width: 639px) {
     .app-footer {
         margin-top: 28px;
-        padding: 0 14px calc(18px + env(safe-area-inset-bottom));
+        padding: 0 18px calc(18px + env(safe-area-inset-bottom));
         border-top: 0;
         background: transparent;
     }
@@ -4047,74 +4048,96 @@ button,
     .footer-mobile {
         display: flex;
         flex-direction: column;
-        align-items: center;
-        gap: 10px;
+        gap: 14px;
         width: 100%;
-        max-width: 420px;
+        max-width: 480px;
         margin: 0 auto;
-        padding: 6px 8px 2px;
+        padding: 8px 2px 2px;
         border: 0;
         border-radius: 0;
         background: transparent;
         box-shadow: none;
-        text-align: center;
+    }
+    .footer-mobile-cols {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+        gap: 16px 20px;
+        width: 100%;
+    }
+    .footer-mobile-left {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        min-width: 0;
+        text-align: left;
     }
     .footer-mobile-brand-row {
         display: inline-flex;
         align-items: center;
-        gap: 9px;
+        gap: 10px;
         color: var(--text);
         text-decoration: none;
         -webkit-tap-highlight-color: transparent;
     }
-    .footer-mobile-icon { border: 1px solid var(--line); border-radius: 8px; }
-    .footer-mobile-name { font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; }
+    .footer-mobile-icon { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 9px; }
+    .footer-mobile-brand-text { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
+    .footer-mobile-name { font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; white-space: nowrap; }
+    .footer-mobile-version { color: #86868b; font-size: 0.72rem; font-weight: 550; line-height: 1.2; }
     .footer-mobile-tagline {
         margin: 0;
-        max-width: 300px;
+        max-width: 230px;
         color: var(--text-muted, #6e6e73);
         font-size: 0.8rem;
         line-height: 1.45;
+        text-align: left;
     }
+    /* Plain text links — no boxes/pills */
     .footer-mobile-links {
         display: flex;
-        flex-wrap: nowrap;
-        justify-content: center;
-        gap: 7px;
-        width: 100%;
-        max-width: 340px;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 2px;
+        padding-top: 2px;
+        text-align: right;
     }
     .footer-mobile-link {
-        flex: 1 1 0;
-        min-width: 0;
-        min-height: 38px;
-        padding: 8px 6px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        border: 1px solid var(--hairline);
-        border-radius: 999px;
-        background: #ffffff;
+        min-height: 36px;
+        padding: 6px 2px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
         color: var(--text);
         font: inherit;
-        font-size: 0.82rem;
+        font-size: 0.9rem;
         font-weight: 550;
+        text-align: right;
+        text-decoration: underline;
+        text-decoration-color: transparent;
+        text-underline-offset: 3px;
         cursor: pointer;
         -webkit-tap-highlight-color: transparent;
     }
-    .footer-mobile-link:active { background: #ececf0; }
+    .footer-mobile-link:hover,
+    .footer-mobile-link:active,
+    .footer-mobile-link:focus-visible { color: #0066cc; text-decoration-color: currentColor; background: transparent; }
+    /* The ONLY box: contact */
     .footer-mobile-contact {
-        display: inline-flex;
+        display: flex;
         align-items: center;
+        justify-content: center;
         gap: 8px;
+        width: 100%;
         max-width: 100%;
-        min-height: 44px;
-        padding: 10px 18px;
-        border: 1px solid rgba(0, 113, 227, 0.22);
+        min-height: 46px;
+        padding: 11px 18px;
+        border: 1px solid rgba(0, 113, 227, 0.25);
         border-radius: 999px;
         background: rgba(0, 113, 227, 0.08);
         color: #0066cc;
-        font-size: 0.87rem;
+        font-size: 0.9rem;
         font-weight: 600;
         text-decoration: none;
         overflow-wrap: anywhere;
@@ -4126,5 +4149,6 @@ button,
         color: #86868b;
         font-size: 0.72rem;
         line-height: 1.45;
+        text-align: center;
     }
 }
