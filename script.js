@@ -2212,9 +2212,9 @@ const canvasPalette = {
     canvas: "#FFFFFF",
     text: "#0F172A",
     muted: "#475569",
-    minorGrid: "rgba(15, 23, 42, 0.04)",
-    majorGrid: "rgba(15, 23, 42, 0.09)",
-    axis: "#64748B",
+    minorGrid: "#f1f5f9",
+    majorGrid: "#e2e8f0",
+    axis: "#475569",
     crosshair: "rgba(15, 23, 42, 0.32)",
     blue: "#0066FF",
     green: "#059669",
@@ -3845,6 +3845,10 @@ async function fetchAndPlot(options = null) {
     }
 }
 
+// TICKS START
+// Adaptive "nice" tick steps (1, 2, 5 x 10^n) chosen from a target
+// pixel spacing so the grid density stays constant at any zoom or
+// canvas size: ~72px desktop / ~60px mobile between major ticks.
 function niceStep(span, targetTicks = 8) {
     const roughStep = span / targetTicks;
     const magnitude = Math.pow(10, Math.floor(Math.log10(roughStep)));
@@ -3880,6 +3884,35 @@ function getIntegerTicks(min, max, targetTicks) {
     }
     return { step, ticks };
 }
+
+function getTicksForPixels(min, max, plotPixels, targetSpacingPx) {
+    if (!Number.isFinite(plotPixels) || plotPixels <= 0 ||
+        !Number.isFinite(targetSpacingPx) || targetSpacingPx <= 0) {
+        return { step: 0, ticks: [] };
+    }
+    return getTicks(min, max, Math.max(2, plotPixels / targetSpacingPx));
+}
+
+function getIntegerTicksForPixels(min, max, plotPixels, targetSpacingPx) {
+    if (!Number.isFinite(plotPixels) || plotPixels <= 0 ||
+        !Number.isFinite(targetSpacingPx) || targetSpacingPx <= 0) {
+        return { step: 0, ticks: [] };
+    }
+    return getIntegerTicks(min, max, Math.max(2, plotPixels / targetSpacingPx));
+}
+
+// Minor subdivisions per major step; 0 means "hide minor gridlines"
+// (too dense, or narrow/mobile canvas where they only add clutter).
+function minorDivisions(majorStepPx, canvasWidth) {
+    if (!Number.isFinite(majorStepPx) || majorStepPx <= 0) return 0;
+    if (canvasWidth < 640) {
+        return majorStepPx / 2 >= 22 ? 2 : 0;
+    }
+    if (majorStepPx / 5 >= 13) return 5;
+    if (majorStepPx / 2 >= 16) return 2;
+    return 0;
+}
+// TICKS END
 
 function getValidYValues(points) {
     if (!Array.isArray(points)) return [];
@@ -4368,9 +4401,11 @@ function drawInflectionPoints(points, toX, toY, plotWidth, plotHeight) {
     ctx.restore();
 }
 
-function drawMinorGrid(min, max, majorStep, toPixel, horizontal, plotWidth, plotHeight) {
-    const minorStep = majorStep / 5;
+function drawMinorGrid(min, max, majorStep, toPixel, horizontal, plotWidth, plotHeight, divisions = 5) {
+    if (!divisions || divisions < 2) return;
+    const minorStep = majorStep / divisions;
     if (!Number.isFinite(minorStep) || minorStep <= 0) return;
+    ctx.lineWidth = 0.75;
     ctx.beginPath();
     for (let value = Math.ceil(min / minorStep) * minorStep; value < max; value += minorStep) {
         if (Math.abs(value / majorStep - Math.round(value / majorStep)) < 1e-7) continue;
@@ -4664,6 +4699,126 @@ function drawSeries(points, color, lineWidth, dashed = false) {
     ctx.restore();
 }
 
+
+// Tick density/font by canvas width: desktop ~72px, mobile ~60px
+// between major ticks, 11px labels on narrow screens.
+function graphTickLayout(canvasWidth) {
+    const mobile = canvasWidth < 640;
+    return {
+        mobile,
+        fontSize: mobile ? 11 : 12,
+        xSpacing: mobile ? 60 : 72,
+        ySpacing: mobile ? 58 : 68
+    };
+}
+
+function drawGridAndAxes({ xTicks, yTicks, xmin, xmax, ymin, ymax,
+    toX, toY, xAxisY, yAxisX, plotWidth, plotHeight, canvasWidth }) {
+    if (showGrid) {
+        const xMajorPx = xTicks.step > 0
+            ? plotWidth * xTicks.step / (xmax - xmin) : 0;
+        const yMajorPx = yTicks.step > 0
+            ? plotHeight * yTicks.step / (ymax - ymin) : 0;
+        ctx.strokeStyle = canvasPalette.minorGrid;
+        drawMinorGrid(xmin, xmax, xTicks.step, toX, false, plotWidth,
+            plotHeight, minorDivisions(xMajorPx, canvasWidth));
+        drawMinorGrid(ymin, ymax, yTicks.step, toY, true, plotWidth,
+            plotHeight, minorDivisions(yMajorPx, canvasWidth));
+        ctx.strokeStyle = canvasPalette.majorGrid;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (const tick of xTicks.ticks) {
+            const px = toX(tick);
+            ctx.moveTo(px, plotBounds.top);
+            ctx.lineTo(px, plotBounds.top + plotHeight);
+        }
+        for (const tick of yTicks.ticks) {
+            const py = toY(tick);
+            ctx.moveTo(plotBounds.left, py);
+            ctx.lineTo(plotBounds.left + plotWidth, py);
+        }
+        ctx.stroke();
+    }
+    // Tick marks, then the axes themselves on top of the grid.
+    ctx.strokeStyle = canvasPalette.axis;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const tick of xTicks.ticks) {
+        const px = toX(tick);
+        ctx.moveTo(px, xAxisY - 4);
+        ctx.lineTo(px, xAxisY + 4);
+    }
+    for (const tick of yTicks.ticks) {
+        const py = toY(tick);
+        ctx.moveTo(yAxisX - 4, py);
+        ctx.lineTo(yAxisX + 4, py);
+    }
+    ctx.stroke();
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(plotBounds.left, xAxisY);
+    ctx.lineTo(plotBounds.left + plotWidth, xAxisY);
+    ctx.moveTo(yAxisX, plotBounds.top);
+    ctx.lineTo(yAxisX, plotBounds.top + plotHeight);
+    ctx.stroke();
+}
+
+// Axis tick labels drawn AFTER the curves, each on a subtle white
+// pill so it stays crisp over gridlines/curves. A single "0" sits
+// bottom-left of the origin, offset from both axis lines; edge
+// labels are clamped inside the canvas instead of clipping.
+function drawTickLabels({ xTicks, yTicks, toX, toY, xAxisY, yAxisX,
+    width, height, plotWidth, plotHeight, fontSize, originVisible }) {
+    ctx.save();
+    ctx.font = `${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const pillH = fontSize + 5;
+    const drawLabel = (text, cx, cy) => {
+        const textW = ctx.measureText(text).width;
+        const pillW = textW + 7;
+        const x = Math.max(2, Math.min(cx - pillW / 2, width - pillW - 2));
+        const y = Math.max(2, Math.min(cy - pillH / 2, height - pillH - 2));
+        ctx.beginPath();
+        if (typeof ctx.roundRect === "function") {
+            ctx.roundRect(x, y, pillW, pillH, pillH / 2);
+        } else {
+            ctx.rect(x, y, pillW, pillH);
+        }
+        ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+        ctx.fill();
+        ctx.fillStyle = canvasPalette.muted;
+        ctx.fillText(text, x + pillW / 2, y + pillH / 2 + 0.5);
+    };
+    const formatTick = tick => Number(tick.toPrecision(5)).toString();
+
+    let labelY = xAxisY + fontSize + 5;
+    if (labelY > height - pillH / 2 - 2) labelY = xAxisY - fontSize - 5;
+    for (const tick of xTicks.ticks) {
+        if (originVisible && tick === 0) continue;
+        const px = toX(tick);
+        if (px < plotBounds.left - 1 ||
+            px > plotBounds.left + plotWidth + 1) continue;
+        drawLabel(formatTick(tick), px, labelY);
+    }
+    for (const tick of yTicks.ticks) {
+        if (originVisible && tick === 0) continue;
+        const py = toY(tick);
+        if (py < plotBounds.top - 1 ||
+            py > plotBounds.top + plotHeight + 1) continue;
+        const text = formatTick(tick);
+        const textW = ctx.measureText(text).width;
+        drawLabel(text, yAxisX - 8 - textW / 2, py);
+    }
+    if (originVisible) {
+        const textW = ctx.measureText("0").width;
+        drawLabel("0",
+            yAxisX - 6 - textW / 2,
+            xAxisY + 5 + pillH / 2);
+    }
+    ctx.restore();
+}
+
 function drawSequenceGraph() {
     const width = canvasSize.width;
     const height = canvasSize.height;
@@ -4703,58 +4858,15 @@ function drawSequenceGraph() {
     concavityLegend.classList.add("is-mode-hidden");
     sequenceLegend.hidden = false;
 
-    const xTicks = getIntegerTicks(
-        view.xmin, view.xmax, Math.max(3, Math.floor(plotWidth / 70))
-    );
-    const yTicks = getTicks(ymin, ymax, Math.max(3, Math.floor(plotHeight / 55)));
-    ctx.font = '12px "JetBrains Mono", ui-monospace, monospace';
-    ctx.textBaseline = "middle";
-    ctx.lineWidth = 1;
-    if (showGrid) {
-        ctx.strokeStyle = canvasPalette.minorGrid;
-        drawMinorGrid(view.xmin, view.xmax, xTicks.step, toX, false, plotWidth, plotHeight);
-        drawMinorGrid(ymin, ymax, yTicks.step, toY, true, plotWidth, plotHeight);
-    }
-
-    ctx.strokeStyle = canvasPalette.majorGrid;
-    ctx.fillStyle = canvasPalette.muted;
-    for (const tick of xTicks.ticks) {
-        const px = toX(tick);
-        if (showGrid) {
-            ctx.beginPath();
-            ctx.moveTo(px, plotBounds.top);
-            ctx.lineTo(px, plotBounds.top + plotHeight);
-            ctx.stroke();
-        }
-        ctx.textAlign = "center";
-        ctx.fillText(Number(tick.toPrecision(5)).toString(), px,
-            Math.min(height - 16, xAxisY + 16));
-    }
-    for (const tick of yTicks.ticks) {
-        const py = toY(tick);
-        if (showGrid) {
-            ctx.beginPath();
-            ctx.moveTo(plotBounds.left, py);
-            ctx.lineTo(plotBounds.left + plotWidth, py);
-            ctx.stroke();
-        }
-        ctx.textAlign = "right";
-        ctx.fillText(Number(tick.toPrecision(5)).toString(),
-            Math.max(32, yAxisX - 8), py);
-    }
-
-    ctx.strokeStyle = canvasPalette.axis;
-    ctx.lineWidth = 1.25;
-    ctx.save();
-    ctx.shadowColor = "rgba(0, 102, 255, 0.22)";
-    ctx.shadowBlur = 5;
-    ctx.beginPath();
-    ctx.moveTo(plotBounds.left, xAxisY);
-    ctx.lineTo(plotBounds.left + plotWidth, xAxisY);
-    ctx.moveTo(yAxisX, plotBounds.top);
-    ctx.lineTo(yAxisX, plotBounds.top + plotHeight);
-    ctx.stroke();
-    ctx.restore();
+    const tickLayout = graphTickLayout(width);
+    const xTicks = getIntegerTicksForPixels(
+        view.xmin, view.xmax, plotWidth, tickLayout.xSpacing);
+    const yTicks = getTicksForPixels(
+        ymin, ymax, plotHeight, tickLayout.ySpacing);
+    drawGridAndAxes({
+        xTicks, yTicks, xmin: view.xmin, xmax: view.xmax, ymin, ymax,
+        toX, toY, xAxisY, yAxisX, plotWidth, plotHeight, canvasWidth: width
+    });
 
     ctx.save();
     ctx.beginPath();
@@ -4805,6 +4917,12 @@ function drawSequenceGraph() {
     }
     ctx.restore();
 
+    drawTickLabels({
+        xTicks, yTicks, toX, toY, xAxisY, yAxisX, width, height,
+        plotWidth, plotHeight, fontSize: tickLayout.fontSize,
+        originVisible: view.xmin <= 0 && view.xmax >= 0 &&
+            ymin <= 0 && ymax >= 0
+    });
     domainBanner.textContent =
         `n: [${formatNumber(view.xmin, 3)}, ${formatNumber(view.xmax, 3)}]`;
 }
@@ -4913,7 +5031,6 @@ function drawGraph() {
     const xAxisY = Math.max(plotBounds.top, Math.min(plotBounds.top + plotHeight, toY(0)));
     const yAxisX = view.xmin <= 0 && view.xmax >= 0 ? toX(0) : plotBounds.left;
 
-    ctx.font = '12px "JetBrains Mono", ui-monospace, monospace';
     ctx.textBaseline = "middle";
     ctx.lineWidth = 1;
 
@@ -4930,64 +5047,15 @@ function drawGraph() {
         );
     }
 
-    const xTicks = getTicks(view.xmin, view.xmax, Math.max(3, Math.floor(plotWidth / 90)));
-    const yTicks = getTicks(ymin, ymax, Math.max(3, Math.floor(plotHeight / 55)));
-    if (showGrid) {
-        ctx.strokeStyle = canvasPalette.minorGrid;
-        drawMinorGrid(view.xmin, view.xmax, xTicks.step, toX, false, plotWidth, plotHeight);
-        drawMinorGrid(ymin, ymax, yTicks.step, toY, true, plotWidth, plotHeight);
-    }
-
-    ctx.strokeStyle = canvasPalette.majorGrid;
-    ctx.fillStyle = canvasPalette.muted;
-    for (const tick of xTicks.ticks) {
-        const px = toX(tick);
-        if (showGrid) {
-            ctx.beginPath();
-            ctx.moveTo(px, plotBounds.top);
-            ctx.lineTo(px, plotBounds.top + plotHeight);
-            ctx.stroke();
-        }
-        ctx.beginPath();
-        ctx.moveTo(px, xAxisY - 4);
-        ctx.lineTo(px, xAxisY + 4);
-        ctx.strokeStyle = canvasPalette.axis;
-        ctx.stroke();
-        ctx.strokeStyle = canvasPalette.majorGrid;
-        ctx.textAlign = "center";
-        ctx.fillText(Number(tick.toPrecision(5)).toString(), px, Math.min(height - 16, xAxisY + 16));
-    }
-
-    for (const tick of yTicks.ticks) {
-        const py = toY(tick);
-        if (showGrid) {
-            ctx.beginPath();
-            ctx.moveTo(plotBounds.left, py);
-            ctx.lineTo(plotBounds.left + plotWidth, py);
-            ctx.stroke();
-        }
-        ctx.beginPath();
-        ctx.moveTo(yAxisX - 4, py);
-        ctx.lineTo(yAxisX + 4, py);
-        ctx.strokeStyle = canvasPalette.axis;
-        ctx.stroke();
-        ctx.strokeStyle = canvasPalette.majorGrid;
-        ctx.textAlign = "right";
-        ctx.fillText(Number(tick.toPrecision(5)).toString(), Math.max(32, yAxisX - 8), py);
-    }
-
-    ctx.strokeStyle = canvasPalette.axis;
-    ctx.lineWidth = 1.25;
-    ctx.save();
-    ctx.shadowColor = "rgba(0, 102, 255, 0.22)";
-    ctx.shadowBlur = 5;
-    ctx.beginPath();
-    ctx.moveTo(plotBounds.left, xAxisY);
-    ctx.lineTo(plotBounds.left + plotWidth, xAxisY);
-    ctx.moveTo(yAxisX, plotBounds.top);
-    ctx.lineTo(yAxisX, plotBounds.top + plotHeight);
-    ctx.stroke();
-    ctx.restore();
+    const tickLayout = graphTickLayout(width);
+    const xTicks = getTicksForPixels(
+        view.xmin, view.xmax, plotWidth, tickLayout.xSpacing);
+    const yTicks = getTicksForPixels(
+        ymin, ymax, plotHeight, tickLayout.ySpacing);
+    drawGridAndAxes({
+        xTicks, yTicks, xmin: view.xmin, xmax: view.xmax, ymin, ymax,
+        toX, toY, xAxisY, yAxisX, plotWidth, plotHeight, canvasWidth: width
+    });
 
     if (showIntegralArea && hasCurrentData && Number.isFinite(currentData.integral)) {
         drawIntegralBoundaries(
@@ -5039,6 +5107,12 @@ function drawGraph() {
     if (extrema.length) {
         drawExtremaMarkers(extrema, toX, toY, plotWidth, plotHeight);
     }
+    drawTickLabels({
+        xTicks, yTicks, toX, toY, xAxisY, yAxisX, width, height,
+        plotWidth, plotHeight, fontSize: tickLayout.fontSize,
+        originVisible: view.xmin <= 0 && view.xmax >= 0 &&
+            ymin <= 0 && ymax >= 0
+    });
     drawAnalysisLabels(
         [
             ...roots.map(point => ({ ...point, type: "root" })),
@@ -5088,6 +5162,12 @@ function drawGraph() {
         `X: [${formatNumber(view.xmin, 3)}, ${formatNumber(view.xmax, 3)}]`;
 }
 
+// Canvas backing store always matches CSS size x devicePixelRatio
+// (razor-sharp axes/text/curves); all drawing happens in CSS pixels
+// via setTransform, reset on every resize so scaling never compounds.
+// ResizeObserver on the wrapper drives this in normal + fullscreen
+// layout; the wrapper's flex sizing is CSS-driven, and setting the
+// backing store cannot change CSS size, so no observer loop.
 function resizeCanvas() {
     if (resizeScheduled) return;
     resizeScheduled = true;
@@ -5097,6 +5177,12 @@ function resizeCanvas() {
         if (!rect.width || !rect.height) return;
         canvasSize.width = rect.width;
         canvasSize.height = rect.height;
+        // Tighter plot padding on narrow screens gives the grid room.
+        const mobile = rect.width < 640;
+        plotBounds.left = mobile ? 48 : 58;
+        plotBounds.right = mobile ? 12 : 18;
+        plotBounds.top = mobile ? 36 : 42;
+        plotBounds.bottom = mobile ? 36 : 42;
         pixelRatio = Math.max(1, window.devicePixelRatio || 1);
         const backingWidth = Math.round(rect.width * pixelRatio);
         const backingHeight = Math.round(rect.height * pixelRatio);

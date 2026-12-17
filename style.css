@@ -3344,3 +3344,75 @@ button,
 .tangent-math {
     font-size: 1rem;
 }
+
+/* ---------- Graph canvas + fullscreen layout (v67) ---------- */
+/* Normal mode keeps the rounded card; fullscreen is edge-to-edge with
+   the canvas wrapper flexing to fill every remaining pixel so there is
+   never dead white space under the grid. */
+.graph-panel:fullscreen,
+.graph-panel.is-fullscreen,
+.app.is-fullscreen .graph-panel {
+    height: 100dvh;
+    width: 100vw;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden !important;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.graph-panel:fullscreen > .graph-action-status,
+.graph-panel:fullscreen > .graph-heading,
+.graph-panel:fullscreen > .result-bar,
+.graph-panel:fullscreen > .graph-footer,
+.graph-panel.is-fullscreen > .graph-action-status,
+.graph-panel.is-fullscreen > .graph-heading,
+.graph-panel.is-fullscreen > .result-bar,
+.graph-panel.is-fullscreen > .graph-footer,
+.app.is-fullscreen .graph-panel > .graph-action-status,
+.app.is-fullscreen .graph-panel > .graph-heading,
+.app.is-fullscreen .graph-panel > .result-bar,
+.app.is-fullscreen .graph-panel > .graph-footer {
+    flex-shrink: 0;
+}
+
+.graph-panel:fullscreen > .graph-heading,
+.graph-panel.is-fullscreen > .graph-heading,
+.app.is-fullscreen .graph-panel > .graph-heading {
+    border-radius: 0;
+}
+
+.graph-panel:fullscreen > .graph-footer,
+.graph-panel.is-fullscreen > .graph-footer,
+.app.is-fullscreen .graph-panel > .graph-footer {
+    border-radius: 0;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+
+.graph-panel:fullscreen > .canvas-wrapper,
+.graph-panel:fullscreen > .graph-canvas-wrap,
+.graph-panel.is-fullscreen > .canvas-wrapper,
+.graph-panel.is-fullscreen > .graph-canvas-wrap,
+.app.is-fullscreen .graph-panel > .canvas-wrapper,
+.app.is-fullscreen .graph-panel > .graph-canvas-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    height: auto;
+    margin: 0;
+    border-left: 0;
+    border-right: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.canvas-wrapper > #graph,
+.graph-canvas-wrap > #graph {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
