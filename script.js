@@ -2292,6 +2292,25 @@ function setGraphActionStatus(message, isError = false) {
     graphActionStatus.classList.toggle("is-error", isError);
 }
 
+// Fade-edge hint on the fullscreen result strip: mask classes are
+// toggled from real scroll geometry, so the fade only shows while
+// Racines/Extrema content is actually hidden sideways. The mask is
+// pure CSS (pointer-events unaffected); classes are harmless in
+// normal mode where no mask rule applies.
+let resultBarFadeQueued = false;
+function updateResultBarFade() {
+    if (resultBarFadeQueued) return;
+    resultBarFadeQueued = true;
+    window.requestAnimationFrame(() => {
+        resultBarFadeQueued = false;
+        const fade = stripFadeState(resultBar.scrollLeft,
+            resultBar.scrollWidth, resultBar.clientWidth);
+        resultBar.classList.toggle("fade-left", fade.left);
+        resultBar.classList.toggle("fade-right", fade.right);
+    });
+}
+resultBar.addEventListener("scroll", updateResultBarFade, { passive: true });
+
 function updateResultBarVisibility() {
     const isSequenceMode = workspaceMode === "sequence";
     const hasGExpression = !gExpressionRow.hidden && Boolean(gExprInput.value.trim());
@@ -2302,6 +2321,7 @@ function updateResultBarVisibility() {
         sequenceResultsRow.hidden && gResultsRow.hidden &&
         graphModeSwitch.hidden && analysisSummary.hidden;
     resultBar.classList.toggle("has-results", !resultBar.hidden);
+    updateResultBarFade();
 }
 
 function updateGResultPending() {
@@ -3912,6 +3932,30 @@ function minorDivisions(majorStepPx, canvasWidth) {
     if (majorStepPx / 2 >= 16) return 2;
     return 0;
 }
+// Clamp a label pill (center cx/cy, size w/h) fully inside the canvas
+// with a safety margin on every side, pill backdrop included, so edge
+// labels (e.g. the right-edge "10") never clip at any canvas size.
+function clampLabelBox(cx, cy, w, h, canvasWidth, canvasHeight, margin = 6) {
+    const maxX = Math.max(margin, canvasWidth - w - margin);
+    const maxY = Math.max(margin, canvasHeight - h - margin);
+    return {
+        x: Math.max(margin, Math.min(cx - w / 2, maxX)),
+        y: Math.max(margin, Math.min(cy - h / 2, maxY))
+    };
+}
+
+// Which fade edges a horizontally scrollable strip should show:
+// right while more content is hidden that way, left once scrolled.
+function stripFadeState(scrollLeft, scrollWidth, clientWidth) {
+    const maxScroll = scrollWidth - clientWidth;
+    if (!Number.isFinite(maxScroll) || maxScroll <= 4) {
+        return { left: false, right: false };
+    }
+    return {
+        left: scrollLeft > 4,
+        right: scrollLeft < maxScroll - 4
+    };
+}
 // TICKS END
 
 function getValidYValues(points) {
@@ -4533,10 +4577,10 @@ function drawAnalysisLabels(items, toX, toY, xAxisY, plotWidth, plotHeight) {
         const preferAbove = point.type === "max" ||
             point.type === "intersection" ||
             (point.type === "root" && rootIndex++ % 2 === 0);
-        const clampX = x => Math.max(plotBounds.left + 2,
-            Math.min(x, plotBounds.left + plotWidth - width - 2));
-        const clampY = y => Math.max(plotBounds.top + 2,
-            Math.min(y, plotBounds.top + plotHeight - height - 2));
+        const clampX = x => Math.max(plotBounds.left + 5,
+            Math.min(x, plotBounds.left + plotWidth - width - 5));
+        const clampY = y => Math.max(plotBounds.top + 5,
+            Math.min(y, plotBounds.top + plotHeight - height - 5));
         const candidates = [preferAbove, !preferAbove].map(above => ({
             x: clampX(px - width / 2),
             y: clampY(above ? py - height - 12 : py + 12)
@@ -4796,10 +4840,12 @@ function drawTickLabels({ xTicks, yTicks, toX, toY, xAxisY, yAxisX,
     ctx.textBaseline = "middle";
     const pillH = fontSize + 5;
     const drawLabel = (text, cx, cy) => {
-        const textW = ctx.measureText(text).width;
-        const pillW = textW + 7;
-        const x = Math.max(2, Math.min(cx - pillW / 2, width - pillW - 2));
-        const y = Math.max(2, Math.min(cy - pillH / 2, height - pillH - 2));
+        const measured = ctx.measureText(text);
+        const textW = Math.max(measured.width,
+            (measured.actualBoundingBoxLeft || 0) +
+            (measured.actualBoundingBoxRight || 0));
+        const pillW = textW + 10;
+        const { x, y } = clampLabelBox(cx, cy, pillW, pillH, width, height);
         ctx.beginPath();
         if (typeof ctx.roundRect === "function") {
             ctx.roundRect(x, y, pillW, pillH, pillH / 2);
@@ -4814,7 +4860,7 @@ function drawTickLabels({ xTicks, yTicks, toX, toY, xAxisY, yAxisX,
     const formatTick = tick => Number(tick.toPrecision(5)).toString();
 
     let labelY = xAxisY + fontSize + 5;
-    if (labelY > height - pillH / 2 - 2) labelY = xAxisY - fontSize - 5;
+    if (labelY > height - pillH / 2 - 6) labelY = xAxisY - fontSize - 5;
     for (const tick of xTicks.ticks) {
         if (originVisible && tick === 0) continue;
         const px = toX(tick);
@@ -5250,6 +5296,8 @@ function syncFullscreenUI() {
     const text = isFullscreen ? t("exitFullscreen") : t("fullscreen");
     label.textContent = text;
     fullscreenButton.title = text;
+    updateResultBarFade();
+    window.setTimeout(updateResultBarFade, 150);
     resizeFullscreenCanvas();
 }
 
@@ -6519,7 +6567,7 @@ sidebarToggleButton.addEventListener("click", () => {
     window.requestAnimationFrame(resizeCanvas);
 });
 
-window.addEventListener("resize", resizeCanvas);
+window.addEventListener("resize", () => { resizeCanvas(); updateResultBarFade(); });
 window.addEventListener("keydown", event => {
     if (event.key === "Escape" && cssFullscreen) {
         setCssFullscreen(false);

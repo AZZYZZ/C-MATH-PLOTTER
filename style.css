@@ -3494,3 +3494,66 @@ button,
     overflow: hidden;
     text-overflow: ellipsis;
 }
+
+/* ---------- Fullscreen strip fade + mobile footer (v69) ---------- */
+/* Fade-edge hint: mask fades the strip content itself (no overlay,
+   clicks/scroll untouched). JS toggles .fade-left/.fade-right from
+   real scroll geometry, so a fade only shows while content is
+   actually hidden that way. Fullscreen only; normal mode wraps. */
+.graph-panel:is(:fullscreen, .is-fullscreen) > .result-bar.fade-right,
+.app.is-fullscreen .graph-panel > .result-bar.fade-right {
+    -webkit-mask-image: linear-gradient(to right,
+        #000 calc(100% - 44px), transparent 100%);
+    mask-image: linear-gradient(to right,
+        #000 calc(100% - 44px), transparent 100%);
+}
+.graph-panel:is(:fullscreen, .is-fullscreen) > .result-bar.fade-left,
+.app.is-fullscreen .graph-panel > .result-bar.fade-left {
+    -webkit-mask-image: linear-gradient(to right,
+        transparent 0, #000 44px);
+    mask-image: linear-gradient(to right,
+        transparent 0, #000 44px);
+}
+.graph-panel:is(:fullscreen, .is-fullscreen) > .result-bar.fade-left.fade-right,
+.app.is-fullscreen .graph-panel > .result-bar.fade-left.fade-right {
+    -webkit-mask-image: linear-gradient(to right,
+        transparent 0, #000 44px,
+        #000 calc(100% - 44px), transparent 100%);
+    mask-image: linear-gradient(to right,
+        transparent 0, #000 44px,
+        #000 calc(100% - 44px), transparent 100%);
+}
+
+/* Mobile footer: clear gap under the graph card, stacked centered
+   column, safe-area aware. Desktop footer unchanged; the app
+   footer stays hidden in fullscreen (rules above). Minimal:
+   no badges, API pills or shortcut prompts re-added. */
+@media (max-width: 639px) {
+    .app-footer {
+        margin-top: 28px;
+        padding: 8px 20px calc(24px + env(safe-area-inset-bottom));
+    }
+
+    .footer-bottom-bar {
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 20px 4px 0;
+        text-align: center;
+        overflow-wrap: anywhere;
+    }
+
+    .footer-bottom-bar > * {
+        max-width: 100%;
+    }
+
+    .footer-mobile-brand {
+        font-weight: 600;
+        color: var(--text);
+    }
+
+    .footer-mobile-email {
+        padding: 4px 8px;
+    }
+}

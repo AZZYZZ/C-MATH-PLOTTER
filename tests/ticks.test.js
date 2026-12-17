@@ -13,7 +13,8 @@ const section = source.slice(
 const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(section, sandbox);
-const { getTicksForPixels, getIntegerTicksForPixels, minorDivisions } = sandbox;
+const { getTicksForPixels, getIntegerTicksForPixels, minorDivisions,
+    clampLabelBox, stripFadeState } = sandbox;
 
 const isNice = step => {
     const mantissa = step / Math.pow(10, Math.floor(Math.log10(step)));
@@ -67,4 +68,39 @@ test("minor divisions: desktop 5, mobile 2 or hidden when dense", () => {
     assert.equal(minorDivisions(40, 390), 0);
     assert.equal(minorDivisions(20, 900), 0);
     assert.equal(minorDivisions(0, 900), 0);
+});
+
+test("label pill clamped fully inside canvas at every edge", () => {
+    // right-edge "10": center on the plot edge, 905px fullscreen canvas
+    const pillW = 24, pillH = 17;
+    for (const [cx, cy, w, h] of [
+        [905 - 18, 300, 905, 423],   // right edge, fullscreen
+        [18, 300, 905, 423],         // left edge
+        [450, 4, 905, 423],          // top edge
+        [450, 423, 905, 423],        // bottom edge
+        [375 - 14, 200, 375, 320],   // right edge, mobile 375px
+        [390 - 14, 200, 390, 320],   // right edge, mobile 390px
+        [14, 200, 375, 320]          // left edge, mobile
+    ]) {
+        const { x, y } = clampLabelBox(cx, cy, pillW, pillH, w, h);
+        assert.ok(x >= 6 && x + pillW <= w - 6, `x=${x} w=${w}`);
+        assert.ok(y >= 6 && y + pillH <= h - 6, `y=${y} h=${h}`);
+    }
+    // interior label untouched
+    const inner = clampLabelBox(450, 200, pillW, pillH, 905, 423);
+    assert.equal(inner.x, 450 - pillW / 2);
+    assert.equal(inner.y, 200 - pillH / 2);
+});
+
+test("strip fade only while content hidden sideways", () => {
+    assert.equal(stripFadeState(0, 1200, 900).left, false);
+    assert.equal(stripFadeState(0, 1200, 900).right, true);          // start: more right
+    assert.equal(stripFadeState(150, 1200, 900).left, true);
+    assert.equal(stripFadeState(150, 1200, 900).right, true);           // middle: both
+    assert.equal(stripFadeState(300, 1200, 900).left, true);
+    assert.equal(stripFadeState(300, 1200, 900).right, false);          // end: no right fade
+    assert.equal(stripFadeState(0, 880, 900).left, false);
+    assert.equal(stripFadeState(0, 880, 900).right, false);         // no overflow
+    assert.equal(stripFadeState(0, 0, 0).left, false);
+    assert.equal(stripFadeState(0, 0, 0).right, false);         // hidden strip
 });
