@@ -1774,12 +1774,13 @@ const TRANSLATIONS = {
         termsEyebrow: "C-MATH PLOTTER",
         termsTitle: "Conditions d'utilisation",
         termsIntro: "En utilisant C-Math Plotter, vous acceptez les conditions suivantes.",
-        termsEducational: "Usage éducatif : l'application est destinée à l'apprentissage et à l'enseignement des mathématiques.",
-        termsAsIs: "Résultats fournis « tels quels », sans garantie d'exactitude : vérifiez toujours les résultats importants par un autre moyen.",
-        termsNoAbuse: "Aucun abus : ne surchargez pas le service (requêtes automatisées massives, tentatives de contournement des limites ou d'attaque).",
-        termsCopyright: "Propriété intellectuelle : le code et le contenu sont © 2026 Abdelaziz Jaairi, tous droits réservés. Toute copie ou réutilisation sans autorisation écrite est interdite.",
-        termsPrivacy: "Confidentialité : aucun compte n'est requis. Vos expressions sont traitées localement dans votre navigateur (WebAssembly) ou, en repli, envoyées au serveur uniquement pour le calcul du graphe.",
+        termsEducational: "Usage éducatif : apprendre et enseigner les mathématiques.",
+        termsAsIs: "Résultats « tels quels », sans garantie : vérifiez les résultats importants.",
+        termsNoAbuse: "Aucun abus : pas de surcharge, d'attaque ni de contournement des limites.",
+        termsCopyright: "© 2026 Abdelaziz Jaairi, tous droits réservés. Copie ou réutilisation interdites sans autorisation écrite.",
+        termsPrivacy: "Confidentialité : aucun compte. Calcul local (WebAssembly), serveur en repli uniquement.",
         termsAccept: "J'accepte",
+        termsClose: "Fermer",
         closeTerms: "Fermer les conditions",
         build: "Build",
         nativeEngine: "Moteur hybride C/WASM",
@@ -1985,12 +1986,13 @@ const TRANSLATIONS = {
         termsEyebrow: "C-MATH PLOTTER",
         termsTitle: "Terms of Use",
         termsIntro: "By using C-Math Plotter, you agree to the following terms.",
-        termsEducational: "Educational use: this application is intended for learning and teaching mathematics.",
-        termsAsIs: "Results are provided \"as is\", without any guarantee of accuracy: always verify important results by another means.",
-        termsNoAbuse: "No abuse: do not overload the service (mass automated requests, attempts to bypass limits, or attacks).",
-        termsCopyright: "Intellectual property: the code and content are © 2026 Abdelaziz Jaairi, all rights reserved. Copying or reusing them without written permission is prohibited.",
-        termsPrivacy: "Privacy: no account is required. Your expressions are processed locally in your browser (WebAssembly) or, as a fallback, sent to the server only to compute the graph.",
+        termsEducational: "Educational use: learn and teach mathematics.",
+        termsAsIs: "Results \"as is\", no guarantee: verify important results.",
+        termsNoAbuse: "No abuse: no overloading, attacks, or bypassing limits.",
+        termsCopyright: "© 2026 Abdelaziz Jaairi, all rights reserved. Copying or reuse prohibited without written permission.",
+        termsPrivacy: "Privacy: no account. Local computation (WebAssembly), server fallback only.",
         termsAccept: "I accept",
+        termsClose: "Close",
         closeTerms: "Close terms",
         build: "Build",
         nativeEngine: "Hybrid C/WASM engine",
@@ -7564,6 +7566,7 @@ langEnButton.addEventListener("click", () => setLanguage("en"));
     const dialog = document.getElementById("termsDialog");
     const acceptButton = document.getElementById("termsAcceptButton");
     const closeButton = document.getElementById("termsCloseButton");
+    const closeLink = document.getElementById("termsCloseLink");
     const footerButton = document.getElementById("footerTermsBtn");
     if (!dialog || !acceptButton) return;
     const hasAccepted = () => {
@@ -7573,15 +7576,18 @@ langEnButton.addEventListener("click", () => setLanguage("en"));
     const openTerms = () => {
         if (dialog.open) return;
         if (closeButton) closeButton.hidden = !hasAccepted();
+        if (closeLink) closeLink.hidden = !hasAccepted();
         dialog.showModal();
         acceptButton.focus();
     };
     acceptButton.addEventListener("click", () => {
         try { localStorage.setItem(TERMS_KEY, TERMS_VERSION); } catch (error) { /* private mode: accept for this session */ }
         if (closeButton) closeButton.hidden = false;
+        if (closeLink) closeLink.hidden = false;
         dialog.close();
     });
     if (closeButton) closeButton.addEventListener("click", () => { if (hasAccepted()) dialog.close(); });
+    if (closeLink) closeLink.addEventListener("click", () => { if (hasAccepted()) dialog.close(); });
     // Esc / backdrop must not bypass the first acceptance.
     dialog.addEventListener("cancel", event => { if (!hasAccepted()) event.preventDefault(); });
     dialog.addEventListener("click", event => {
