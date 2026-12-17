@@ -70,6 +70,14 @@ const valuesTableHead = document.getElementById("valuesTableHead");
 const valuesTableBody = document.getElementById("valuesTableBody");
 const valuesStatus = document.getElementById("valuesStatus");
 const copyValuesButton = document.getElementById("copyValuesButton");
+const valuesTabButton = document.getElementById("valuesTabButton");
+const variationTabButton = document.getElementById("variationTabButton");
+const valuesPanel = document.getElementById("valuesPanel");
+const variationPanel = document.getElementById("variationPanel");
+const variationInterval = document.getElementById("variationInterval");
+const variationTableScroll = document.getElementById("variationTableScroll");
+const variationStatus = document.getElementById("variationStatus");
+const exportVariationButton = document.getElementById("exportVariationButton");
 const graphActionStatus = document.getElementById("graphActionStatus");
 const functionResultsRow = document.getElementById("functionResultsRow");
 const gResultsRow = document.getElementById("gResultsRow");
@@ -188,6 +196,9 @@ let touchWasTap = false;
 let shareFeedbackTimer = null;
 let valuesTableRequestId = 0;
 let valuesTableTsv = "";
+let activeTableTab = "values";
+let currentVariationModel = null;
+let variationRenderTimer = 0;
 let autoPlotTimer = null;
 let currentLanguage = "fr";
 let engineMode = "server";
@@ -295,7 +306,7 @@ const GUIDE_EN_HTML = `
         <li><strong>Zoom:</strong> use the mouse wheel or touch pinch on the graph, or the floating <strong>+</strong> and <strong>−</strong> buttons. Zoom is centered on the graph or pointer depending on the gesture.</li>
         <li><strong>Pan:</strong> click and drag the canvas. <strong>Reset</strong> restores the entered X bounds.</li>
         <li><strong>Inspection:</strong> hover a curve for a crosshair and coordinate tooltip. With two functions, the display mode determines which curve is inspected.</li>
-        <li><strong>Table:</strong> open <strong>Table</strong>, choose start, end, and Δx step, then choose <strong>Generate</strong>. <strong>Copy</strong> places the table in the clipboard for spreadsheets.</li>
+        <li><strong>Table:</strong> open <strong>Table</strong>, choose start, end, and Δx step, then choose <strong>Generate</strong>. <strong>Copy</strong> places the table in the clipboard for spreadsheets. The <strong>Variation Table</strong> tab shows the sign of f′(x) and the variation arrows of f over the plotted interval, exportable as PNG.</li>
         <li><strong>Fullscreen:</strong> enlarges the graph area. Use the button again or press <kbd>Escape</kbd> to exit.</li>
         <li><strong>Display:</strong> show or hide the grid and integral-area shading with the corresponding options.</li>
         <li><strong>Export:</strong> <strong>Export PNG</strong> downloads a graph image, <strong>Export CSV</strong> downloads sampled data, and <strong>Share link</strong> creates a URL containing the view settings.</li>
@@ -1641,6 +1652,12 @@ const TRANSLATIONS = {
         guideSection8: "8. Résolution de problèmes & astuces",
         valuesEyebrow: "ANALYSE NUMÉRIQUE",
         valuesTitle: "Tableau de valeurs",
+        variationTitle: "Tableau de variation",
+        variationInterval: "f(x) sur [{min} ; {max}]",
+        variationEmpty: "Tracez une fonction pour afficher son tableau de variation.",
+        variationTruncated: "Points critiques tronqués : seuls les 15 premiers sont affichés.",
+        variationExported: "Tableau de variation PNG exporté.",
+        variationExportError: "Export PNG impossible dans ce navigateur.",
         valuesStart: "Début",
         valuesEnd: "Fin",
         valuesStep: "Pas (Δx)",
@@ -1835,6 +1852,12 @@ const TRANSLATIONS = {
         guideSection8: "8. Troubleshooting & tips",
         valuesEyebrow: "NUMERICAL ANALYSIS",
         valuesTitle: "Table of values",
+        variationTitle: "Variation Table",
+        variationInterval: "f(x) on [{min}, {max}]",
+        variationEmpty: "Plot a function to display its variation table.",
+        variationTruncated: "Critical points truncated: only the first 15 are shown.",
+        variationExported: "Variation table PNG exported.",
+        variationExportError: "PNG export failed in this browser.",
         valuesStart: "Start",
         valuesEnd: "End",
         valuesStep: "Step (Δx)",
@@ -2022,6 +2045,7 @@ const staticTextTranslations = {
     "Guide complet de C-Math Plotter": "Complete C-Math Plotter Guide",
     "ANALYSE NUMÉRIQUE": "NUMERICAL ANALYSIS",
     "Tableau de valeurs": "Table of values",
+    "Tableau de variation": "Variation Table",
     "Fonctions f(x)": "Functions f(x)",
     "Suites (uₙ)": "Sequences (uₙ)",
     "Tableau": "Table",
@@ -2210,6 +2234,9 @@ function applyLanguage(lang) {
         valuesStatus.textContent =
             `${count} valeur${count > 1 ? "s" : ""} affichée${count > 1 ? "s" : ""}.`;
     }
+    document.getElementById("valuesTitle").textContent =
+        t(activeTableTab === "variation" ? "variationTitle" : "valuesTitle");
+    if (valuesDialog.open) renderVariationTable();
     updateWorkspaceModeUI();
     updateYAxisModeUI();
     syncFullscreenUI();
@@ -3773,6 +3800,7 @@ async function fetchAndPlot(options = null) {
         gIntegralResult.textContent = "";
         setLoading(false);
         drawGraph();
+        scheduleVariationRender();
         return;
     }
 
@@ -3821,6 +3849,7 @@ async function fetchAndPlot(options = null) {
         plottedSecondFunctionExpression = gData ? gExpression : "";
         if (isAnimationFrame) {
             drawGraph();
+            scheduleVariationRender();
             return;
         }
         const hasCurrentGExpression = Boolean(currentGExpression);
@@ -3852,6 +3881,7 @@ async function fetchAndPlot(options = null) {
             gData ? gExpression : ""
         ]);
         drawGraph();
+        scheduleVariationRender();
     } catch (error) {
         if (requestId !== plotRequestId) return;
         if (isAnimationFrame) {
@@ -4237,6 +4267,283 @@ function analysisLabelCap(count, plotWidth) {
     return Math.min(count, count > 10 ? 8 : 14);
 }
 // ANALYSIS END
+
+// VARIATION START
+// Pure model builder for the textbook "tableau de variation":
+// critical points (extrema + discontinuities/domain boundaries),
+// derivative sign per sub-interval, arrow direction and value
+// placement. Self-contained for node unit tests
+// (tests/variation.test.js).
+function variationGcd(a, b) {
+    a = Math.abs(a); b = Math.abs(b);
+    while (b) { const r = a % b; a = b; b = r; }
+    return a || 1;
+}
+
+// Clean textbook number: snaps floating-point dust to 0, detects
+// nice pi fractions (pi/6, pi/2, 5pi/6, pi, 2pi...) and simple
+// rationals (1/2, 5/2) within tolerance, else trimmed decimals.
+function formatVariationNumber(value, tolerance = 6e-4) {
+    if (value === null || value === undefined ||
+        !Number.isFinite(Number(value))) return "‖";
+    const number = Number(value);
+    if (Math.abs(number) <= 1e-9) return "0";
+    const tol = Math.max(1e-9, tolerance);
+    const rounded = Math.round(number);
+    if (Math.abs(number - rounded) <= tol) {
+        return String(rounded === 0 ? 0 : rounded).replace("-", "−");
+    }
+    // Pi fractions: smallest denominator first.
+    const ratio = number / Math.PI;
+    if (Math.abs(ratio) >= 1 / 24 && Math.abs(ratio) <= 60) {
+        for (let q = 1; q <= 12; q++) {
+            const p = Math.round(ratio * q);
+            if (!p || Math.abs(number - p / q * Math.PI) > tol) continue;
+            const g = variationGcd(p, q);
+            const num = p / g, den = q / g;
+            const sign = num < 0 ? "−" : "";
+            const absNum = Math.abs(num);
+            if (den === 1) return `${sign}${absNum === 1 ? "" : absNum}π`;
+            return `${sign}${absNum === 1 ? "" : absNum}π/${den}`;
+        }
+    }
+    // Simple rationals.
+    for (let q = 2; q <= 12; q++) {
+        const p = Math.round(number * q);
+        if (!p || p % q === 0) continue;
+        if (Math.abs(number - p / q) > tol) continue;
+        const g = variationGcd(p, q);
+        return `${p / g}/${q / g}`.replace("-", "−");
+    }
+    if (Math.abs(number) >= 10000 || Math.abs(number) < 0.001) {
+        return number.toPrecision(4).replace(/\.?0+$/, "").replace("-", "−");
+    }
+    const text = number.toFixed(3).replace(/\.?0+$/, "");
+    return (text === "-0" ? "0" : text).replace("-", "−");
+}
+
+// Derivative sign on one sub-interval: median sampled derivative,
+// falling back to the f difference across the interval. Returns
+// 1, -1, 0 (flat) or null (undefined on the interval).
+function variationIntervalSign(points, derivativePoints, x0, x1) {
+    const width = x1 - x0;
+    if (!(width > 0)) return null;
+    const inside = (list) => (Array.isArray(list) ? list : []).filter(
+        point => point && Number.isFinite(point.x) &&
+            point.x > x0 + width * 0.03 && point.x < x1 - width * 0.03 &&
+            point.y !== null && Number.isFinite(point.y) &&
+            Math.abs(point.y) < 1e6);
+    const fSamples = inside(points);
+    const totalSlots = Math.max(1, Math.round(
+        (Array.isArray(points) ? points.length : 0) * width /
+        Math.max(1e-12, (points && points.length > 1
+            ? points[points.length - 1].x - points[0].x : width))));
+    if (fSamples.length < Math.max(2, totalSlots * 0.15)) return null;
+    const derivatives = inside(derivativePoints)
+        .map(point => point.y).sort((a, b) => a - b);
+    const fRange = Math.max(...fSamples.map(p => p.y)) -
+        Math.min(...fSamples.map(p => p.y));
+    if (derivatives.length >= 3) {
+        const median = derivatives[Math.floor(derivatives.length / 2)];
+        const scale = Math.max(...derivatives.map(Math.abs));
+        if (Math.abs(median) > Math.max(1e-10, scale * 1e-7)) {
+            return Math.sign(median);
+        }
+        if (fRange <= 1e-9) return 0;
+    }
+    const quarter = fSamples[Math.floor(fSamples.length * 0.25)];
+    const threeQuarter = fSamples[Math.floor(fSamples.length * 0.75)];
+    const diff = threeQuarter.y - quarter.y;
+    if (Math.abs(diff) <= Math.max(1e-10, fRange * 1e-7)) return 0;
+    return Math.sign(diff);
+}
+
+function buildVariationModel(points, derivativePoints, xmin, xmax) {
+    if (!Array.isArray(points) || points.length < 3 ||
+        !Number.isFinite(xmin) || !Number.isFinite(xmax) || xmax <= xmin) {
+        return null;
+    }
+    const span = xmax - xmin;
+    const step = span / (points.length - 1);
+    const valid = points.map(analysisValidPoint);
+    const typical = analysisMedianMagnitude(points.map(p => p && p.y));
+    const yValues = points.filter((p, i) => valid[i]).map(p => p.y);
+    if (!yValues.length) return null;
+    const yRange = Math.max(...yValues) - Math.min(...yValues);
+    const tolX = Math.min(0.002, Math.max(2e-4, span * 1e-4));
+    const tolY = Math.min(0.002, Math.max(2e-4, Math.max(yRange, 1) * 1e-4));
+
+    // Critical points: extrema + discontinuities / domain edges.
+    const criticals = findExtremaFromSamples(points)
+        .filter(e => e.x > xmin + step * 0.5 && e.x < xmax - step * 0.5)
+        .map(e => ({ x: e.x, y: e.y, kind: e.kind }));
+    const addCritical = (x, kind) => {
+        if (x > xmin + step * 0.25 && x < xmax - step * 0.25) {
+            criticals.push({ x, y: null, kind });
+        }
+    };
+    // Undefined runs (gaps): narrow interior gap = one double bar,
+    // wide gap = two domain boundaries, edge gap = one boundary.
+    let i = 0;
+    while (i < points.length) {
+        if (valid[i]) { i++; continue; }
+        let j = i;
+        while (j < points.length && !valid[j]) j++;
+        const leftValid = i > 0 ? points[i - 1] : null;
+        const rightValid = j < points.length ? points[j] : null;
+        const gapWidth = (rightValid ? rightValid.x : xmax) -
+            (leftValid ? leftValid.x : xmin);
+        if (leftValid && rightValid) {
+            if (gapWidth > step * 5) {
+                addCritical(leftValid.x + step / 2, "domain");
+                addCritical(rightValid.x - step / 2, "domain");
+            } else {
+                addCritical((points[i].x + points[j - 1].x) / 2,
+                    "discontinuity");
+            }
+        } else if (rightValid && rightValid.x - xmin > step * 1.5) {
+            addCritical(rightValid.x - step / 2, "domain");
+        } else if (leftValid && xmax - leftValid.x > step * 1.5) {
+            addCritical(leftValid.x + step / 2, "domain");
+        }
+        i = j;
+    }
+    // Vertical asymptotes without an undefined sample: huge sign
+    // change between consecutive samples; locate via 1/y interp.
+    for (let k = 1; k < points.length; k++) {
+        if (!valid[k - 1] || !valid[k]) continue;
+        const a = points[k - 1], b = points[k];
+        const jump = Math.abs(a.y) + Math.abs(b.y);
+        if (Math.sign(a.y) !== Math.sign(b.y) &&
+            jump > Math.max(60, typical * 40) &&
+            Math.min(Math.abs(a.y), Math.abs(b.y)) >
+                Math.max(20, typical * 10)) {
+            const ra = 1 / a.y, rb = 1 / b.y;
+            const ratio = ra / (ra - rb);
+            addCritical(a.x + (b.x - a.x) * ratio, "discontinuity");
+        }
+    }
+    criticals.sort((a, b) => a.x - b.x);
+    const merged = [];
+    for (const critical of criticals) {
+        const last = merged[merged.length - 1];
+        if (last && Math.abs(critical.x - last.x) <= step * 2.5) {
+            const rank = kind => kind === "discontinuity" ? 3
+                : kind === "domain" ? 2 : 1;
+            if (rank(critical.kind) > rank(last.kind)) {
+                merged[merged.length - 1] = critical;
+            }
+            continue;
+        }
+        merged.push(critical);
+    }
+    const truncated = merged.length > 15;
+    const interior = merged.slice(0, 15);
+
+    const nearestPoint = (x, direction) => {
+        // First valid sample strictly on the requested side of the
+        // node (never across an asymptote).
+        let best = null;
+        for (let k = 0; k < points.length; k++) {
+            if (!valid[k]) continue;
+            if (direction > 0 && points[k].x > x) {
+                best = { ...points[k], index: k }; break;
+            }
+            if (direction < 0 && points[k].x < x) {
+                best = { ...points[k], index: k };
+            }
+        }
+        return best;
+    };
+    const limitLabel = (x, direction) => {
+        const near = nearestPoint(x, direction);
+        if (!near) return null;
+        const y = near.y;
+        if (Math.abs(y) > Math.max(40, typical * 25)) {
+            return y > 0 ? "+∞" : "−∞";
+        }
+        // Slower divergence (ln near 0): value keeps growing in
+        // magnitude toward the node vs a few samples farther out.
+        const farIndex = near.index + direction * 6;
+        const far = farIndex >= 0 && farIndex < points.length &&
+            valid[farIndex] ? points[farIndex] : null;
+        if (far && Math.sign(far.y) === Math.sign(y) &&
+            Math.abs(y) > Math.abs(far.y) * 1.8 &&
+            Math.abs(y - far.y) > 1.5) {
+            return y > 0 ? "+∞" : "−∞";
+        }
+        return formatVariationNumber(y, tolY);
+    };
+
+    const nodes = [
+        { x: xmin, y: valid[0] ? points[0].y : null, kind: "endpoint" },
+        ...interior,
+        { x: xmax,
+          y: valid[points.length - 1] ? points[points.length - 1].y : null,
+          kind: "endpoint" }
+    ];
+    const intervals = [];
+    for (let k = 0; k < nodes.length - 1; k++) {
+        intervals.push({
+            sign: variationIntervalSign(
+                points, derivativePoints, nodes[k].x, nodes[k + 1].x)
+        });
+    }
+    nodes.forEach((node, index) => {
+        // Discontinuity/domain x is only located within one sample
+        // step, so allow snapping to a nice value within that step
+        // (e.g. ln boundary 0.01 -> 0).
+        node.xLabel = formatVariationNumber(node.x,
+            node.kind === "discontinuity" || node.kind === "domain"
+                ? Math.max(tolX, step * 0.75) : tolX);
+        const leftSign = index > 0 ? intervals[index - 1].sign : null;
+        const rightSign = index < intervals.length
+            ? intervals[index].sign : null;
+        if (node.kind === "discontinuity" || node.kind === "domain") {
+            node.undefined = true;
+            node.leftLabel = leftSign === null && node.kind === "domain"
+                ? null : limitLabel(node.x, -1);
+            node.rightLabel = rightSign === null && node.kind === "domain"
+                ? null : limitLabel(node.x, 1);
+            // A domain boundary has only one defined side.
+            if (node.kind === "domain") {
+                const leftDefined = intervals[index - 1] &&
+                    intervals[index - 1].sign !== null;
+                if (leftDefined) node.rightLabel = null;
+                else node.leftLabel = null;
+            }
+            node.leftPos = node.leftLabel === "+∞" ? "top"
+                : node.leftLabel === "−∞" ? "bottom"
+                : leftSign > 0 ? "top" : leftSign < 0 ? "bottom" : "middle";
+            node.rightPos = node.rightLabel === "+∞" ? "top"
+                : node.rightLabel === "−∞" ? "bottom"
+                : rightSign > 0 ? "bottom" : rightSign < 0 ? "top" : "middle";
+            node.yLabel = null;
+            node.pos = "middle";
+            return;
+        }
+        node.undefined = node.y === null || !Number.isFinite(node.y);
+        node.yLabel = node.undefined
+            ? ((index === 0 && rightSign === null) ||
+               (index === nodes.length - 1 && leftSign === null)
+                ? null
+                : limitLabel(node.x, index === 0 ? 1 : -1))
+            : formatVariationNumber(node.y, tolY);
+        if (node.yLabel === "+∞") node.pos = "top";
+        else if (node.yLabel === "−∞") node.pos = "bottom";
+        else if (node.kind === "min") node.pos = "bottom";
+        else if (node.kind === "max") node.pos = "top";
+        else if (index === 0) {
+            node.pos = rightSign > 0 ? "bottom"
+                : rightSign < 0 ? "top" : "middle";
+        } else {
+            node.pos = leftSign > 0 ? "top"
+                : leftSign < 0 ? "bottom" : "middle";
+        }
+    });
+    return { xmin, xmax, nodes, intervals, truncated };
+}
+// VARIATION END
 
 function getInflectionPoints(secondDerivativePoints, functionPoints) {
     if (!Array.isArray(secondDerivativePoints) || !Array.isArray(functionPoints)) return [];
@@ -5046,7 +5353,10 @@ function drawSequenceGraph() {
 function drawGraph() {
     const width = canvasSize.width;
     const height = canvasSize.height;
-    if (!width || !height) return;
+    if (!width || !height) {
+        resizeCanvas();
+        return;
+    }
     ctx.clearRect(0, 0, width, height);
     if (!Number.isFinite(view.xmin) || !Number.isFinite(view.xmax) ||
         !Number.isFinite(view.xmax - view.xmin) || view.xmin >= view.xmax) return;
@@ -5223,20 +5533,26 @@ function drawGraph() {
     if (extrema.length) {
         drawExtremaMarkers(extrema, toX, toY, plotWidth, plotHeight);
     }
-    const tickLabelRects = drawTickLabels({
-        xTicks, yTicks, toX, toY, xAxisY, yAxisX, width, height,
-        plotWidth, plotHeight, fontSize: tickLayout.fontSize,
-        originVisible: view.xmin <= 0 && view.xmax >= 0 &&
-            ymin <= 0 && ymax >= 0
-    });
-    drawAnalysisLabels(
-        [
-            ...roots.map(point => ({ ...point, type: "root" })),
-            ...extrema.map(point => ({ ...point, type: point.kind })),
-            ...intersections.map(point => ({ ...point, type: "intersection" }))
-        ],
-        toX, toY, xAxisY, plotWidth, plotHeight, tickLabelRects
-    );
+    // Labels are decoration: a failure here must never blank the
+    // grid/curve already drawn (mobile blank-graph guard).
+    try {
+        const tickLabelRects = drawTickLabels({
+            xTicks, yTicks, toX, toY, xAxisY, yAxisX, width, height,
+            plotWidth, plotHeight, fontSize: tickLayout.fontSize,
+            originVisible: view.xmin <= 0 && view.xmax >= 0 &&
+                ymin <= 0 && ymax >= 0
+        });
+        drawAnalysisLabels(
+            [
+                ...roots.map(point => ({ ...point, type: "root" })),
+                ...extrema.map(point => ({ ...point, type: point.kind })),
+                ...intersections.map(point => ({ ...point, type: "intersection" }))
+            ],
+            toX, toY, xAxisY, plotWidth, plotHeight, tickLabelRects
+        );
+    } catch (error) {
+        console.error("Graph labels failed; grid/curve kept.", error);
+    }
 
     if (hoverPoint && Number.isFinite(hoverPoint.x) &&
         hoverPoint.x >= view.xmin && hoverPoint.x <= view.xmax) {
@@ -5284,13 +5600,24 @@ function drawGraph() {
 // ResizeObserver on the wrapper drives this in normal + fullscreen
 // layout; the wrapper's flex sizing is CSS-driven, and setting the
 // backing store cannot change CSS size, so no observer loop.
+let canvasResizeRetries = 0;
 function resizeCanvas() {
     if (resizeScheduled) return;
     resizeScheduled = true;
     window.requestAnimationFrame(() => {
         resizeScheduled = false;
         const rect = canvas.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
+        if (!rect.width || !rect.height) {
+            // Layout not ready yet (iOS Safari can report a zero
+            // rect during load/rotation): retry instead of leaving
+            // a permanently blank canvas with stale canvasSize.
+            if (canvasResizeRetries < 20) {
+                canvasResizeRetries++;
+                window.setTimeout(resizeCanvas, 100);
+            }
+            return;
+        }
+        canvasResizeRetries = 0;
         canvasSize.width = rect.width;
         canvasSize.height = rect.height;
         // Tighter plot padding on narrow screens gives the grid room;
@@ -5304,8 +5631,14 @@ function resizeCanvas() {
         plotBounds.top = fullscreen ? 28 : mobile ? 36 : 42;
         plotBounds.bottom = fullscreen ? 30 : mobile ? 36 : 42;
         pixelRatio = Math.max(1, window.devicePixelRatio || 1);
-        const backingWidth = Math.round(rect.width * pixelRatio);
-        const backingHeight = Math.round(rect.height * pixelRatio);
+        // Cap the backing store: iOS Safari silently blanks canvases
+        // whose backing dimensions exceed its limits, so a huge
+        // wrapper x DPR 3 must degrade sharpness, never visibility.
+        const maxBacking = 4096;
+        pixelRatio = Math.min(pixelRatio,
+            maxBacking / Math.max(rect.width, rect.height));
+        const backingWidth = Math.max(1, Math.round(rect.width * pixelRatio));
+        const backingHeight = Math.max(1, Math.round(rect.height * pixelRatio));
         if (canvas.width !== backingWidth || canvas.height !== backingHeight) {
             canvas.width = backingWidth;
             canvas.height = backingHeight;
@@ -5719,6 +6052,331 @@ async function copyValuesTable() {
     } catch (error) {
         console.error("Unable to copy the values table.", error);
         valuesStatus.textContent = t("clipboardError");
+    }
+}
+
+function setTableTab(tab) {
+    activeTableTab = tab === "variation" ? "variation" : "values";
+    const isVariation = activeTableTab === "variation";
+    valuesTabButton.classList.toggle("is-active", !isVariation);
+    variationTabButton.classList.toggle("is-active", isVariation);
+    valuesTabButton.setAttribute("aria-selected", String(!isVariation));
+    variationTabButton.setAttribute("aria-selected", String(isVariation));
+    valuesPanel.hidden = isVariation;
+    variationPanel.hidden = !isVariation;
+    document.getElementById("valuesTitle").textContent =
+        t(isVariation ? "variationTitle" : "valuesTitle");
+    if (isVariation) renderVariationTable();
+}
+
+function variationArrowSvg(sign) {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute("class", "variation-arrow");
+    svg.setAttribute("aria-hidden", "true");
+    const geometry = sign > 0
+        ? { line: [6, 90, 90, 12], head: [[90, 12], [75, 13], [89, 27]] }
+        : sign < 0
+            ? { line: [6, 12, 90, 90], head: [[90, 90], [75, 89], [89, 75]] }
+            : { line: [6, 50, 90, 50], head: [[90, 50], [76, 43], [76, 57]] };
+    const addLine = (x1, y1, x2, y2) => {
+        const line = document.createElementNS(NS, "line");
+        line.setAttribute("x1", x1); line.setAttribute("y1", y1);
+        line.setAttribute("x2", x2); line.setAttribute("y2", y2);
+        line.setAttribute("vector-effect", "non-scaling-stroke");
+        svg.appendChild(line);
+    };
+    addLine(...geometry.line);
+    addLine(...geometry.head[0], ...geometry.head[1]);
+    addLine(...geometry.head[0], ...geometry.head[2]);
+    return svg;
+}
+
+function renderVariationTable() {
+    const points = currentData && Array.isArray(currentData.points)
+        ? currentData.points : null;
+    const hasFunction = workspaceMode !== "sequence" && points &&
+        points.length >= 3 && plottedFunctionExpression &&
+        exprInput.value.trim() === plottedFunctionExpression;
+    if (!hasFunction) {
+        currentVariationModel = null;
+        variationInterval.textContent = "";
+        const empty = document.createElement("p");
+        empty.className = "variation-empty";
+        empty.textContent = t("variationEmpty");
+        variationTableScroll.replaceChildren(empty);
+        variationStatus.textContent = "";
+        exportVariationButton.disabled = true;
+        return;
+    }
+    const xmin = points[0].x;
+    const xmax = points[points.length - 1].x;
+    const model = buildVariationModel(
+        points, currentData.derivativePoints, xmin, xmax);
+    currentVariationModel = model;
+    if (!model) {
+        variationInterval.textContent = "";
+        const empty = document.createElement("p");
+        empty.className = "variation-empty";
+        empty.textContent = t("variationEmpty");
+        variationTableScroll.replaceChildren(empty);
+        exportVariationButton.disabled = true;
+        return;
+    }
+    variationInterval.textContent = t("variationInterval")
+        .replace("{min}", model.nodes[0].xLabel)
+        .replace("{max}", model.nodes[model.nodes.length - 1].xLabel);
+
+    const table = document.createElement("div");
+    table.className = "variation-table";
+    table.setAttribute("role", "table");
+    table.setAttribute("aria-label", t("variationTitle"));
+    const columns = ["56px"];
+    model.nodes.forEach((node, index) => {
+        columns.push("minmax(54px, auto)");
+        if (index < model.intervals.length) {
+            columns.push("minmax(78px, 1fr)");
+        }
+    });
+    table.style.gridTemplateColumns = columns.join(" ");
+    table.style.minWidth =
+        `${56 + model.nodes.length * 58 + model.intervals.length * 82}px`;
+
+    const cell = (className, text = "") => {
+        const element = document.createElement("div");
+        element.className = className;
+        if (text) element.textContent = text;
+        table.appendChild(element);
+        return element;
+    };
+    // Row x
+    cell("variation-cell variation-head", "x");
+    model.nodes.forEach((node, index) => {
+        cell(`variation-cell variation-node-x${
+            index === 0 ? " is-first" : index === model.nodes.length - 1
+                ? " is-last" : ""}`, node.xLabel);
+        if (index < model.intervals.length) {
+            cell("variation-cell variation-interval-x");
+        }
+    });
+    // Row f'(x)
+    cell("variation-cell variation-head", "f′(x)");
+    model.nodes.forEach((node, index) => {
+        // Undefined nodes get the double bar spanning f'/f rows
+        // (drawn from the f(x) cell), so no glyph needed here.
+        cell("variation-cell variation-node-sign",
+            node.kind === "min" || node.kind === "max" ? "0" : "");
+        if (index < model.intervals.length) {
+            const sign = model.intervals[index].sign;
+            cell("variation-cell variation-sign",
+                sign === null ? "" : sign > 0 ? "+" : sign < 0 ? "−" : "0");
+        }
+    });
+    // Row f(x)
+    cell("variation-cell variation-head variation-last-row", "f(x)");
+    model.nodes.forEach((node, index) => {
+        const nodeCell = cell("variation-cell variation-node-value");
+        if (node.kind === "discontinuity" || node.kind === "domain") {
+            if (node.leftLabel) {
+                const left = document.createElement("span");
+                left.className =
+                    `variation-limit is-left pos-${node.leftPos}`;
+                left.textContent = node.leftLabel;
+                nodeCell.appendChild(left);
+            }
+            const bar = document.createElement("span");
+            bar.className = "variation-double-bar";
+            bar.setAttribute("aria-hidden", "true");
+            nodeCell.appendChild(bar);
+            if (node.rightLabel) {
+                const right = document.createElement("span");
+                right.className =
+                    `variation-limit is-right pos-${node.rightPos}`;
+                right.textContent = node.rightLabel;
+                nodeCell.appendChild(right);
+            }
+        } else {
+            const value = document.createElement("span");
+            value.className = `variation-value pos-${node.pos}`;
+            value.textContent = node.yLabel ?? "‖";
+            nodeCell.appendChild(value);
+            if (node.undefined) {
+                const bar = document.createElement("span");
+                bar.className = "variation-double-bar";
+                bar.setAttribute("aria-hidden", "true");
+                nodeCell.appendChild(bar);
+            }
+        }
+        if (index < model.intervals.length) {
+            const intervalCell =
+                cell("variation-cell variation-interval-value");
+            const sign = model.intervals[index].sign;
+            if (sign !== null) {
+                intervalCell.appendChild(variationArrowSvg(sign));
+            }
+        }
+    });
+    variationTableScroll.replaceChildren(table);
+    variationStatus.textContent = model.truncated
+        ? t("variationTruncated") : "";
+    exportVariationButton.disabled = false;
+}
+
+// Recalculate after every plot (function, parameters, zoom/pan all
+// funnel through fetchAndPlot) while the variation tab is visible.
+function scheduleVariationRender() {
+    if (!valuesDialog.open || activeTableTab !== "variation") return;
+    clearTimeout(variationRenderTimer);
+    variationRenderTimer = setTimeout(renderVariationTable, 120);
+}
+
+function exportVariationPng() {
+    if (!currentVariationModel) renderVariationTable();
+    const model = currentVariationModel;
+    if (!model) return;
+    try {
+        const headerW = 72, nodeW = 76, intervalW = 116;
+        const rowHeights = [50, 46, 132];
+        const width = headerW + model.nodes.length * nodeW +
+            model.intervals.length * intervalW;
+        const height = rowHeights.reduce((a, b) => a + b, 0);
+        const scale = 2;
+        const exportCanvas = document.createElement("canvas");
+        exportCanvas.width = width * scale;
+        exportCanvas.height = height * scale;
+        const g = exportCanvas.getContext("2d");
+        g.scale(scale, scale);
+        g.fillStyle = "#ffffff";
+        g.fillRect(0, 0, width, height);
+        const columnX = [];
+        let cursor = 0;
+        const widths = [headerW];
+        model.nodes.forEach((node, index) => {
+            widths.push(nodeW);
+            if (index < model.intervals.length) widths.push(intervalW);
+        });
+        widths.forEach(w => { columnX.push(cursor); cursor += w; });
+        const rowY = [0, rowHeights[0], rowHeights[0] + rowHeights[1]];
+        // Grid lines
+        g.strokeStyle = "#cbd5e1";
+        g.lineWidth = 1;
+        for (let c = 1; c < widths.length; c++) {
+            g.beginPath();
+            g.moveTo(columnX[c], 0);
+            g.lineTo(columnX[c], height);
+            g.stroke();
+        }
+        rowY.slice(1).forEach(y => {
+            g.beginPath(); g.moveTo(0, y); g.lineTo(width, y); g.stroke();
+        });
+        g.strokeStyle = "#1e293b";
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.moveTo(headerW, 0); g.lineTo(headerW, height); g.stroke();
+        g.strokeRect(0.75, 0.75, width - 1.5, height - 1.5);
+        g.fillStyle = "#1e293b";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        const mathFont = "italic 600 19px Georgia, 'Times New Roman', serif";
+        g.font = mathFont;
+        ["x", "f′(x)", "f(x)"].forEach((label, row) => {
+            g.fillText(label, headerW / 2, rowY[row] + rowHeights[row] / 2);
+        });
+        const nodeCenter = index => columnX[1 + index * 2] + nodeW / 2;
+        const valueY = pos => pos === "top" ? rowY[2] + 24
+            : pos === "bottom" ? height - 22 : rowY[2] + rowHeights[2] / 2;
+        model.nodes.forEach((node, index) => {
+            const cx = nodeCenter(index);
+            g.font = mathFont;
+            g.fillText(node.xLabel, cx, rowY[0] + rowHeights[0] / 2);
+            g.font = "600 19px Georgia, 'Times New Roman', serif";
+            const signText = node.kind === "min" || node.kind === "max"
+                ? "0" : "";
+            if (signText) {
+                g.fillText(signText, cx, rowY[1] + rowHeights[1] / 2);
+            }
+            g.font = mathFont;
+            if (node.kind === "discontinuity" || node.kind === "domain") {
+                g.strokeStyle = "#1e293b";
+                g.lineWidth = 1.6;
+                [-3, 3].forEach(offset => {
+                    g.beginPath();
+                    g.moveTo(cx + offset, rowY[1]);
+                    g.lineTo(cx + offset, height);
+                    g.stroke();
+                });
+                if (node.leftLabel) {
+                    g.textAlign = "right";
+                    g.fillText(node.leftLabel, cx - 9, valueY(node.leftPos));
+                }
+                if (node.rightLabel) {
+                    g.textAlign = "left";
+                    g.fillText(node.rightLabel, cx + 9, valueY(node.rightPos));
+                }
+                g.textAlign = "center";
+            } else {
+                g.fillText(node.yLabel ?? "‖", cx, valueY(node.pos));
+                if (node.undefined) {
+                    g.strokeStyle = "#1e293b";
+                    g.lineWidth = 1.6;
+                    [-3, 3].forEach(offset => {
+                        g.beginPath();
+                        g.moveTo(cx + offset, rowY[1]);
+                        g.lineTo(cx + offset, height);
+                        g.stroke();
+                    });
+                }
+            }
+        });
+        model.intervals.forEach((interval, index) => {
+            const x0 = columnX[2 + index * 2];
+            const cx = x0 + intervalW / 2;
+            if (interval.sign !== null) {
+                g.font = "600 21px Georgia, 'Times New Roman', serif";
+                g.fillText(interval.sign > 0 ? "+"
+                    : interval.sign < 0 ? "−" : "0",
+                    cx, rowY[1] + rowHeights[1] / 2);
+                const top = rowY[2] + 18, bottom = height - 18;
+                const left = x0 + 14, right = x0 + intervalW - 14;
+                const y1 = interval.sign > 0 ? bottom
+                    : interval.sign < 0 ? top : (top + bottom) / 2;
+                const y2 = interval.sign > 0 ? top
+                    : interval.sign < 0 ? bottom : (top + bottom) / 2;
+                g.strokeStyle = "#1e293b";
+                g.lineWidth = 2;
+                g.lineCap = "round";
+                g.beginPath(); g.moveTo(left, y1); g.lineTo(right, y2);
+                g.stroke();
+                const angle = Math.atan2(y2 - y1, right - left);
+                [angle + 2.65, angle - 2.65].forEach(headAngle => {
+                    g.beginPath();
+                    g.moveTo(right, y2);
+                    g.lineTo(right + 13 * Math.cos(headAngle),
+                        y2 + 13 * Math.sin(headAngle));
+                    g.stroke();
+                });
+            }
+        });
+        exportCanvas.toBlob(blob => {
+            if (!blob) {
+                variationStatus.textContent = t("variationExportError");
+                return;
+            }
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "tableau-de-variation.png";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            variationStatus.textContent = t("variationExported");
+        }, "image/png");
+    } catch (error) {
+        console.error("Unable to export the variation table.", error);
+        variationStatus.textContent = t("variationExportError");
     }
 }
 
@@ -6463,7 +7121,11 @@ valuesTableButton.addEventListener("click", () => {
     valuesStepInput.value = "1";
     valuesStatus.textContent = "";
     valuesDialog.showModal();
+    renderVariationTable();
 });
+valuesTabButton.addEventListener("click", () => setTableTab("values"));
+variationTabButton.addEventListener("click", () => setTableTab("variation"));
+exportVariationButton.addEventListener("click", exportVariationPng);
 valuesCloseButton.addEventListener("click", () => valuesDialog.close());
 valuesDialog.addEventListener("click", event => {
     if (event.target === valuesDialog) valuesDialog.close();
@@ -6806,6 +7468,13 @@ sidebarToggleButton.addEventListener("click", () => {
 });
 
 window.addEventListener("resize", () => { resizeCanvas(); updateResultBarFade(); });
+window.addEventListener("orientationchange", () => {
+    window.setTimeout(resizeCanvas, 60);
+    window.setTimeout(resizeCanvas, 300);
+});
+if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", resizeCanvas);
+}
 window.addEventListener("keydown", event => {
     if (event.key === "Escape" && cssFullscreen) {
         setCssFullscreen(false);
@@ -6844,7 +7513,12 @@ restoreSharedGraphState();
 MathEngine.initialize();
 window.addEventListener("pagehide", () => MathEngine.releaseBuffers());
 document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) return;
+    if (!document.hidden) {
+        // iOS may have discarded the canvas backing store while
+        // backgrounded; force a resize + redraw on return.
+        resizeCanvas();
+        return;
+    }
     const wasPlaying = hasPlayingParameters();
     stopParameterAnimations();
     if (wasPlaying) ++plotRequestId;

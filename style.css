@@ -3604,3 +3604,259 @@ button,
         font-size: 0.85rem;
     }
 }
+
+/* Tableau dialog: segmented tabs (valeurs / variation) and the
+   textbook variation table. Light mode, crisp borders. */
+.values-dialog {
+    width: min(880px, calc(100vw - 32px));
+}
+
+.table-tabs {
+    display: flex;
+    gap: 4px;
+    margin: 16px 18px 0;
+    padding: 4px;
+    border-radius: 12px;
+    background: #e8e8ed;
+}
+
+.table-tab {
+    flex: 1;
+    min-height: 40px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text-secondary, #6e6e73);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.table-tab.is-active {
+    background: #ffffff;
+    color: var(--text, #1d1d1f);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+}
+
+#valuesPanel,
+#variationPanel {
+    padding: 0 18px 18px;
+}
+
+#valuesPanel .values-controls {
+    margin-top: 16px;
+}
+
+.values-dialog-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.values-dialog-footer .values-status {
+    margin: 0;
+}
+
+.variation-interval {
+    margin: 16px 0 10px;
+    color: #475569;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.variation-empty {
+    margin: 18px 0 4px;
+    color: #6e6e73;
+    font-size: 0.9rem;
+    line-height: 1.55;
+}
+
+.variation-table-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 12px;
+}
+
+.variation-table {
+    display: grid;
+    grid-template-rows: 48px 44px 128px;
+    border: 1.5px solid #1e293b;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #ffffff;
+    color: #1e293b;
+    font-family: Georgia, "Times New Roman", serif;
+}
+
+.variation-cell {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    border-right: 1px solid #cbd5e1;
+    border-bottom: 1px solid #cbd5e1;
+    font-size: 1.05rem;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.variation-cell:nth-last-child(-n+1) {
+    border-right: 0;
+}
+
+.variation-head {
+    border-right: 1.5px solid #1e293b;
+    font-style: italic;
+    font-weight: 700;
+    background: #f8fafc;
+}
+
+.variation-node-x {
+    font-weight: 600;
+}
+
+.variation-sign,
+.variation-node-sign {
+    font-size: 1.2rem;
+    font-weight: 700;
+}
+
+.variation-node-value,
+.variation-interval-value {
+    border-bottom: 0;
+}
+
+.variation-value,
+.variation-limit {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    font-style: italic;
+    font-weight: 600;
+    padding: 0 2px;
+    background: #ffffff;
+}
+
+.variation-value.pos-top,
+.variation-limit.pos-top {
+    top: 8px;
+}
+
+.variation-value.pos-bottom,
+.variation-limit.pos-bottom {
+    bottom: 8px;
+}
+
+.variation-value.pos-middle,
+.variation-limit.pos-middle {
+    top: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.variation-limit.is-left {
+    left: auto;
+    right: calc(50% + 8px);
+    transform: none;
+}
+
+.variation-limit.is-right {
+    left: calc(50% + 8px);
+    transform: none;
+}
+
+.variation-limit.is-left.pos-middle,
+.variation-limit.is-right.pos-middle {
+    transform: translateY(-50%);
+}
+
+.variation-double-bar {
+    position: absolute;
+    top: -45px;
+    bottom: 0;
+    left: 50%;
+    width: 7px;
+    transform: translateX(-50%);
+    border-left: 1.6px solid #1e293b;
+    border-right: 1.6px solid #1e293b;
+    pointer-events: none;
+}
+
+.variation-arrow {
+    position: absolute;
+    inset: 6px 8px;
+    width: calc(100% - 16px);
+    height: calc(100% - 12px);
+}
+
+.variation-arrow line {
+    stroke: #1e293b;
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+@media (max-width: 640px) {
+    .table-tabs {
+        margin: 12px 12px 0;
+    }
+
+    #valuesPanel,
+    #variationPanel {
+        padding: 0 12px 14px;
+    }
+
+    .table-tab {
+        font-size: 0.82rem;
+        min-height: 44px;
+    }
+
+    .variation-table {
+        grid-template-rows: 44px 40px 112px;
+    }
+
+    .variation-cell {
+        font-size: 0.95rem;
+    }
+}
+
+.variation-last-row {
+    border-bottom: 0;
+}
+
+/* Mobile blank-graph guard: in NORMAL mode (never fullscreen) the
+   graph card sizes to its content and the canvas wrapper has an
+   explicit bounded height, so the card can never stretch into a
+   huge blank area with the result chips floating inside it.
+   Fullscreen rules above remain untouched. */
+@media (max-width: 860px) {
+    .app:not(.is-fullscreen) .graph-panel:not(.is-fullscreen) {
+        height: auto;
+        min-height: 0;
+        max-height: none;
+        flex: 0 0 auto;
+        justify-content: flex-start;
+    }
+
+    .graph-panel:not(:fullscreen):not(.is-fullscreen) > .graph-heading,
+    .graph-panel:not(:fullscreen):not(.is-fullscreen) > .result-bar,
+    .graph-panel:not(:fullscreen):not(.is-fullscreen) > .graph-footer {
+        flex: 0 0 auto;
+    }
+
+    .graph-panel:not(:fullscreen):not(.is-fullscreen) > .canvas-wrapper,
+    .graph-panel:not(:fullscreen):not(.is-fullscreen) > .graph-canvas-wrap {
+        width: 100%;
+        height: 360px;
+        height: clamp(320px, 52dvh, 420px);
+        min-height: 320px;
+        max-height: 420px;
+        flex: 0 0 auto;
+        margin: 12px 0;
+    }
+}

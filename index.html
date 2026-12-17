@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
-    <link rel="stylesheet" href="style.css?v=70">
+    <link rel="stylesheet" href="style.css?v=71">
     <noscript><style>html:not(.i18n-ready) body{visibility:visible;animation:none}</style></noscript>
     <script type="application/ld+json">
     {
@@ -334,7 +334,7 @@
                             <li><strong>Zoom :</strong> utilisez la molette (ou le pincement tactile) sur le graphe, ou les boutons flottants <strong>+</strong> et <strong>−</strong>. Le zoom se fait autour de la zone centrale ou du pointeur selon le geste.</li>
                             <li><strong>Déplacement :</strong> cliquez-glissez sur le canevas pour déplacer la fenêtre. <strong>Réinitialiser</strong> restaure les bornes X saisies.</li>
                             <li><strong>Inspection :</strong> survolez une courbe pour afficher le réticule et une info-bulle de coordonnées; avec deux fonctions, le mode d'affichage détermine la courbe inspectée.</li>
-                            <li><strong>Tableau :</strong> ouvrez <strong>Tableau</strong>, choisissez le début, la fin et le pas Δx, puis cliquez sur <strong>Générer</strong>. <strong>Copier</strong> place les données tabulées dans le presse-papiers; vous pouvez ensuite les coller dans Excel ou un tableur similaire.</li>
+                            <li><strong>Tableau :</strong> ouvrez <strong>Tableau</strong>, choisissez le début, la fin et le pas Δx, puis cliquez sur <strong>Générer</strong>. <strong>Copier</strong> place les données tabulées dans le presse-papiers; vous pouvez ensuite les coller dans Excel ou un tableur similaire. L’onglet <strong>Tableau de variation</strong> affiche le signe de f′(x) et les flèches de variation de f sur l’intervalle tracé, exportable en PNG.</li>
                             <li><strong>Plein écran :</strong> agrandit la zone du graphe. Utilisez le bouton pour quitter ou appuyez sur <kbd>Échap</kbd>.</li>
                             <li><strong>Affichage :</strong> activez ou masquez la grille et l'ombrage de l'aire intégrée avec les options correspondantes.</li>
                             <li><strong>Exporter :</strong> <strong>Exporter PNG</strong> télécharge une image du graphe, <strong>Exporter CSV</strong> télécharge les données échantillonnées, et <strong>Partager le lien</strong> prépare une URL avec les réglages de la vue.</li>
@@ -395,6 +395,16 @@
                     <button class="guide-close" id="valuesCloseButton" type="button"
                             aria-label="Fermer le tableau" data-i18n-aria-label="closeValues">×</button>
                 </div>
+                <div class="table-tabs" role="tablist" aria-label="Tableau"
+                     data-i18n-aria-label="table">
+                    <button class="table-tab is-active" id="valuesTabButton" type="button"
+                            role="tab" aria-selected="true" aria-controls="valuesPanel"
+                            data-i18n="valuesTitle">Tableau de valeurs</button>
+                    <button class="table-tab" id="variationTabButton" type="button"
+                            role="tab" aria-selected="false" aria-controls="variationPanel"
+                            data-i18n="variationTitle">Tableau de variation</button>
+                </div>
+                <div id="valuesPanel" role="tabpanel" aria-labelledby="valuesTabButton">
                 <div class="values-controls">
                     <div class="input-group">
                         <label for="valuesStart" data-i18n="valuesStart">Début</label>
@@ -425,6 +435,17 @@
                     <button class="secondary-btn" id="copyValuesButton" type="button" disabled>
                         <span data-i18n="copy">Copier</span>
                     </button>
+                </div>
+                </div>
+                <div id="variationPanel" role="tabpanel" aria-labelledby="variationTabButton" hidden>
+                    <p class="variation-interval" id="variationInterval"></p>
+                    <div class="variation-table-scroll" id="variationTableScroll"></div>
+                    <div class="values-dialog-footer">
+                        <p class="values-status" id="variationStatus" role="status" aria-live="polite"></p>
+                        <button class="secondary-btn" id="exportVariationButton" type="button" disabled>
+                            <span data-i18n="exportPng">Exporter PNG</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </dialog>
@@ -1137,6 +1158,6 @@
        
     </div>
     <script src="wasm_loader.js?v=1" defer></script>
-    <script src="script.js?v=61" defer></script>
+    <script src="script.js?v=62" defer></script>
 </body>
 </html>
