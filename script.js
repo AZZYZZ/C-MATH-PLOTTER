@@ -1757,6 +1757,10 @@ const TRANSLATIONS = {
         zoomHint: "Molette ou pincement pour zoomer",
         panHint: "Glisser pour déplacer",
         footerTagline: "Calculatrice graphique de fonctions et suites, exécutée localement en WebAssembly avec repli sur le serveur C.",
+        footerMobileTagline: "Traceur de fonctions et de suites, moteur C/WASM natif.",
+        footerMobileGuide: "Guide",
+        footerMobileTable: "Tableau",
+        footerMobileTerms: "Conditions",
         product: "Produit",
         home: "Accueil",
         guideManual: "Guide & Manuel",
@@ -1991,6 +1995,10 @@ const TRANSLATIONS = {
         zoomHint: "Scroll or pinch to zoom",
         panHint: "Drag to pan",
         footerTagline: "Online graphing calculator for functions and sequences, powered locally by WebAssembly with a C-server fallback.",
+        footerMobileTagline: "Function and sequence plotter, native C/WASM engine.",
+        footerMobileGuide: "Guide",
+        footerMobileTable: "Table",
+        footerMobileTerms: "Terms",
         product: "Product",
         home: "Home",
         guideManual: "Guide & Manual",
@@ -7648,6 +7656,25 @@ langEnButton.addEventListener("click", () => setLanguage("en"));
     const footerTopButton = document.getElementById("footerTopBtn");
     const dashboard = document.querySelector(".dashboard");
     const footerActionButtons = document.querySelectorAll("[data-footer-action]");
+    document.querySelectorAll("[data-mobile-footer]").forEach(button => {
+        button.addEventListener("click", () => {
+            const target = button.dataset.mobileFooter;
+            if (target === "guide") {
+                if (guideDialog.open) return;
+                guideDialog.showModal();
+                guideScroll.scrollTop = 0;
+                guideDialog.addEventListener("close", () => button.focus(), { once: true });
+            } else if (target === "values") {
+                if (valuesDialog.open) return;
+                if (workspaceMode === "sequence") setWorkspaceMode("function");
+                valuesTableButton.click();
+                valuesDialog.addEventListener("close", () => button.focus(), { once: true });
+            } else if (target === "terms") {
+                const termsButton = document.getElementById("footerTermsBtn");
+                if (termsButton) termsButton.click();
+            }
+        });
+    });
     if (footerGuideButton) {
         footerGuideButton.addEventListener("click", () => {
             if (guideDialog.open) return;
