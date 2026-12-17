@@ -3860,3 +3860,42 @@ button,
         margin: 12px 0;
     }
 }
+
+/* Mobile result-bar squeeze fix (v72): the mobile result bar is a
+   single-line nowrap horizontal scroller, but .analysis-summary kept
+   its desktop rules (width:100%, flex-wrap:wrap, shrinkable). As a
+   flex item it was squeezed to its min-content width (~one word),
+   so long Racines / Min-Max chips wrapped into a tall narrow stack
+   off-screen to the right: the result bar grew to multiple viewport
+   heights, align-items:center floated the f(2) chips mid-screen in
+   blank white space, and the canvas was pushed far below. Simple
+   functions (few/no analysis chips) looked fine; chip-heavy ones
+   (cos(x)/(1+x^2)) exploded. Mirror the fullscreen strip rules in
+   normal mobile mode: nothing in the bar may shrink or wrap, chips
+   stay one line and scroll sideways with the rest of the strip. */
+@media (max-width: 860px) {
+    .graph-panel:not(:fullscreen):not(.is-fullscreen) > .result-bar {
+        flex-wrap: nowrap;
+        align-items: center;
+        max-height: 72px;
+        overflow-x: auto;
+        overflow-y: hidden;
+    }
+
+    .graph-panel:not(:fullscreen):not(.is-fullscreen) > .result-bar > * {
+        flex-shrink: 0;
+    }
+
+    .graph-panel:not(:fullscreen):not(.is-fullscreen) .analysis-summary {
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+        width: auto;
+        max-width: none;
+    }
+
+    .graph-panel:not(:fullscreen):not(.is-fullscreen) .analysis-chip,
+    .graph-panel:not(:fullscreen):not(.is-fullscreen) .analysis-chip strong {
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+}
