@@ -136,3 +136,11 @@ test("hasPlausibleSyntax catches typos, keeps valid syntax", () => {
     assert.equal(f("-x+2"), true);
     assert.equal(f("sin(x)*x"), true);
 });
+
+test("analysisLabelCap declutters dense callouts", () => {
+    const cap = sandbox.analysisLabelCap;
+    assert.equal(cap(13, 900), 8);   // sin(x) on [-10,10] desktop
+    assert.equal(cap(13, 390), 6);   // mobile
+    assert.equal(cap(3, 900), 3);    // x^2-4 unchanged
+    assert.equal(cap(0, 900), 0);
+});

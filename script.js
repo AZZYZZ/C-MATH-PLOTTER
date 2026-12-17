@@ -4145,6 +4145,13 @@ function tangentEquationPlain(x0, y0, slope) {
         ? `y=${linear}+${trim(intercept)}`
         : `y=${linear}-${trim(Math.abs(intercept))}`;
 }
+// How many root/extremum callouts to draw: dense functions (sin over
+// [-10,10] = 7 roots + 6 extrema) get a lower cap so labels never
+// crowd the curve; the analysis chips always list everything.
+function analysisLabelCap(count, plotWidth) {
+    if (plotWidth < 640) return Math.min(count, 6);
+    return Math.min(count, count > 10 ? 8 : 14);
+}
 // ANALYSIS END
 
 function getInflectionPoints(secondDerivativePoints, functionPoints) {
@@ -4500,31 +4507,45 @@ function drawAnalysisLabels(items, toX, toY, xAxisY, plotWidth, plotHeight) {
     ctx.beginPath();
     ctx.rect(plotBounds.left, plotBounds.top, plotWidth, plotHeight);
     ctx.clip();
-    ctx.font = '600 11px "JetBrains Mono", ui-monospace, monospace';
+    const dense = items.length > 10 || plotWidth < 640;
+    ctx.font = `600 ${dense ? 10 : 11}px "JetBrains Mono", ui-monospace, monospace`;
     ctx.textBaseline = "middle";
     const placed = [];
+    const cap = analysisLabelCap(items.length, plotWidth);
     let drawn = 0;
+    let rootIndex = 0;
     for (const point of items) {
-        if (drawn >= 14) break;
+        if (drawn >= cap) break;
         if (!Number.isFinite(point.x) || !Number.isFinite(point.y) ||
             point.x < view.xmin || point.x > view.xmax) continue;
+        // The origin callout only collides with the "0" tick label;
+        // the analysis chips still list it.
+        if (Math.abs(point.x) < 1e-9 && Math.abs(point.y) < 1e-9) continue;
         const label = point.type === "root"
             ? `(${formatNumber(point.x, 2)}, 0)`
             : `(${formatNumber(point.x, 2)}, ${formatNumber(point.y, 2)})`;
-        const width = ctx.measureText(label).width + 12;
-        const height = 18;
+        const width = ctx.measureText(label).width + 10;
+        const height = dense ? 16 : 18;
         const px = toX(point.x);
         const py = point.type === "root" ? xAxisY : toY(point.y);
-        const above = point.type !== "max";
-        let lx = Math.max(plotBounds.left + 2,
-            Math.min(px - width / 2, plotBounds.left + plotWidth - width - 2));
-        let ly = above ? py - height - 10 : py + 10;
-        ly = Math.max(plotBounds.top + 2,
-            Math.min(ly, plotBounds.top + plotHeight - height - 2));
-        const overlaps = placed.some(rect =>
-            lx < rect.x + rect.w && lx + width > rect.x &&
-            ly < rect.y + rect.h && ly + height > rect.y);
-        if (overlaps) continue;
+        // Offset away from the curve: maxima label above the peak,
+        // minima below the trough, roots alternate sides.
+        const preferAbove = point.type === "max" ||
+            point.type === "intersection" ||
+            (point.type === "root" && rootIndex++ % 2 === 0);
+        const clampX = x => Math.max(plotBounds.left + 2,
+            Math.min(x, plotBounds.left + plotWidth - width - 2));
+        const clampY = y => Math.max(plotBounds.top + 2,
+            Math.min(y, plotBounds.top + plotHeight - height - 2));
+        const candidates = [preferAbove, !preferAbove].map(above => ({
+            x: clampX(px - width / 2),
+            y: clampY(above ? py - height - 12 : py + 12)
+        }));
+        const spot = candidates.find(({ x, y }) => !placed.some(rect =>
+            x < rect.x + rect.w + 2 && x + width + 2 > rect.x &&
+            y < rect.y + rect.h + 2 && y + height + 2 > rect.y));
+        if (!spot) continue;
+        const { x: lx, y: ly } = spot;
         placed.push({ x: lx, y: ly, w: width, h: height });
         ctx.beginPath();
         if (typeof ctx.roundRect === "function") {
@@ -5177,12 +5198,16 @@ function resizeCanvas() {
         if (!rect.width || !rect.height) return;
         canvasSize.width = rect.width;
         canvasSize.height = rect.height;
-        // Tighter plot padding on narrow screens gives the grid room.
+        // Tighter plot padding on narrow screens gives the grid room;
+        // tighter still in fullscreen so no band under the grid reads
+        // as dead white space.
         const mobile = rect.width < 640;
+        const fullscreen = document.fullscreenElement === graphPanel ||
+            cssFullscreen;
         plotBounds.left = mobile ? 48 : 58;
         plotBounds.right = mobile ? 12 : 18;
-        plotBounds.top = mobile ? 36 : 42;
-        plotBounds.bottom = mobile ? 36 : 42;
+        plotBounds.top = fullscreen ? 28 : mobile ? 36 : 42;
+        plotBounds.bottom = fullscreen ? 30 : mobile ? 36 : 42;
         pixelRatio = Math.max(1, window.devicePixelRatio || 1);
         const backingWidth = Math.round(rect.width * pixelRatio);
         const backingHeight = Math.round(rect.height * pixelRatio);
@@ -5197,6 +5222,16 @@ function resizeCanvas() {
 
 let cssFullscreen = false;
 
+// Scroll-momentum wheel events keep arriving after the fullscreen
+// click; once the panel covers the viewport they would land on the
+// canvas and zoom wildly (observed [-10,10] -> [-0.66,-0.43]).
+// Ignore wheel briefly around every fullscreen transition so the
+// view bounds are preserved exactly.
+let fullscreenWheelGuardUntil = 0;
+function guardFullscreenWheel() {
+    fullscreenWheelGuardUntil = Date.now() + 900;
+}
+
 function resizeFullscreenCanvas() {
     window.requestAnimationFrame(() => {
         resizeCanvas();
@@ -5208,6 +5243,7 @@ function resizeFullscreenCanvas() {
 }
 
 function syncFullscreenUI() {
+    guardFullscreenWheel();
     const isFullscreen = document.fullscreenElement === graphPanel || cssFullscreen;
     fullscreenButton.setAttribute("aria-pressed", String(isFullscreen));
     const label = fullscreenButton.querySelector(".fullscreen-label");
@@ -5226,6 +5262,7 @@ function setCssFullscreen(force) {
 }
 
 function toggleGraphFullscreen() {
+    guardFullscreenWheel();
     if (document.fullscreenElement === graphPanel) {
         document.exitFullscreen().catch(() => setCssFullscreen(false));
         return;
@@ -6052,6 +6089,7 @@ canvas.addEventListener("touchcancel", () => {
 
 canvas.addEventListener("wheel", event => {
     event.preventDefault();
+    if (Date.now() < fullscreenWheelGuardUntil) return;
     const point = canvasPoint(event);
     const plotWidth = canvas.clientWidth - plotBounds.left - plotBounds.right;
     if (plotWidth <= 0) return;

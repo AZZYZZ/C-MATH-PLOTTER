@@ -3416,3 +3416,81 @@ button,
     height: 100%;
     display: block;
 }
+
+/* ---------- Fullscreen compact bars (v68) ---------- */
+/* Toolbar, result/analysis chips and footer stay single-line compact
+   strips in fullscreen (chips scroll horizontally instead of stacking
+   into pill rows) so the flex:1 canvas gets nearly all the height. */
+.graph-panel:is(:fullscreen, .is-fullscreen) > .graph-heading,
+.app.is-fullscreen .graph-panel > .graph-heading {
+    padding: 6px 10px;
+}
+
+.graph-panel:is(:fullscreen, .is-fullscreen) > .result-bar,
+.app.is-fullscreen .graph-panel > .result-bar {
+    flex-wrap: nowrap;
+    min-height: 0;
+    padding: 6px 10px;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+}
+.graph-panel:is(:fullscreen, .is-fullscreen) > .result-bar::-webkit-scrollbar,
+.app.is-fullscreen .graph-panel > .result-bar::-webkit-scrollbar {
+    display: none;
+}
+
+.graph-panel:is(:fullscreen, .is-fullscreen) .result-row,
+.graph-panel:is(:fullscreen, .is-fullscreen) .analysis-summary,
+.app.is-fullscreen .graph-panel .result-row,
+.app.is-fullscreen .graph-panel .analysis-summary {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    width: auto;
+    gap: 6px;
+}
+
+.graph-panel:is(:fullscreen, .is-fullscreen) .result-item,
+.graph-panel:is(:fullscreen, .is-fullscreen) .analysis-chip,
+.app.is-fullscreen .graph-panel .result-item,
+.app.is-fullscreen .graph-panel .analysis-chip {
+    flex-shrink: 0;
+    min-height: 26px;
+    padding: 3px 9px;
+    gap: 6px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+
+.graph-panel:is(:fullscreen, .is-fullscreen) .result-item strong,
+.graph-panel:is(:fullscreen, .is-fullscreen) .analysis-chip strong,
+.app.is-fullscreen .graph-panel .result-item strong,
+.app.is-fullscreen .graph-panel .analysis-chip strong {
+    font-size: 0.78rem;
+}
+
+.graph-panel:is(:fullscreen, .is-fullscreen) > .graph-footer,
+.app.is-fullscreen .graph-panel > .graph-footer {
+    flex-wrap: nowrap;
+    min-height: 0;
+    padding: 5px 12px;
+    padding-bottom: max(5px, env(safe-area-inset-bottom));
+    gap: 12px;
+    overflow: hidden;
+    font-size: 0.7rem;
+}
+
+.graph-panel:is(:fullscreen, .is-fullscreen) .legend,
+.app.is-fullscreen .graph-panel .legend {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.graph-panel:is(:fullscreen, .is-fullscreen) .graph-hint,
+.app.is-fullscreen .graph-panel .graph-hint {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
