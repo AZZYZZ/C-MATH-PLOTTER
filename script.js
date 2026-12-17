@@ -1548,7 +1548,10 @@ const BUILT_IN_IDENTIFIERS = new Set([
 ]);
 
 function getFreeParameterNames(expression) {
+    // Strip numeric literals first so the exponent of scientific notation
+    // (the "e3" in "1e3*x") is not mistaken for a parameter named "e3".
     const identifiers = normalizeMathExpression(expression)
+        .replace(/(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/gi, " ")
         .match(/[A-Za-z_][A-Za-z0-9_]*/g) || [];
     return [...new Set(identifiers.filter(identifier =>
         !BUILT_IN_IDENTIFIERS.has(identifier.toLowerCase())
@@ -1807,10 +1810,16 @@ function parseNumericBound(raw) {
 }
 
 function substituteParameters(expression) {
-    return expression.replace(/[A-Za-z_][A-Za-z0-9_]*/g, identifier => {
-        const state = parameterStates.get(identifier);
-        return state ? `(${String(state.value)})` : identifier;
-    });
+    // Match numeric literals (including scientific notation) first so an
+    // exponent like the "e3" in "1e3" is never substituted as a parameter.
+    return expression.replace(
+        /(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|[A-Za-z_][A-Za-z0-9_]*/gi,
+        token => {
+            if (/^[\d.]/.test(token)) return token;
+            const state = parameterStates.get(token);
+            return state ? `(${String(state.value)})` : token;
+        }
+    );
 }
 
 function updateParameterRow(name, updateBounds = false) {
