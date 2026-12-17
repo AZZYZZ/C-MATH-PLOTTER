@@ -10,15 +10,20 @@ const source = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
 const section = source.slice(
     source.indexOf("// ANALYSIS START"),
     source.indexOf("// ANALYSIS END"));
-const sandbox = {};
+const formatSection = source.slice(
+    source.indexOf("function formatNumber"),
+    source.indexOf("function formatXValue"));
+const sandbox = { t: () => "undefined" };
 vm.createContext(sandbox);
+vm.runInContext(formatSection, sandbox);
 vm.runInContext(section, sandbox);
 const {
     findRootsFromSamples,
     findExtremaFromSamples,
     findIntersectionsFromSamples,
     areaBetweenFromSamples,
-    tangentEquationPlain
+    tangentEquationPlain,
+    formatNumber
 } = sandbox;
 
 const sample = (fn, xmin = -10, xmax = 10, n = 501) =>
@@ -88,4 +93,17 @@ test("tangent to x^2 at x=2 is y=4x-4", () => {
     assert.equal(tangentEquationPlain(1, 2, 1), "y=x+1");
     assert.equal(tangentEquationPlain(0, 0, -1), "y=-x");
     assert.equal(tangentEquationPlain(3, 9, 6), "y=6*x-9");
+});
+
+test("negative zero is normalized in formatted coordinates", () => {
+    assert.equal(formatNumber(-0, 2), "0.00");
+    assert.equal(formatNumber(-0.0001, 3), "0.000");
+    assert.equal(formatNumber(-0.004, 2), "0.00");
+    assert.equal(formatNumber(0, 3), "0.000");
+    // Genuine negatives keep their sign.
+    assert.equal(formatNumber(-0.001, 3), "-0.001");
+    assert.equal(formatNumber(-4, 3), "-4.000");
+    // Tangent equation with -0 slope/intercept shows no -0 either.
+    assert.equal(tangentEquationPlain(0, -0, -0), "y=0");
+    assert.equal(tangentEquationPlain(-0, 1, -0.0001), "y=1");
 });

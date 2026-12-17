@@ -2231,9 +2231,12 @@ function scheduleAutoPlot() {
 }
 
 function formatNumber(value, digits = 3) {
-    return value === null || !Number.isFinite(Number(value))
-        ? t("undefined")
-        : Number(value).toFixed(digits);
+    if (value === null || !Number.isFinite(Number(value))) {
+        return t("undefined");
+    }
+    const text = Number(value).toFixed(digits);
+    // Normalize "-0.000" (from -0 or tiny negatives rounding to zero).
+    return /^-0(?:\.0+)?$/.test(text) ? text.slice(1) : text;
 }
 
 function formatXValue(value) {
@@ -2922,7 +2925,7 @@ function renderParameterControls() {
         });
         slider.addEventListener("input", () => {
             state.value = Number(slider.value);
-            valueInput.value = state.value.toFixed(2);
+            valueInput.value = formatNumber(state.value, 2);
             valueInput.removeAttribute("aria-invalid");
             valueInput.setCustomValidity("");
             syncLegacyParameterValues();
@@ -2944,7 +2947,7 @@ function renderParameterControls() {
             slider.min = String(min);
             slider.max = String(max);
             slider.value = String(state.value);
-            valueInput.value = state.value.toFixed(2);
+            valueInput.value = formatNumber(state.value, 2);
             syncLegacyParameterValues();
             scheduleParameterPlot();
             return true;
@@ -3069,7 +3072,7 @@ function updateParameterRow(name, updateBounds = false) {
     slider.max = String(state.max);
     slider.value = String(state.value);
     if (document.activeElement !== valueInput) {
-        valueInput.value = state.value.toFixed(2);
+        valueInput.value = formatNumber(state.value, 2);
         valueInput.removeAttribute("aria-invalid");
         valueInput.setCustomValidity("");
     }
@@ -3987,7 +3990,7 @@ function tangentEquationPlain(x0, y0, slope) {
     let linear = "";
     if (slope === 1) linear = "x";
     else if (slope === -1) linear = "-x";
-    else if (slope !== 0) linear = `${trim(slope)}*x`;
+    else if (Math.abs(slope) >= 5e-4) linear = `${trim(slope)}*x`;
     if (!linear) return `y=${trim(intercept)}`;
     if (Math.abs(intercept) < 5e-4) return `y=${linear}`;
     return intercept > 0
