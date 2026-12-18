@@ -50,7 +50,8 @@ class StubElement {
 
 function makeEditor() {
     const element = new StubElement("exprInput");
-    const sandbox = {
+    assert.ok(section.length > 1000, "extraction markers missing in script.js");
+const sandbox = {
         console,
         Event: class Event {
             constructor(type, options) {
@@ -219,6 +220,6 @@ test("XSS input is escaped in display", () => {
 
 test("maxlength cap respected", () => {
     const { element } = makeEditor();
-    element.value = "x".repeat(300);
-    assert.equal(element.value.length, 255);
+    element.value = "x".repeat(1100);
+    assert.equal(element.value.length, 1024);
 });

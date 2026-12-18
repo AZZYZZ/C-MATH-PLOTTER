@@ -9,6 +9,7 @@ const vm = require("node:vm");
 const source = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
 const section = source.slice(source.indexOf("// VARIATION START"),
     source.indexOf("// VARIATION END"));
+assert.ok(section.length > 1000, "extraction markers missing in script.js");
 const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(section, sandbox);
@@ -270,8 +271,8 @@ test("UI defaults: x=0, variation opens directly, no values tab", () => {
     // Real domain, not the plotted interval.
     assert.ok(source.includes("buildRealDomainVariationModel"));
     assert.ok(!source.includes("buildVariationModel("));
-    assert.match(html, /style\.css\?v=81/);
-    assert.match(html, /script\.js\?v=69/);
+    assert.match(html, /style\.css\?v=\d+/);
+    assert.match(html, /script\.js\?v=\d+/);
 });
 
 test("formatVariationNumber: pi fractions, rationals, noise snapping", () => {

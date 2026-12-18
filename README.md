@@ -5,7 +5,7 @@
 [![Live Demo](https://img.shields.io/badge/Live-Demo-0A84FF?style=flat-square)](https://c-math-plotter.onrender.com)
 [![Language](https://img.shields.io/badge/Language-C11%20%7C%20Vanilla%20JS-6E6E73?style=flat-square)](#architecture--project-structure)
 [![Version](https://img.shields.io/badge/Version-v2.2.0-6E6E73?style=flat-square)](#overview)
-[![License](https://img.shields.io/badge/License-Unspecified-lightgrey?style=flat-square)](#license)
+[![License](https://img.shields.io/badge/License-Proprietary-lightgrey?style=flat-square)](#license)
 [![Live Status](https://img.shields.io/badge/Live-Online-34C759?style=flat-square)](https://c-math-plotter.onrender.com)
 
 **[Open the live demo](https://c-math-plotter.onrender.com)**
@@ -75,9 +75,9 @@ C-Math Plotter v2.2.0 combines a hand-written recursive-descent expression parse
 | Grouping | `( )` | `(x+1)^2` |
 | Variables | `x`, `n`, `u`, `a`, `b` | `a*sin(b*x)` |
 | Constants | `pi`, `e` | `sin(pi/2)` |
-| Functions | `sin`, `cos`, `tan`, `sqrt`, `abs`, `ln`, `log`, `exp` | `exp(-x)*sin(x)` |
+| Functions | `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `sqrt`, `abs`, `ln`, `log`, `exp` | `exp(-x)*sin(x)` |
 
-The parser accepts case-insensitive variable names and uses lowercase function names. Decimal values use a period. Trigonometric functions use RAD or DEG according to the selected angle mode.
+Function and constant names are case-insensitive. Decimal values use a period in the engine syntax (the web UI also accepts a decimal comma, e.g. `1,5`). `log` is base 10 and `ln` is the natural logarithm. Trigonometric functions use RAD or DEG according to the selected angle mode; `asin`/`acos`/`atan` return angles in the selected mode. Function-power notation works as in mathematics: `sin^2(x)` is `(sin(x))^2`, and `tan^-1(x)` is `1/tan(x)`, not `atan(x)`.
 
 ## Architecture and Project Structure
 
@@ -94,7 +94,7 @@ C-MATH-PLOTTER/
 └── README.md
 ```
 
-The browser sends `GET /plot` or `GET /sequence` requests to the native C server. The server validates the query parameters, evaluates the expression, and returns JSON; `script.js` renders curves, derivatives, analysis markers, integration areas, and sequences on the Canvas. The same server serves the frontend assets and health endpoint.
+The same C engine is compiled to WebAssembly for in-browser evaluation (the primary path) and into the native server. When WASM is unavailable, the browser falls back to `GET /plot` or `GET /sequence` requests on the C server, which validates the query parameters, evaluates the expression, and returns JSON. `script.js` renders curves, derivatives, analysis markers, integration areas, and sequences on the Canvas. The server also serves the frontend assets and the health endpoint.
 
 ### HTTP Routes
 
@@ -106,6 +106,8 @@ The browser sends `GET /plot` or `GET /sequence` requests to the native C server
 | `GET /favicon.png` | Serve the application icon |
 | `GET /robots.txt` | Serve crawler directives |
 | `GET /sitemap.xml` | Serve the public sitemap |
+| `GET /manifest.webmanifest` | Serve the PWA manifest |
+| `GET /wasm_loader.js`, `/wasm_engine.js`, `/wasm_engine.wasm` | Serve the WebAssembly engine |
 | `GET /health` | Return `{"status":"ok"}` for uptime monitoring |
 | `GET /plot` | Evaluate a function and return values, derivatives, integral, and sampled points |
 | `GET /sequence` | Evaluate explicit or recursive numeric sequences |
@@ -117,7 +119,7 @@ The server listens on `0.0.0.0` and reads the `PORT` environment variable, defau
 ### Linux / macOS
 
 ```sh
-gcc -O2 programme.c -o server -lm && ./server
+gcc -O2 programme.c -o server -lm -pthread && ./server
 ```
 
 ### Windows (MinGW/GCC)
@@ -155,4 +157,4 @@ The included multi-stage [`Dockerfile`](Dockerfile) builds the C server on Debia
 
 ## License
 
-No license file or license declaration is currently included in this repository. All usage terms remain unspecified until a license is added.
+Proprietary — © 2026 Abdelaziz Jaairi, all rights reserved. See [LICENSE](LICENSE). Viewing and using the publicly hosted application through its official website is permitted; reuse of the source code, design, or content requires prior written permission.

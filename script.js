@@ -77,6 +77,7 @@ const variationTableScroll = document.getElementById("variationTableScroll");
 const variationStatus = document.getElementById("variationStatus");
 const exportVariationButton = document.getElementById("exportVariationButton");
 const graphActionStatus = document.getElementById("graphActionStatus");
+const graphLiveSummary = document.getElementById("graphLiveSummary");
 const functionResultsRow = document.getElementById("functionResultsRow");
 const gResultsRow = document.getElementById("gResultsRow");
 const sequenceResultsRow = document.getElementById("sequenceResultsRow");
@@ -170,6 +171,9 @@ mobileGraphToolbar.appendChild(headerSecondaryActions);
 let hoverTimer = null;
 let hoverRequestId = 0;
 let plotRequestId = 0;
+let plotAbortController = null;
+let analysisCache = null;
+let hoverAbortController = null;
 let zoomTimer = null;
 let parameterPlotTimer = null;
 let settingsPlotTimer = null;
@@ -223,7 +227,7 @@ const GUIDE_EN_HTML = `
 </section>
 <section class="guide-section guide-manual-section">
     <h3 data-i18n="guideSection2">2. Complete mathematical syntax & writing rules</h3>
-    <p>Write expressions in standard notation and use a point for decimals, for example <code>0.5</code>. Function names are lowercase and should be followed by their argument, preferably in parentheses.</p>
+    <p>Write expressions in standard notation. Decimals accept a point or a comma (<code>0.5</code> or <code>0,5</code>). Function names are case-insensitive and should be followed by their argument, preferably in parentheses.</p>
     <div class="guide-manual-columns">
         <div>
             <h4>Operators and precedence</h4>
@@ -245,7 +249,7 @@ const GUIDE_EN_HTML = `
                 <li><code>sqrt(x)</code>: real square root, defined for <code>x >= 0</code>.</li>
                 <li><code>abs(x)</code>: absolute value, defined for every real number.</li>
                 <li><code>ln(x)</code>: natural logarithm, defined for <code>x > 0</code>.</li>
-                <li><code>log(x)</code>: base-10 logarithm, defined for <code>x > 0</code>.</li>
+                <li><code>log(x)</code>: base-10 logarithm, defined for <code>x > 0</code>. <code>log2(x)</code> (or <code>log_2(x)</code>): base-2 logarithm.</li>
                 <li><code>exp(x)</code>: exponential <code>e^x</code>; extreme values may exceed the numeric range.</li>
             </ul>
             <h4>Variables and constants</h4>
@@ -315,7 +319,7 @@ const GUIDE_EN_HTML = `
 <section class="guide-section guide-manual-section">
     <h3 data-i18n="guideSection8">8. Troubleshooting & tips</h3>
     <ul class="guide-manual-list">
-        <li><strong>Expression rejected or curve missing:</strong> check parentheses, operators, and lowercase function names. Use a point for decimals: <code>0.25*x</code>, not <code>0,25*x</code>.</li>
+        <li><strong>Expression rejected or curve missing:</strong> check parentheses, operators, and function spelling. Decimals accept a point or a comma: <code>0.25*x</code> or <code>0,25*x</code>.</li>
         <li><strong>Missing values near a singularity:</strong> a function may be undefined at a point or become extremely large. Adjust the interval or Y bounds to inspect the remaining branches.</li>
         <li><strong>Unexpected integral result:</strong> verify the integration bounds and whether Auto is enabled. The signed integral changes sign when bounds are reversed.</li>
         <li><strong>Unclear graph:</strong> narrow the X interval or switch Y to Manual to inspect each branch separately.</li>
@@ -391,7 +395,7 @@ function convertNestedNotation(expression) {
 // never an inverse function (tan^-1(x) is 1/tan(x), not atan(x)).
 // The argument may be a parenthesized group or a single token (x, pi, 2).
 function expandFunctionPowers(expression) {
-    const pattern = /(?<![A-Za-z_])(asin|acos|atan|sin|cos|tan|sqrt|abs|exp|log|ln)\s*\^\s*(\([^()]*\)|[+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*/gi;
+    const pattern = /(?<![A-Za-z_])(asin|acos|atan|sin|cos|tan|sqrt|abs|exp|log2|log|ln)\s*\^\s*(\([^()]*\)|[+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*/gi;
     let result = "";
     let cursor = 0;
     let match;
@@ -443,6 +447,16 @@ function normalizeMathExpression(raw) {
     // "a sin(x)" into "asin(x)" and "πx" into a parameter named "pix".
     let expression = raw
         .replace(/\s+/g, " ")
+        // French decimal comma between digits: 1,5 -> 1.5 (there is
+        // no comma syntax in the grammar, so this is unambiguous).
+        .replace(/(\d),(\d)/g, "$1.$2")
+        .replace(/(\d),(\d)/g, "$1.$2")
+        // log_2(x) is log base 2; u_n is the sequence term itself.
+        .replace(/\blog_2\s*\(/gi, "log2(")
+        .replace(/\bu_n\b/g, "u")
+        // sinx / cosx / lnx ... typed without parentheses or space.
+        .replace(/\b(asin|acos|atan|sin|cos|tan|sqrt|abs|exp|log2|log|ln)([xnu])\b/gi,
+            "$1($2)")
         .replace(/[πΠ]/g, " pi ")
         .replace(/[×·]/g, "*")
         .replace(/÷/g, "/")
@@ -468,7 +482,7 @@ function normalizeMathExpression(raw) {
 
     const functionNames = new Set([
         "sin", "cos", "tan", "asin", "acos", "atan",
-        "sinh", "cosh", "tanh", "sqrt", "log", "ln", "exp", "abs",
+        "sinh", "cosh", "tanh", "sqrt", "log2", "log", "ln", "exp", "abs",
         "floor", "ceil", "round", "sign", "min", "max", "pi"
     ]);
     const tokens = expression.match(/[A-Za-z_][A-Za-z0-9_]*|(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|[()+\-*/]/g) || [];
@@ -508,6 +522,13 @@ function needsImplicitMultiplication(prefix, current, functionNames) {
         return current === "(" || currentIsIdentifier;
     }
     if (previousIsIdentifier) {
+        // sin x / sqrt 2 / ln x: the function takes the next token as
+        // its argument (the C parser accepts a primary argument), so
+        // no multiplication sign may be inserted. pi is a constant,
+        // not a function: pi x stays pi*x.
+        if (previousIsFunction && previous.toLowerCase() !== "pi") {
+            return false;
+        }
         return currentIsNumber || currentIsIdentifier ||
             (current === "(" && !previousIsFunction);
     }
@@ -537,7 +558,7 @@ function renderMathHTML(raw, annotate = false) {
 
     const FUNCTIONS = new Set([
         "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh",
-        "ln", "log", "exp", "sqrt", "abs", "floor", "ceil", "round",
+        "ln", "log2", "log", "exp", "sqrt", "abs", "floor", "ceil", "round",
         "sign", "min", "max"
     ]);
     const GREEK = {
@@ -1349,7 +1370,9 @@ function setupMathEditor(element) {
         value: "",
         anchor: 0,
         focus: 0,
-        maxLength: 255,
+        // Same cap as the engine/share limit (1024).
+        maxLength: typeof MAX_EXPRESSION_LENGTH === "number"
+            ? MAX_EXPRESSION_LENGTH : 1024,
         undoStack: [],
         redoStack: [],
         composing: false,
@@ -1759,7 +1782,6 @@ const TRANSLATIONS = {
         footerTagline: "Calculatrice graphique de fonctions et suites, exécutée localement en WebAssembly avec repli sur le serveur C.",
         footerMobileTagline: "Traceur de fonctions et de suites, moteur C/WASM natif.",
         footerMobileGuide: "Guide",
-        footerMobileTable: "Tableau",
         footerMobileTerms: "Conditions",
         product: "Produit",
         home: "Accueil",
@@ -1812,7 +1834,7 @@ const TRANSLATIONS = {
         nativeEngine: "Moteur hybride C/WASM",
         closeGuide: "Fermer le guide",
         closeValues: "Fermer le tableau de variation",
-        brandHome: "C-Math Plotter home",
+        brandHome: "Accueil C-Math Plotter",
         calculationMode: "Mode de calcul",
         language: "Langue",
         expressionAria: "Expression mathématique",
@@ -1836,6 +1858,7 @@ const TRANSLATIONS = {
         zoomIn: "Zoom avant",
         zoomOut: "Zoom arrière",
         footerAria: "Pied de page de C-Math Plotter",
+        footerInfo: "Informations sur C-Math Plotter",
         footerHome: "C-Math Plotter — Accueil",
         footerNavigation: "Navigation du pied de page",
         backToTop: "Retour en haut de la page",
@@ -1868,11 +1891,8 @@ const TRANSLATIONS = {
         valuesLimit: "200 valeurs affichées (limite atteinte).",
         valuesCount: count => `${count} valeur${count > 1 ? "s" : ""} affichée${count > 1 ? "s" : ""}.`,
         characterLimit: limit => `Limite : ${limit} caractères`,
-        fullscreen: "Plein écran",
         exitFullscreen: "Quitter le plein écran",
         manual: "Manuel",
-        sequenceMode: "Suite numérique",
-        functionMode: "Fonction f(x)",
         showInspector: "Afficher l’inspecteur",
         hideInspector: "Masquer l’inspecteur"
     },
@@ -1998,7 +2018,6 @@ const TRANSLATIONS = {
         footerTagline: "Online graphing calculator for functions and sequences, powered locally by WebAssembly with a C-server fallback.",
         footerMobileTagline: "Function and sequence plotter, native C/WASM engine.",
         footerMobileGuide: "Guide",
-        footerMobileTable: "Table",
         footerMobileTerms: "Terms",
         product: "Product",
         home: "Home",
@@ -2075,6 +2094,7 @@ const TRANSLATIONS = {
         zoomIn: "Zoom in",
         zoomOut: "Zoom out",
         footerAria: "C-Math Plotter footer",
+        footerInfo: "Information about C-Math Plotter",
         footerHome: "C-Math Plotter — Home",
         footerNavigation: "Footer navigation",
         backToTop: "Back to top",
@@ -2107,159 +2127,11 @@ const TRANSLATIONS = {
         valuesLimit: "200 values shown (limit reached).",
         valuesCount: count => `${count} value${count === 1 ? "" : "s"} shown.`,
         characterLimit: limit => `Limit: ${limit} characters`,
-        fullscreen: "Fullscreen",
         exitFullscreen: "Exit fullscreen",
         manual: "Manual",
-        sequenceMode: "Numeric sequence",
-        functionMode: "Function f(x)",
         showInspector: "Show inspector",
         hideInspector: "Hide inspector"
     }
-};
-
-const staticTextTranslations = {
-    "MANUEL D'UTILISATION": "USER GUIDE",
-    "Guide complet de C-Math Plotter": "Complete C-Math Plotter Guide",
-    "ANALYSE NUMÉRIQUE": "NUMERICAL ANALYSIS",
-    "Tableau de valeurs": "Table of values",
-    "Tableau de variation": "Variation Table",
-    "Fonctions f(x)": "Functions f(x)",
-    "Suites (uₙ)": "Sequences (uₙ)",
-    "Tableau": "Table",
-    "Affichage": "Display",
-    "Exporter": "Export",
-    "Grille": "Grid",
-    "Aire ∫": "Area ∫",
-    "Exporter PNG": "Export PNG",
-    "Exporter CSV": "Export CSV",
-    "Partager le lien": "Share link",
-    "Réinitialiser": "Reset",
-    "Guide": "Guide",
-    "Fonction f(x)": "Function f(x)",
-    "Expression": "Expression",
-    "Ajouter g(x)": "Add g(x)",
-    "Paramètres (a, b)": "Parameters (a, b)",
-    "Paramètres dynamiques": "Dynamic parameters",
-    "Calculer & tracer": "Calculate & plot",
-    "Analyse & Courbes": "Analysis & Curves",
-    "Afficher la dérivée": "Show derivative",
-    "Tracer f'(x) en violet": "Plot f'(x) in purple",
-    "Afficher la dérivée de g": "Show g derivative",
-    "Tracer g'(x) en pointillés": "Plot g'(x) with dashes",
-    "Analyser la concavité": "Analyze concavity",
-    "Tracer f''(x) & points d'inflexion": "Plot f''(x) & inflection points",
-    "Points remarquables": "Key points",
-    "Racines f(x)=0 & Intersections f=g": "Roots f(x)=0 & intersections f=g",
-    "Droite tangente": "Tangent line",
-    "Tangente à f(x) au point x": "Tangent to f(x) at x",
-    "Paramètres avancés": "Advanced settings",
-    "Axe Y": "Y-axis",
-    "Mode d'angle": "Angle mode",
-    "Bornes d'intégration": "Integration bounds",
-    "Auto (= vue)": "Auto (= view)",
-    "Expression de la suite": "Sequence expression",
-    "Explicite": "Explicit",
-    "Récurrente": "Recursive",
-    "n minimum": "Minimum n",
-    "n maximum": "Maximum n",
-    "Évaluer pour n =": "Evaluate at n =",
-    "Valeur initiale u₀": "Initial value u₀",
-    "Calculer la suite": "Calculate sequence",
-    "Termes calculés": "Calculated terms",
-    "Exemples & Historique": "Examples & History",
-    "Récents": "Recent",
-    "Effacer": "Clear",
-    "Onde amortie": "Damped wave",
-    "Exemples rapides": "Quick examples",
-    "Variables & constantes": "Variables & constants",
-    "Opérateurs": "Operators",
-    "Fonctions": "Functions",
-    "= Tracer": "= Plot",
-    "Tangente en x₀": "Tangent at x₀",
-    "Dernier terme": "Last term",
-    "Calcul du graphe...": "Calculating graph...",
-    "f''(x) / Inflexion": "f''(x) / Inflection",
-    "Molette ou pincement pour zoomer": "Scroll or pinch to zoom",
-    "Glisser pour déplacer": "Drag to pan",
-    "Produit": "Product",
-    "Accueil": "Home",
-    "Guide & Manuel": "Guide & Manual",
-    "Outils": "Tools",
-    "Fonctions f(x) & g(x)": "Functions f(x) & g(x)",
-    "Suites numériques uₙ": "Numeric sequences uₙ",
-    "Analyse": "Analysis",
-    "Dérivées f'(x)": "Derivatives f'(x)",
-    "Intégrales ∫": "Integrals ∫",
-    "Concavité & inflexion": "Concavity & inflection",
-    "Contact": "Contact",
-    "Tous droits réservés.": "All rights reserved.",
-    "© 2026 C-Math Plotter. Tous droits réservés.": "© 2026 C-Math Plotter. All rights reserved.",
-    "Calculatrice graphique de fonctions et suites, exécutée localement en WebAssembly avec repli sur le serveur C.": "Online graphing calculator for functions and sequences, powered locally by WebAssembly with a C-server fallback.",
-    "Moteur hybride C/WASM": "Hybrid C/WASM engine",
-    "Y minimum": "Y minimum",
-    "Y maximum": "Y maximum",
-    "Début": "Start",
-    "Fin": "End",
-    "Pas (Δx)": "Step (Δx)",
-    "Générer": "Generate",
-    "Copier": "Copy",
-    "Impossible de charger l’historique.": "Unable to load history.",
-    "Historique non enregistré sur ce navigateur.": "History could not be saved in this browser.",
-    "Impossible d’effacer l’historique enregistré.": "Unable to clear saved history.",
-    "Vérifiez les indices (maximum 500 termes).": "Check the indices (maximum 500 terms).",
-    "Impossible de calculer la suite. Vérifiez l'expression et le serveur.": "Unable to calculate the sequence. Check the expression and server.",
-    "Vérifiez les valeurs saisies": "Check the entered values",
-    "Le serveur se réveille, réessayez dans quelques secondes": "The server is waking up, please retry in a few seconds",
-    "Saisissez une expression avant de la partager.": "Enter an expression before sharing it.",
-    "Copié ✓": "Copied ✓",
-    "Copie impossible. Vérifiez les permissions du presse-papiers.": "Copy failed. Check clipboard permissions.",
-    "Tracez une fonction avant d’exporter les données.": "Plot a function before exporting data.",
-    "Export CSV téléchargé.": "CSV export downloaded.",
-    "Export CSV impossible dans ce navigateur.": "CSV export failed in this browser.",
-    "Vérifiez l'expression, les bornes et le pas (minimum 0,01).": "Check the expression, bounds, and step (minimum 0.01).",
-    "Calcul des valeurs…": "Calculating values…",
-    "Impossible de générer le tableau. Vérifiez le serveur et réessayez.": "Unable to generate the table. Check the server and try again.",
-    "Tableau copié.": "Table copied.",
-    "Générez pour actualiser le tableau.": "Generate to refresh the table.",
-    "200 valeurs affichées (limite atteinte).": "200 values shown (limit reached).",
-    "Plein écran": "Fullscreen",
-    "Quitter le plein écran": "Exit fullscreen",
-    "Indéfini": "Undefined",
-    "Convexe (∪)": "Convex (∪)",
-    "Concave (∩)": "Concave (∩)",
-    "Inflexion / Linéaire": "Inflection / Linear"
-};
-
-const attributeTranslations = {
-    "C-Math Plotter home": "C-Math Plotter home",
-    "Moteur actif": "Engine active",
-    "Mode de calcul": "Calculation mode",
-    "Clavier mathématique": "Math keyboard",
-    "Retirer g(x)": "Remove g(x)",
-    "Évaluer f(x) pour x": "Evaluate f(x) at x",
-    "Type de suite": "Sequence type",
-    "Calcul de suites": "Sequence calculation",
-    "Exemples de suites": "Sequence examples",
-    "Expression mathématique": "Mathematical expression",
-    "Fonctions affichées": "Displayed functions",
-    "Graphe interactif de la fonction": "Interactive function graph",
-    "Contrôles du zoom": "Zoom controls",
-    "Zoom avant": "Zoom in",
-    "Zoom arrière": "Zoom out",
-    "Pied de page de C-Math Plotter": "C-Math Plotter footer",
-    "Navigation du pied de page": "Footer navigation",
-    "C-Math Plotter — Accueil": "C-Math Plotter — Home",
-    "Retour en haut de la page": "Back to top",
-    "Fermer le guide": "Close guide",
-    "Fermer le tableau": "Close table",
-    "Langue": "Language",
-    "Expression g(x)": "Expression g(x)",
-    "Plein écran": "Fullscreen",
-    "Retour arrière": "Backspace",
-    "Graphe de la fonction": "Function graph",
-    "ex: sin(x) * x": "e.g. sin(x) * x",
-    "ex: cos(x) + 1": "e.g. cos(x) + 1",
-    "ex: 1/n": "e.g. 1/n"
 };
 
 function t(key) {
@@ -2290,7 +2162,10 @@ function applyLanguage(lang) {
         ["data-i18n-aria-label", "aria-label", "i18nAriaLabel"]
     ].forEach(([dataAttribute, attribute, datasetKey]) => {
         document.querySelectorAll(`[${dataAttribute}]`).forEach(element => {
-            element.setAttribute(attribute, t(element.dataset[datasetKey]));
+            const target = attribute === "placeholder" &&
+                element.classList.contains("math-editor")
+                ? "data-placeholder" : attribute;
+            element.setAttribute(target, t(element.dataset[datasetKey]));
         });
     });
 
@@ -2320,6 +2195,19 @@ function applyLanguage(lang) {
     updateConcavityResult(currentData ? currentData.secondDerivative : null,
         !currentData);
     updateTangentResult();
+    if (currentData) {
+        fResult.textContent =
+            `f(${formatXValue(currentData.xval)}) = ${formatNumber(currentData.yval)}`;
+        derivativeResult.textContent = formatNumber(currentData.derivative);
+        integralResult.textContent = formatNumber(currentData.integral);
+    }
+    if (gData) {
+        gResult.textContent =
+            `g(${formatXValue(gData.xval)}) = ${formatNumber(gData.yval, 3)}`;
+        gDerivativeResult.textContent = formatNumber(gData.derivative, 3);
+        gIntegralResult.textContent = formatNumber(gData.integral, 3);
+    }
+    if (typeof drawGraph === "function" && canvasSize.width) drawGraph();
 }
 
 function setLanguage(language) {
@@ -2649,6 +2537,13 @@ function saveExpressionHistory(expressions) {
     const recent = expressions.filter(expression =>
         typeof expression === "string" && expression.trim() &&
         isValidExpression(expression));
+    // Zoom/pan/animation re-plots must not rewrite localStorage or
+    // rebuild the chips when the history order is already correct.
+    if (recent.length &&
+        recent.every((expression, index) =>
+            expressionHistoryItems[index] === expression)) {
+        return;
+    }
     for (let i = recent.length - 1; i >= 0; i--) {
         const expression = recent[i];
         expressionHistoryItems = expressionHistoryItems.filter(item => item !== expression);
@@ -2736,6 +2631,37 @@ function restoreSharedGraphState() {
     if (params.has("areaBetween")) {
         showAreaBetweenInput.checked = params.get("areaBetween") !== "0";
     }
+    if (params.has("intAuto")) {
+        integrationAuto = params.get("intAuto") !== "0";
+        integrationAutoButton.classList.toggle("is-active", integrationAuto);
+        integrationAutoButton.setAttribute("aria-pressed",
+            String(integrationAuto));
+        intMinInput.disabled = integrationAuto;
+        intMaxInput.disabled = integrationAuto;
+        if (!integrationAuto) {
+            for (const [name, input] of
+                [["intMin", intMinInput], ["intMax", intMaxInput]]) {
+                const value = params.get(name);
+                if (value !== null && Number.isFinite(Number(value))) {
+                    input.value = value;
+                }
+            }
+        }
+    }
+    updateParameterAvailability();
+    for (const [key, value] of params) {
+        if (!key.startsWith("param_")) continue;
+        const name = key.slice("param_".length);
+        const numeric = Number(value);
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ||
+            !Number.isFinite(numeric)) continue;
+        ensureParameterState(name);
+        const state = parameterStates.get(name);
+        state.value = numeric;
+        state.min = Math.min(state.min, numeric);
+        state.max = Math.max(state.max, numeric);
+    }
+    renderParameterControls();
     updateYAxisModeUI();
     updateGraphToggle(gridToggle, showGrid);
     updateGraphToggle(integralToggle, showIntegralArea);
@@ -2827,6 +2753,8 @@ function renderSequenceTerms(terms) {
 
 async function fetchSequenceAndPlot(fitView = false) {
     const requestId = ++plotRequestId;
+    if (plotAbortController) plotAbortController.abort();
+    plotAbortController = new AbortController();
     const expr = sequenceExprInput.value.trim();
     if (!expr) {
         hasSequenceResults = false;
@@ -2877,7 +2805,8 @@ async function fetchSequenceAndPlot(fitView = false) {
             u0,
             a: Number(parameterAInput.value),
             b: Number(parameterBInput.value),
-            angleDegrees: angleMode === "deg"
+            angleDegrees: angleMode === "deg",
+            signal: plotAbortController.signal
         });
         if (requestId !== plotRequestId) return;
         if (!Array.isArray(result.terms) || !result.terms.length) {
@@ -2943,8 +2872,14 @@ function setView(xmin, xmax) {
         !Number.isFinite(range) || range <= 0) return;
     view = { xmin, xmax };
     if (workspaceMode === "function") {
-        xminInput.value = Number(xmin.toPrecision(10));
-        xmaxInput.value = Number(xmax.toPrecision(10));
+        // Never rewrite the field being typed in (typing "1." then
+        // pausing must not turn the next digit into "15").
+        if (document.activeElement !== xminInput) {
+            xminInput.value = Number(xmin.toPrecision(10));
+        }
+        if (document.activeElement !== xmaxInput) {
+            xmaxInput.value = Number(xmax.toPrecision(10));
+        }
         if (integrationAuto) {
             intMinInput.value = xminInput.value;
             intMaxInput.value = xmaxInput.value;
@@ -2972,7 +2907,7 @@ function updateAngleModeUI() {
 
 const BUILT_IN_IDENTIFIERS = new Set([
     "x", "e", "pi", "sin", "cos", "tan", "asin", "acos", "atan",
-    "sinh", "cosh", "tanh", "sqrt", "log", "ln", "exp", "abs",
+    "sinh", "cosh", "tanh", "sqrt", "log2", "log", "ln", "exp", "abs",
     "floor", "ceil", "round", "sign", "min", "max"
 ]);
 
@@ -3422,14 +3357,55 @@ function getApiBaseUrl() {
     return API_FALLBACK_ORIGIN;
 }
 
-async function fetchWithTimeout(url, timeoutMs = API_FETCH_TIMEOUT_MS) {
+async function fetchJsonWithTimeout(url, externalSignal = null,
+                                    timeoutMs = API_FETCH_TIMEOUT_MS) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const onExternalAbort = () => controller.abort();
+    if (externalSignal) {
+        if (externalSignal.aborted) controller.abort();
+        else externalSignal.addEventListener("abort", onExternalAbort,
+            { once: true });
+    }
     try {
-        return await fetch(url, { signal: controller.signal });
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        // Timer stays armed until the body is parsed, not just
+        // until headers arrive.
+        return await response.json();
     } finally {
         clearTimeout(timer);
+        if (externalSignal) {
+            externalSignal.removeEventListener("abort", onExternalAbort);
+        }
     }
+}
+
+// Validate/cap server payloads before analysis/DOM work.
+function sanitizePlotData(data) {
+    if (!data || typeof data !== "object") {
+        throw new Error("Invalid plot response");
+    }
+    const cleanPoints = points => Array.isArray(points)
+        ? points.slice(0, 5000).map(point => ({
+            x: point && Number.isFinite(point.x) ? point.x : NaN,
+            y: point && Number.isFinite(point.y) ? point.y : null
+        }))
+        : [];
+    const cleanNumber = value =>
+        Number.isFinite(value) ? value : null;
+    return {
+        xval: cleanNumber(data.xval),
+        yval: cleanNumber(data.yval),
+        intMin: cleanNumber(data.intMin),
+        intMax: cleanNumber(data.intMax),
+        derivative: cleanNumber(data.derivative),
+        secondDerivative: cleanNumber(data.secondDerivative),
+        integral: cleanNumber(data.integral),
+        points: cleanPoints(data.points),
+        derivativePoints: cleanPoints(data.derivativePoints),
+        secondDerivativePoints: cleanPoints(data.secondDerivativePoints)
+    };
 }
 
 function invalidInputError(message, messageKey) {
@@ -3631,12 +3607,13 @@ const MathEngine = {
     },
 
     async fetchPlot(options) {
-        const response = await fetchWithTimeout(makeRequestUrl(
+        const data = await fetchJsonWithTimeout(makeRequestUrl(
             options.xmin, options.xmax, options.xval,
             Boolean(options.valueOnly), options.expression
-        ));
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.json();
+        ), options.signal || null);
+        return options.valueOnly
+            ? { xval: data && data.xval, yval: data && data.yval }
+            : sanitizePlotData(data);
     },
 
     async plot(options) {
@@ -3694,15 +3671,34 @@ const MathEngine = {
         // central difference alone would report a huge bogus slope
         // across the pole. Mirrors the C derivative_function guard.
         // knownY reuses an already-sampled value when available.
+        // Cusp/kink (abs(x) at 0): one-sided slopes keep opposite
+        // signs under h refinement, unlike a smooth extremum.
+        const isKink = (x, y) => {
+            const h = 1e-5 * Math.max(1, Math.abs(x));
+            const left = (y - yAt(x - h)) / h;
+            const right = (yAt(x + h) - y) / h;
+            if (!Number.isFinite(left) || !Number.isFinite(right) ||
+                !((left < 0 && right > 0) || (left > 0 && right < 0))) {
+                return false;
+            }
+            const h2 = h / 10;
+            const left2 = (y - yAt(x - h2)) / h2;
+            const right2 = (yAt(x + h2) - y) / h2;
+            return Number.isFinite(left2) && Number.isFinite(right2) &&
+                ((left2 < 0 && right2 > 0) || (left2 > 0 && right2 < 0)) &&
+                Math.min(Math.abs(left2), Math.abs(right2)) >
+                    0.5 * Math.min(Math.abs(left), Math.abs(right)) &&
+                Math.min(Math.abs(left2), Math.abs(right2)) > 1e-6;
+        };
         const derivativeAt = (x, knownY) => {
             const y = knownY === undefined ? yAt(x) : knownY;
-            if (!Number.isFinite(y)) return NaN;
+            if (!Number.isFinite(y) || isKink(x, y)) return NaN;
             const h = 1e-5 * Math.max(1, Math.abs(x));
             return (yAt(x + h) - yAt(x - h)) / (2 * h);
         };
         const secondDerivativeAt = (x, knownY) => {
             const y = knownY === undefined ? yAt(x) : knownY;
-            if (!Number.isFinite(y)) return NaN;
+            if (!Number.isFinite(y) || isKink(x, y)) return NaN;
             const h = 1e-4 * Math.max(1, Math.abs(x));
             return (yAt(x + h) - 2 * y + yAt(x - h)) / (h * h);
         };
@@ -3718,29 +3714,53 @@ const MathEngine = {
         const dx = (intMax - intMin) / steps;
         let integral = intMin === intMax ? 0 : NaN;
         if (Number.isFinite(dx) && dx !== 0) {
-            let sum = yAt(intMin) + yAt(intMax);
-            if (Number.isFinite(sum)) {
-                let valid = true;
+            const ys = [];
+            let valid = true;
+            for (let index = 0; index <= steps; index++) {
+                const value = yAt(intMin + index * dx);
+                if (!Number.isFinite(value)) {
+                    valid = false;
+                    break;
+                }
+                ys.push(value);
+            }
+            if (valid) {
+                const magnitudes = ys.map(value => Math.abs(value))
+                    .sort((a, b) => a - b);
+                const medianAbs = magnitudes[Math.floor(steps / 2)];
+                let sum = ys[0] + ys[steps];
                 for (let index = 1; index < steps; index++) {
-                    const value = yAt(intMin + index * dx);
-                    if (!Number.isFinite(value)) {
+                    // Interior pole between samples: sign flip with
+                    // magnitudes huge vs the median is an asymptote,
+                    // not a root; Simpson would return a bogus value.
+                    if (((ys[index - 1] < 0 && ys[index] > 0) ||
+                         (ys[index - 1] > 0 && ys[index] < 0)) &&
+                        Math.min(Math.abs(ys[index - 1]),
+                            Math.abs(ys[index])) > 10 &&
+                        Math.min(Math.abs(ys[index - 1]),
+                            Math.abs(ys[index])) > 50 * medianAbs) {
                         valid = false;
                         break;
                     }
-                    sum += (index % 2 ? 4 : 2) * value;
+                    sum += (index % 2 ? 4 : 2) * ys[index];
                 }
                 if (valid) integral = sum * dx / 3;
             }
         }
 
-        const derivativePoints = points.map(point => ({
-            x: point.x,
-            y: finiteOrNull(derivativeAt(point.x, point.y))
-        }));
-        const secondDerivativePoints = points.map(point => ({
-            x: point.x,
-            y: finiteOrNull(secondDerivativeAt(point.x, point.y))
-        }));
+        const derivativePoints = options.needDerivativePoints === false
+            ? []
+            : points.map(point => ({
+                x: point.x,
+                y: finiteOrNull(derivativeAt(point.x, point.y))
+            }));
+        const secondDerivativePoints =
+            options.needSecondDerivativePoints === false
+                ? []
+                : points.map(point => ({
+                    x: point.x,
+                    y: finiteOrNull(secondDerivativeAt(point.x, point.y))
+                }));
         return {
             xval,
             yval,
@@ -3755,8 +3775,9 @@ const MathEngine = {
         };
     },
 
-    async value(expression, x, xmin, xmax) {
+    async value(expression, x, xmin, xmax, signal = null) {
         const options = {
+            signal,
             expression,
             xval: x,
             xmin,
@@ -3772,11 +3793,17 @@ const MathEngine = {
     async sequence(options) {
         const expression = normalizeMathExpression(options.expression);
         const serverTask = async () => {
-            const response = await fetchWithTimeout(makeSequenceRequestUrl(
+            const data = await fetchJsonWithTimeout(makeSequenceRequestUrl(
                 options.nmin, options.nmax, options.evalN, options.u0
-            ));
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            return response.json();
+            ), options.signal || null);
+            if (!data || !Array.isArray(data.terms)) {
+                throw new Error("Invalid sequence response");
+            }
+            data.terms = data.terms.slice(0, 500).map(term => ({
+                n: term && Number.isFinite(term.n) ? term.n : NaN,
+                u: term && Number.isFinite(term.u) ? term.u : null
+            }));
+            return data;
         };
         if (!hasPlausibleSyntax(expression)) {
             throw invalidInputError("Invalid sequence expression syntax",
@@ -3823,7 +3850,11 @@ const MathEngine = {
         } else if (options.type === "recursive") {
             rawValues.push(Number(options.u0));
             for (let index = 1; index <= options.nmax; index++) {
-                rawValues.push(evaluate(rawValues[index - 1]));
+                // Undefined stays undefined: 1/u with u0=0 must not
+                // resurrect through 1/Infinity = 0.
+                rawValues.push(Number.isFinite(rawValues[index - 1])
+                    ? evaluate(rawValues[index - 1])
+                    : NaN);
             }
             terms = rawValues.map((value, index) => ({
                 n: index,
@@ -3860,8 +3891,19 @@ async function fetchAndPlot(options = null) {
         !Number.isFinite(xval) || !Number.isFinite(intMin) || !Number.isFinite(intMax)) {
         ++plotRequestId;
         ++hoverRequestId;
+        if (plotAbortController) plotAbortController.abort();
+        currentData = null;
+        gData = null;
+        plottedFunctionExpression = "";
+        plottedSecondFunctionExpression = "";
         setLoading(false);
         fResult.textContent = t("invalidValues");
+        derivativeResult.textContent = "—";
+        integralResult.textContent = "—";
+        updateConcavityResult(null, true);
+        updateTangentResult();
+        drawGraph();
+        scheduleVariationRender();
         return;
     }
 
@@ -3900,6 +3942,9 @@ async function fetchAndPlot(options = null) {
         setView(xmin, xmax);
     }
     const requestId = ++plotRequestId;
+    if (plotAbortController) plotAbortController.abort();
+    plotAbortController = new AbortController();
+    const plotSignal = plotAbortController.signal;
     if (!isAnimationFrame) setLoading(true);
     try {
         const requests = [
@@ -3912,7 +3957,10 @@ async function fetchAndPlot(options = null) {
                 intMax,
                 a: Number(parameterAInput.value),
                 b: Number(parameterBInput.value),
-                angleDegrees: angleMode === "deg"
+                angleDegrees: angleMode === "deg",
+                signal: plotSignal,
+                needDerivativePoints: showDerivativeInput.checked,
+                needSecondDerivativePoints: showConcavityInput.checked
             })
         ];
         if (gExpression) {
@@ -3925,11 +3973,25 @@ async function fetchAndPlot(options = null) {
                 intMax,
                 a: Number(parameterAInput.value),
                 b: Number(parameterBInput.value),
-                angleDegrees: angleMode === "deg"
+                angleDegrees: angleMode === "deg",
+                signal: plotSignal,
+                needDerivativePoints: showGDerivativeInput.checked,
+                needSecondDerivativePoints: false
             }));
         }
-        const results = await Promise.all(requests);
+        const settled = await Promise.allSettled(requests);
         if (requestId !== plotRequestId) return;
+        if (settled[0].status === "rejected") throw settled[0].reason;
+        const results = settled.map(entry =>
+            entry.status === "fulfilled" ? entry.value : null);
+        if (gExpression && settled[1] && settled[1].status === "rejected" &&
+            !isAnimationFrame) {
+            const gError = settled[1].reason;
+            setGraphActionStatus(t(
+                gError && gError.messageKey ? gError.messageKey :
+                gError && gError.invalidInput ? "invalidExpression" :
+                "serverError"), true);
+        }
 
         currentData = results[0];
         plottedFunctionExpression = functionExpression;
@@ -3937,8 +3999,22 @@ async function fetchAndPlot(options = null) {
         gData = gExpression && currentGExpression === gExpression ? results[1] : null;
         plottedSecondFunctionExpression = gData ? gExpression : "";
         if (isAnimationFrame) {
+            fResult.textContent =
+                `f(${formatXValue(currentData.xval)}) = ${formatNumber(currentData.yval)}`;
+            derivativeResult.textContent =
+                formatNumber(currentData.derivative);
+            integralResult.textContent = formatNumber(currentData.integral);
+            updateConcavityResult(currentData.secondDerivative);
+            updateTangentResult();
+            if (gData) {
+                gResult.textContent =
+                    `g(${formatXValue(gData.xval)}) = ${formatNumber(gData.yval, 3)}`;
+                gDerivativeResult.textContent =
+                    formatNumber(gData.derivative, 3);
+                gIntegralResult.textContent =
+                    formatNumber(gData.integral, 3);
+            }
             drawGraph();
-            scheduleVariationRender();
             return;
         }
         const hasCurrentGExpression = Boolean(currentGExpression);
@@ -3964,11 +4040,15 @@ async function fetchAndPlot(options = null) {
         integralResult.textContent = formatNumber(currentData.integral);
         updateConcavityResult(currentData.secondDerivative);
         updateTangentResult();
-        setGraphActionStatus("");
+        if (!gExpression || gData) setGraphActionStatus("");
         saveExpressionHistory([
             functionExpression,
             gData ? gExpression : ""
         ]);
+        graphLiveSummary.textContent =
+            `${fResult.textContent}. ` +
+            `${t("derivatives")} = ${derivativeResult.textContent}. ` +
+            `${t("integrals")} = ${integralResult.textContent}.`;
         drawGraph();
         scheduleVariationRender();
     } catch (error) {
@@ -3991,6 +4071,10 @@ async function fetchAndPlot(options = null) {
         derivativeResult.textContent = "—";
         integralResult.textContent = "—";
         updateConcavityResult(null, true);
+        currentData = null;
+        plottedFunctionExpression = "";
+        plottedSecondFunctionExpression = "";
+        updateTangentResult();
         gData = null;
         const hasGExpression = !gExpressionRow.hidden && Boolean(gExprInput.value.trim());
         gResultItem.classList.toggle("is-hidden", !hasGExpression);
@@ -4001,6 +4085,7 @@ async function fetchAndPlot(options = null) {
         gIntegralResult.textContent = hasGExpression ? "—" : "";
         updateDisplayModeUI();
         drawGraph();
+        scheduleVariationRender();
     } finally {
         if (!isAnimationFrame && requestId === plotRequestId) setLoading(false);
     }
@@ -4025,7 +4110,14 @@ function getTicks(min, max, targetTicks) {
     const step = niceStep(max - min, targetTicks);
     if (!Number.isFinite(step) || step <= 0) return { step: 0, ticks: [] };
     const ticks = [];
-    for (let value = Math.ceil(min / step) * step; value <= max + step * 1e-8; value += step) {
+    // Integer-index iteration with a hard cap: value += step can
+    // freeze forever when step is below float spacing at min
+    // (e.g. xmin=1e16, xmax=1e16+4, step=0.5).
+    const first = Math.ceil(min / step);
+    const count = Math.min(200, Math.floor((max - first * step) / step) + 1);
+    for (let i = 0; i < count; i++) {
+        const value = (first + i) * step;
+        if (value > max + step * 1e-8) break;
         ticks.push(Math.abs(value) < step * 1e-9 ? 0 : value);
     }
     return { step, ticks };
@@ -4040,7 +4132,11 @@ function getIntegerTicks(min, max, targetTicks) {
     const candidates = [1, 2, 5, 10].map(factor => factor * magnitude);
     const step = Math.max(1, candidates.find(candidate => candidate >= roughStep) || candidates[3]);
     const ticks = [];
-    for (let value = Math.ceil(min / step) * step; value <= max + step * 1e-8; value += step) {
+    const first = Math.ceil(min / step);
+    const count = Math.min(200, Math.floor((max - first * step) / step) + 1);
+    for (let i = 0; i < count; i++) {
+        const value = (first + i) * step;
+        if (value > max + step * 1e-8) break;
         ticks.push(Math.round(value));
     }
     return { step, ticks };
@@ -4295,7 +4391,8 @@ function areaBetweenFromSamples(functionPoints, secondPoints, minX, maxX) {
         !Number.isFinite(minX) || !Number.isFinite(maxX)) return null;
     const lo = Math.min(minX, maxX);
     const hi = Math.max(minX, maxX);
-    if (hi <= lo) return null;
+    if (hi === lo) return 0;
+    if (hi < lo) return null;
     const length = Math.min(functionPoints.length, secondPoints.length);
     const diffAt = index => {
         const f = functionPoints[index];
@@ -4307,10 +4404,19 @@ function areaBetweenFromSamples(functionPoints, secondPoints, minX, maxX) {
     };
     let area = 0;
     let covered = false;
+    let coveredFrom = null;
+    let coveredUpTo = lo;
     for (let i = 1; i < length; i++) {
         const a = diffAt(i - 1);
         const b = diffAt(i);
-        if (!a || !b || b.x <= lo || a.x >= hi) continue;
+        if (b && b.x <= lo) continue;
+        if (a && a.x >= hi) break;
+        if (!a || !b) {
+            // A gap (undefined/divergent segment) inside the
+            // interval: the true area is not the partial sum.
+            if (covered || (b && b.x > lo)) return null;
+            continue;
+        }
         const x0 = Math.max(a.x, lo);
         const x1 = Math.min(b.x, hi);
         if (x1 <= x0) continue;
@@ -4325,9 +4431,14 @@ function areaBetweenFromSamples(functionPoints, secondPoints, minX, maxX) {
             const total = Math.abs(d0) + Math.abs(d1);
             area += width * (d0 * d0 + d1 * d1) / (2 * total);
         }
+        if (!covered) coveredFrom = x0;
         covered = true;
+        coveredUpTo = Math.max(coveredUpTo, x1);
     }
-    return covered ? area : null;
+    // Bounds beyond the sampled range would also be a partial area.
+    const tolerance = 1e-9 * Math.max(1, Math.abs(lo), Math.abs(hi));
+    return covered && coveredFrom <= lo + tolerance &&
+        coveredUpTo >= hi - tolerance ? area : null;
 }
 
 // Plain-syntax tangent equation, e.g. "y=4*x-4", ready to typeset.
@@ -5146,6 +5257,8 @@ function getInflectionPoints(secondDerivativePoints, functionPoints) {
     const points = [];
     const length = Math.min(secondDerivativePoints.length, functionPoints.length);
     const tolerance = 1e-6;
+    const typicalSecond = getMedianMagnitude(secondDerivativePoints);
+    const typicalFunction = getMedianMagnitude(functionPoints);
     const addInterpolated = (index, ratio) => {
         const secondLeft = secondDerivativePoints[index - 1];
         const secondRight = secondDerivativePoints[index];
@@ -5167,7 +5280,22 @@ function getInflectionPoints(secondDerivativePoints, functionPoints) {
         const leftSign = Math.abs(left.y) <= tolerance ? 0 : Math.sign(left.y);
         const rightSign = Math.abs(right.y) <= tolerance ? 0 : Math.sign(right.y);
         if (leftSign * rightSign < 0) {
-            addInterpolated(i, -left.y / (right.y - left.y));
+            // Reject sign flips across a vertical asymptote (1/x):
+            // magnitudes jump by far more than the typical value.
+            const functionLeft = functionPoints[i - 1];
+            const functionRight = functionPoints[i];
+            const asymptote =
+                (typicalSecond > tolerance &&
+                 Math.abs(left.y) + Math.abs(right.y) > typicalSecond * 30) ||
+                (typicalFunction > 0 && functionLeft && functionRight &&
+                 Number.isFinite(functionLeft.y) &&
+                 Number.isFinite(functionRight.y) &&
+                 Math.abs(functionLeft.y) + Math.abs(functionRight.y) >
+                     typicalFunction * 30 &&
+                 Math.sign(functionLeft.y) !== Math.sign(functionRight.y));
+            if (!asymptote) {
+                addInterpolated(i, -left.y / (right.y - left.y));
+            }
         } else if (rightSign === 0 && i + 1 < length) {
             const next = secondDerivativePoints[i + 1];
             if (next && Number.isFinite(next.y) &&
@@ -5401,7 +5529,12 @@ function drawMinorGrid(min, max, majorStep, toPixel, horizontal, plotWidth, plot
     if (!Number.isFinite(minorStep) || minorStep <= 0) return;
     ctx.lineWidth = 0.75;
     ctx.beginPath();
-    for (let value = Math.ceil(min / minorStep) * minorStep; value < max; value += minorStep) {
+    const firstMinor = Math.ceil(min / minorStep);
+    const minorCount = Math.min(1000,
+        Math.floor((max - firstMinor * minorStep) / minorStep) + 1);
+    for (let minorIndex = 0; minorIndex < minorCount; minorIndex++) {
+        const value = (firstMinor + minorIndex) * minorStep;
+        if (value >= max) break;
         if (Math.abs(value / majorStep - Math.round(value / majorStep)) < 1e-7) continue;
         const pixel = toPixel(value);
         if (horizontal) {
@@ -5989,28 +6122,43 @@ function drawGraph() {
     if (hasConcavity) {
         values.push(...getValidYValues(currentData.secondDerivativePoints));
     }
-    const inflectionPoints = hasConcavity
-        ? getInflectionPoints(currentData.secondDerivativePoints, currentData.points)
-        : [];
     const integrationBounds = getIntegrationBounds();
-    const roots = hasKeyPoints
-        ? findRootsFromSamples(currentData.points)
-        : [];
-    const intercept = hasKeyPoints
-        ? getYIntercept(currentData.points)
-        : null;
-    const intersections = hasKeyPoints && hasGData
-        ? findIntersectionsFromSamples(currentData.points, gData.points)
-        : [];
-    const extrema = showExtremaInput.checked && hasCurrentData
-        ? findExtremaFromSamples(currentData.points)
-        : [];
-    const areaBetween = showAreaBetweenInput.checked &&
-        hasCurrentData && hasGData
-        ? areaBetweenFromSamples(
-            currentData.points, gData.points,
-            integrationBounds.min, integrationBounds.max)
-        : null;
+    // Cache sample analysis by data identity: pan/zoom/hover redraws
+    // reuse it instead of recomputing roots/extrema/medians per frame.
+    const analysisKey = [
+        hasCurrentData ? currentData : null,
+        hasGData ? gData : null,
+        showKeyPointsInput.checked, showExtremaInput.checked,
+        showAreaBetweenInput.checked, showConcavityInput.checked,
+        integrationBounds.min, integrationBounds.max
+    ];
+    if (!analysisCache ||
+        analysisKey.some((value, index) => value !== analysisCache.key[index])) {
+        analysisCache = {
+            key: analysisKey,
+            inflectionPoints: hasConcavity
+                ? getInflectionPoints(
+                    currentData.secondDerivativePoints, currentData.points)
+                : [],
+            roots: hasKeyPoints
+                ? findRootsFromSamples(currentData.points) : [],
+            intercept: hasKeyPoints
+                ? getYIntercept(currentData.points) : null,
+            intersections: hasKeyPoints && hasGData
+                ? findIntersectionsFromSamples(
+                    currentData.points, gData.points) : [],
+            extrema: showExtremaInput.checked && hasCurrentData
+                ? findExtremaFromSamples(currentData.points) : [],
+            areaBetween: showAreaBetweenInput.checked &&
+                hasCurrentData && hasGData
+                ? areaBetweenFromSamples(
+                    currentData.points, gData.points,
+                    integrationBounds.min, integrationBounds.max)
+                : null
+        };
+    }
+    const { inflectionPoints, roots, intercept, intersections,
+        extrema, areaBetween } = analysisCache;
     updateAnalysisSummary({
         roots: hasKeyPoints ? roots : null,
         extrema: showExtremaInput.checked && hasCurrentData ? extrema : null,
@@ -6344,6 +6492,16 @@ function buildShareUrl() {
     params.set("areaBetween", showAreaBetweenInput.checked ? "1" : "0");
     params.set("gDerivative", showGDerivativeInput.checked ? "1" : "0");
     params.set("display", displayMode);
+    params.set("intAuto", integrationAuto ? "1" : "0");
+    if (!integrationAuto) {
+        params.set("intMin", intMinInput.value);
+        params.set("intMax", intMaxInput.value);
+    }
+    for (const [name, state] of parameterStates) {
+        if (name !== "a" && name !== "b" && Number.isFinite(state.value)) {
+            params.set(`param_${name}`, String(state.value));
+        }
+    }
     url.search = params.toString();
     return url.toString();
 }
@@ -6370,7 +6528,14 @@ async function copyShareUrl() {
     }
 }
 
-function exportCsv() {
+async function exportCsv() {
+    const gExpressionNow = !gExpressionRow.hidden
+        ? gExprInput.value.trim() : "";
+    if (exprInput.value.trim() !== plottedFunctionExpression ||
+        gExpressionNow !== plottedSecondFunctionExpression) {
+        // Never export stale samples for an edited expression.
+        await fetchAndPlot();
+    }
     if (!currentData || !Array.isArray(currentData.points)) {
         setGraphActionStatus(t("exportMissingData"), true);
         return;
@@ -6744,22 +6909,28 @@ async function renderVariationTable() {
     // Real domain: the table no longer depends on the plotted
     // X min / X max or zoom, only on the function, its parameters
     // and the angle mode, so cache it across re-plots.
-    const cacheKey = [plottedFunctionExpression,
-        parameterAInput.value, parameterBInput.value,
-        angleMode, MathEngine.mode].join("|");
+    const expression = normalizeMathExpression(
+        substituteParameters(plottedFunctionExpression));
+    // Key on the substituted expression so every free parameter
+    // (a, b, and any slider like c) invalidates the cache.
+    const cacheKey = [expression, angleMode, MathEngine.mode].join("|");
     let model = cacheKey === variationModelCacheKey
         ? currentVariationModel : null;
     if (!model) {
-        const expression = normalizeMathExpression(
-            substituteParameters(plottedFunctionExpression));
         if (MathEngine.mode === "wasm") {
             const a = Number(parameterAInput.value);
             const b = Number(parameterBInput.value);
             const angleDegrees = angleMode === "deg";
-            model = buildRealDomainVariationModel(
-                x => MathEngine.evaluatePoint(
-                    expression, x, a, b, angleDegrees));
-        } else {
+            try {
+                model = buildRealDomainVariationModel(
+                    x => MathEngine.evaluatePoint(
+                        expression, x, a, b, angleDegrees));
+            } catch (error) {
+                MathEngine.disable(error);
+                model = null;
+            }
+        }
+        if (!model && MathEngine.mode !== "wasm") {
             variationStatus.textContent = t("variationLoading");
             try {
                 model = await fetchServerVariationModel(expression);
@@ -6885,11 +7056,20 @@ async function renderVariationTable() {
 function scheduleVariationRender() {
     if (!valuesDialog.open) return;
     clearTimeout(variationRenderTimer);
-    variationRenderTimer = setTimeout(renderVariationTable, 120);
+    variationRenderTimer = setTimeout(() => {
+        renderVariationTable().catch(error =>
+            console.error("Variation table render failed.", error));
+    }, 120);
 }
 
 async function exportVariationPng() {
-    if (!currentVariationModel) await renderVariationTable();
+    try {
+        if (!currentVariationModel) await renderVariationTable();
+    } catch (error) {
+        console.error("Variation table render failed.", error);
+        setGraphActionStatus(t("variationExportError"), true);
+        return;
+    }
     const model = currentVariationModel;
     if (!model) return;
     try {
@@ -7028,7 +7208,8 @@ async function exportVariationPng() {
             const url = URL.createObjectURL(blob);
             const link = document.createElement("a");
             link.href = url;
-            link.download = "tableau-de-variation.png";
+            link.download = currentLanguage === "en"
+                ? "variation-table.png" : "tableau-de-variation.png";
             document.body.appendChild(link);
             link.click();
             link.remove();
@@ -7226,12 +7407,15 @@ function requestHover(point) {
     const modeAtRequest = displayMode;
     hoverTimer = setTimeout(async () => {
         try {
+            if (hoverAbortController) hoverAbortController.abort();
+            hoverAbortController = new AbortController();
             const fetchValue = expression =>
-                MathEngine.value(expression, x, view.xmin, view.xmax);
+                MathEngine.value(expression, x, view.xmin, view.xmax,
+                    hoverAbortController.signal);
             const requests = [];
             const requestTypes = [];
-            const fExpression = exprInput.value.trim();
-            const gExpression = !gExpressionRow.hidden ? gExprInput.value.trim() : "";
+            const fExpression = plottedFunctionExpression;
+            const gExpression = plottedSecondFunctionExpression;
             if (modeAtRequest !== "g" && fExpression) {
                 requests.push(fetchValue(fExpression));
                 requestTypes.push("f");
@@ -7480,7 +7664,6 @@ function insertAtExpressionSelection(text, caretOffset = text.length,
     focusExpression(input);
     const caret = start + caretOffset;
     input.setSelectionRange(caret, caret);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
     rememberExpressionSelection(input);
 }
 
@@ -7516,7 +7699,6 @@ function backspaceExpression() {
     const plan = keypadBackspacePlan(input.value, start, end);
     if (plan) {
         input.setRangeText(plan.value, 0, input.value.length, "start");
-        input.dispatchEvent(new Event("input", { bubbles: true }));
         focusExpression(input);
         input.setSelectionRange(plan.caret, plan.caret);
     } else {
@@ -7686,7 +7868,10 @@ canvas.addEventListener("wheel", event => {
     if (!Number.isFinite(ratio)) return;
     const oldRange = view.xmax - view.xmin;
     const anchorX = view.xmin + ratio * oldRange;
-    const factor = event.deltaY < 0 ? 0.8 : 1.25;
+    if (!event.deltaY) return;
+    const delta = event.deltaMode === 1 ? event.deltaY * 33
+        : event.deltaMode === 2 ? event.deltaY * 400 : event.deltaY;
+    const factor = Math.exp(Math.max(-0.7, Math.min(0.7, delta * 0.0016)));
     const newRange = Math.max(1e-6, Math.min(1e6, oldRange * factor));
     setView(anchorX - ratio * newRange, anchorX + (1 - ratio) * newRange);
     drawGraph();
@@ -7725,9 +7910,11 @@ canvas.addEventListener("pointermove", event => {
 function finishDrag(event) {
     if (event && event.pointerType === "touch") return;
     if (!drag) return;
+    const moved = event &&
+        Math.abs(canvasPoint(event).x - drag.startX) > 3;
     drag = null;
     canvas.style.cursor = "crosshair";
-    fetchAndPlot();
+    if (moved) fetchAndPlot();
 }
 
 canvas.addEventListener("pointerup", finishDrag);
@@ -7769,7 +7956,12 @@ document.addEventListener("fullscreenchange", () => {
     syncFullscreenUI();
 });
 shareButton.addEventListener("click", copyShareUrl);
-exportCsvButton.addEventListener("click", exportCsv);
+exportCsvButton.addEventListener("click", () => {
+    exportCsv().catch(error => {
+        console.error("Unable to export CSV data.", error);
+        setGraphActionStatus(t("exportError"), true);
+    });
+});
 valuesTableButton.addEventListener("click", () => {
     valuesDialog.showModal();
     showVariationTable();
@@ -7819,6 +8011,25 @@ clearHistoryButton.addEventListener("click", () => {
     renderExpressionHistory();
 });
 zoomInButton.addEventListener("click", () => zoomByFactor(0.75));
+canvas.addEventListener("keydown", event => {
+    const range = view.xmax - view.xmin;
+    if (!Number.isFinite(range) || range <= 0) return;
+    const step = range * 0.1;
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        const shift = event.key === "ArrowLeft" ? -step : step;
+        setView(view.xmin + shift, view.xmax + shift);
+        drawGraph();
+        clearTimeout(zoomTimer);
+        zoomTimer = setTimeout(fetchAndPlot, 120);
+        event.preventDefault();
+    } else if (event.key === "+" || event.key === "=") {
+        zoomByFactor(0.75);
+        event.preventDefault();
+    } else if (event.key === "-" || event.key === "_") {
+        zoomByFactor(1.3333333333333333);
+        event.preventDefault();
+    }
+});
 zoomOutButton.addEventListener("click", () => zoomByFactor(1.33));
 addGButton.addEventListener("click", () => {
     gExpressionRow.style.removeProperty("display");
@@ -7878,7 +8089,15 @@ guideDialog.addEventListener("close", () => {
     .forEach(input => {
         input.addEventListener("change", () => {
             updateAnalysisActiveCount();
-            drawGraph();
+            const needsData =
+                (input === showDerivativeInput && input.checked &&
+                 currentData && !currentData.derivativePoints.length) ||
+                (input === showGDerivativeInput && input.checked &&
+                 gData && !gData.derivativePoints.length) ||
+                (input === showConcavityInput && input.checked &&
+                 currentData && !currentData.secondDerivativePoints.length);
+            if (needsData) fetchAndPlot();
+            else drawGraph();
         });
     });
 showTangentInput.addEventListener("change", () => {
@@ -7892,7 +8111,10 @@ workspaceModeButtons.forEach(button => {
 sequenceTypeButtons.forEach(button => {
     button.addEventListener("click", () => {
         setSequenceType(button.dataset.sequenceType);
-        if (workspaceMode === "sequence") fetchSequenceAndPlot(true);
+        // Fit only the first time; edits keep the user's zoom.
+        if (workspaceMode === "sequence") {
+            fetchSequenceAndPlot(!sequenceData);
+        }
     });
 });
 sequencePlotButton.addEventListener("click", () => {
@@ -7974,7 +8196,6 @@ mathKeyboard.querySelectorAll("button").forEach(button => {
         } else if (action === "clear") {
             const input = activeInput;
             input.setRangeText("", 0, input.value.length, "start");
-            input.dispatchEvent(new Event("input", { bubbles: true }));
             focusExpression(input);
             input.setSelectionRange(0, 0);
             rememberExpressionSelection(input);

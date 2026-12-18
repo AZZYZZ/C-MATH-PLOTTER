@@ -19,6 +19,7 @@ const keypad = source.slice(
 const normalize = source.slice(
     source.indexOf("function convertNestedNotation"),
     source.indexOf("// MATH TYPESET START"));
+assert.ok(editor.length > 1000 && keypad.length > 100 && normalize.length > 100, "extraction markers missing in script.js");
 const sandbox = { console };
 vm.createContext(sandbox);
 vm.runInContext(editor, sandbox);
@@ -179,4 +180,26 @@ test("keypad HTML has every required key, grouped", () => {
     ]) {
         assert.ok(html.includes(marker), `missing key ${marker}`);
     }
+});
+
+test("normalizer: bare function arguments, decimal comma, log2", () => {
+    // sin x must not become sin*x (which the C parser reads as NaN).
+    assert.equal(normalizeMathExpression("sin x"), "sin x");
+    assert.equal(normalizeMathExpression("sqrt 2"), "sqrt 2");
+    assert.equal(normalizeMathExpression("ln x"), "ln x");
+    assert.equal(normalizeMathExpression("2 sin x").replace(/\s+/g, ""), "2*sinx");
+    // pi is a constant: implicit multiplication stays.
+    assert.equal(normalizeMathExpression("pi x").replace(/\s+/g, ""), "pi*x");
+    // French decimal comma.
+    assert.equal(normalizeMathExpression("1,5x"), "1.5*x");
+    assert.equal(normalizeMathExpression("0,25*x"), "0.25*x");
+    // log base 2 spellings.
+    assert.equal(normalizeMathExpression("log2(x)"), "log2(x)");
+    assert.equal(normalizeMathExpression("log_2(x)"), "log2(x)");
+    assert.equal(normalizeMathExpression("2log2(x)"), "2*log2(x)");
+    // Typed without space/parentheses.
+    assert.equal(normalizeMathExpression("sinx"), "sin(x)");
+    assert.equal(normalizeMathExpression("lnx"), "ln(x)");
+    // Sequence notation u_n is the term variable.
+    assert.equal(normalizeMathExpression("u_n+1"), "u+1");
 });

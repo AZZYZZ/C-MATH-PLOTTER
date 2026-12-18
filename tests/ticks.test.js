@@ -10,10 +10,11 @@ const source = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
 const section = source.slice(
     source.indexOf("// TICKS START"),
     source.indexOf("// TICKS END"));
+assert.ok(section.length > 100, "extraction markers missing in script.js");
 const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(section, sandbox);
-const { getTicksForPixels, getIntegerTicksForPixels, minorDivisions,
+const { getTicks, getTicksForPixels, getIntegerTicksForPixels, minorDivisions,
     clampLabelBox, stripFadeState, rectsOverlap,
     chooseLabelSpot } = sandbox;
 
@@ -147,4 +148,11 @@ test("root callout never covers the right-edge 10 tick label", () => {
     // No free candidate -> null (callout skipped, chips still list it)
     assert.equal(chooseLabelSpot([{ x: 0, y: 0 }], 50, 16,
         [{ x: 0, y: 0, w: 50, h: 16 }]), null);
+});
+
+test("huge magnitude narrow range does not freeze tick loop", () => {
+    const { ticks } = getTicks(1e16, 10000000000000004, 8);
+    assert.ok(ticks.length <= 200);
+    const integer = getIntegerTicksForPixels(1e16, 10000000000000004, 800, 72);
+    assert.ok(integer.ticks.length <= 200);
 });

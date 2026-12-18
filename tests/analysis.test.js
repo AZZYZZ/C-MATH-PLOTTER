@@ -13,6 +13,7 @@ const section = source.slice(
 const formatSection = source.slice(
     source.indexOf("function formatNumber"),
     source.indexOf("function formatXValue"));
+assert.ok(section.length > 1000 && formatSection.length > 100, "extraction markers missing in script.js");
 const sandbox = { t: () => "undefined" };
 vm.createContext(sandbox);
 vm.runInContext(formatSection, sandbox);
@@ -47,7 +48,7 @@ test("1/x has no false root across the asymptote", () => {
 
 test("sin(x) extrema near pi/2 + k*pi with alternating kinds", () => {
     const extrema = findExtremaFromSamples(sample(Math.sin, -10, 10));
-    assert.ok(extrema.length >= 6, extrema.length);
+    assert.equal(extrema.length, 6);
     for (const e of extrema) {
         assert.ok(Math.abs(Math.abs(e.y) - 1) < 0.01, e);
         assert.equal(e.kind, e.y > 0 ? "max" : "min");
@@ -157,4 +158,49 @@ test("analysisLabelCap declutters dense callouts", () => {
     assert.equal(cap(13, 390), 6);   // mobile
     assert.equal(cap(3, 900), 3);    // x^2-4 unchanged
     assert.equal(cap(0, 900), 0);
+});
+
+test("area between returns null across gaps, 0 on equal bounds", () => {
+    // sqrt(x) undefined on [-1,0): partial area must not be reported.
+    assert.equal(areaBetweenFromSamples(
+        sample(x => Math.sqrt(x), -1, 1), sample(() => 0, -1, 1), -1, 1), null);
+    // Pole inside the interval.
+    assert.equal(areaBetweenFromSamples(
+        sample(x => 1 / x, -1, 1), sample(() => 0, -1, 1), -1, 1), null);
+    // Bounds beyond the sampled range.
+    assert.equal(areaBetweenFromSamples(
+        sample(x => x, -1, 1), sample(() => 0, -1, 1), -2, 1), null);
+    assert.equal(areaBetweenFromSamples(
+        sample(x => x, -1, 1), sample(() => 0, -1, 1), -1, 2), null);
+    // Equal bounds: zero area, not null.
+    assert.equal(areaBetweenFromSamples(
+        sample(x => x, -1, 1), sample(() => 0, -1, 1), 0.5, 0.5), 0);
+});
+
+test("1/x asymptote rejection with samples straddling the pole", () => {
+    // n=500: no sample lands exactly on x=0, so the sign flip across
+    // the pole must be rejected by magnitude, not by a null sample.
+    const roots = findRootsFromSamples(sample(x => 1 / x, -10, 10, 500));
+    assert.equal(roots.length, 0);
+});
+
+test("no false inflection point across the 1/x asymptote", () => {
+    const start = source.indexOf("function getMedianMagnitude");
+    const end = source.indexOf("function getZeroCrossings");
+    assert.ok(start >= 0 && end > start, "inflection extraction markers");
+    const extra = {};
+    vm.createContext(extra);
+    vm.runInContext(source.slice(start, end), extra);
+    const points = [];
+    const second = [];
+    for (let i = 0; i <= 500; i++) {
+        const x = -10.03 + i * (20.02 / 500);
+        points.push({ x, y: 1 / x });
+        second.push({ x, y: 2 / (x * x * x) });
+    }
+    assert.equal(extra.getInflectionPoints(second, points).length, 0);
+    // x^3 keeps its genuine inflection at 0.
+    const cube = points.map(p => ({ x: p.x, y: p.x ** 3 }));
+    const cubeSecond = points.map(p => ({ x: p.x, y: 6 * p.x }));
+    assert.ok(extra.getInflectionPoints(cubeSecond, cube).length >= 1);
 });

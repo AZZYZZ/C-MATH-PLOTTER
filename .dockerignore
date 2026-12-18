@@ -1,0 +1,17 @@
+# Keep the build context minimal: the Dockerfile only copies
+# programme.c and the static frontend assets.
+.git
+.github
+.vscode
+tests
+*.exe
+*.o
+*.obj
+server
+programme
+wasm_engine.js
+wasm_engine.wasm
+c-math-plotter-data.csv
+README.md
+LICENSE
+_headers

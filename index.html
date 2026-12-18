@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
-    <link rel="stylesheet" href="style.css?v=81">
+    <link rel="stylesheet" href="style.css?v=82">
     <noscript><style>html:not(.i18n-ready) body{visibility:visible;animation:none}</style></noscript>
     <script type="application/ld+json">
     {
@@ -186,10 +186,10 @@
                     <section class="guide-section guide-manual-section">
                         <h3 data-i18n="guideSection2">2. Syntaxe mathématique complète & règles d'écriture</h3>
                         <p>
-                            Écrivez les expressions en notation habituelle, avec des nombres décimaux
-                            utilisant le point (par exemple <code>0.5</code>). Les noms de fonctions
-                            s'écrivent en minuscules et doivent être suivis de leur argument, de
-                            préférence entre parenthèses.
+                            Écrivez les expressions en notation habituelle. Les décimales acceptent le
+                            point ou la virgule (<code>0.5</code> ou <code>0,5</code>). Les noms de
+                            fonctions ne sont pas sensibles à la casse et doivent être suivis de
+                            leur argument, de préférence entre parenthèses.
                         </p>
                         <div class="guide-manual-columns">
                             <div>
@@ -226,7 +226,7 @@
                                     <li><code>sqrt(x)</code> : racine carrée réelle, définie pour <code>x >= 0</code>.</li>
                                     <li><code>abs(x)</code> : valeur absolue, définie pour tout réel.</li>
                                     <li><code>ln(x)</code> : logarithme naturel, défini pour <code>x > 0</code>.</li>
-                                    <li><code>log(x)</code> : logarithme en base 10, défini pour <code>x > 0</code>.</li>
+                                    <li><code>log(x)</code> : logarithme en base 10, défini pour <code>x > 0</code>. <code>log2(x)</code> (ou <code>log_2(x)</code>) : logarithme en base 2.</li>
                                     <li><code>exp(x)</code> : exponentielle <code>e^x</code>; des valeurs extrêmes peuvent dépasser la plage numérique.</li>
                                 </ul>
                                 <h4>Variables et constantes</h4>
@@ -420,9 +420,9 @@
                         <ul class="guide-manual-list">
                             <li>
                                 <strong>Expression refusée ou courbe absente :</strong> vérifiez les
-                                parenthèses, les opérateurs et l'orthographe en minuscules des
-                                fonctions. Utilisez le point dans les décimales :
-                                <code>0.25*x</code>, pas <code>0,25*x</code>.
+                                parenthèses, les opérateurs et l'orthographe des fonctions.
+                                Les décimales acceptent le point ou la virgule :
+                                <code>0.25*x</code> ou <code>0,25*x</code>.
                             </li>
                             <li>
                                 <strong>Valeurs manquantes près d'une singularité :</strong>
@@ -488,7 +488,7 @@
                     <button class="secondary-btn values-generate-button" id="valuesGenerateButton"
                             type="button" data-i18n="generate">Générer</button>
                 </div>
-                <div class="values-table-wrapper">
+                <div class="values-table-wrap">
                     <table class="values-table" id="valuesTable">
                         <thead id="valuesTableHead"></thead>
                         <tbody id="valuesTableBody"></tbody>
@@ -635,17 +635,15 @@
                 <div class="function-mode-content" id="functionModeContent">
                     <section class="expression-section" aria-label="Expression mathématique"
                              data-i18n-aria-label="expressionAria">
-                        <label class="field-label" for="expr"><span data-i18n="expression">Expression</span> <span>f(x)</span></label>
+                        <span class="field-label" id="exprLabel"><span data-i18n="expression">Expression</span> <span>f(x)</span></span>
                         <div class="expression-input-row">
                             <div class="expression-input">
                                 <span class="expression-prefix">f(x) =</span>
                                 <div id="expr" class="math-editor" contenteditable="true"
                                      role="textbox" aria-multiline="false"
-                                     aria-label="Expression mathématique"
-                                     data-i18n-aria-label="expressionAria"
-                                     placeholder="ex: sin(x) · x"
+                                     aria-labelledby="exprLabel"
+                                     data-placeholder="ex: sin(x) · x"
                                      data-i18n-placeholder="expressionPlaceholder"
-                                     autocomplete="off" autocapitalize="off"
                                      spellcheck="false" enterkeyhint="go"></div>
                             </div>
                             <button class="keypad-toggle" id="keypadToggle" type="button"
@@ -671,9 +669,8 @@
                                      role="textbox" aria-multiline="false"
                                      aria-label="Expression g(x)"
                                      data-i18n-aria-label="gExpressionAria"
-                                     placeholder="ex: cos(x) + 1"
+                                     data-placeholder="ex: cos(x) + 1"
                                      data-i18n-placeholder="gExpressionPlaceholder"
-                                     autocomplete="off" autocapitalize="off"
                                      spellcheck="false" enterkeyhint="go"></div>
                                 <button class="remove-function-button" id="removeGButton"
                                         type="button" aria-label="Retirer g(x)"
@@ -862,18 +859,16 @@
 
                 <section class="sequence-mode-content" id="sequenceModeContent"
                          aria-label="Calcul de suites" data-i18n-aria-label="sequenceCalculation" hidden>
-                    <label class="field-label" for="sequenceExpr"
-                           data-i18n="sequenceExpression">Expression de la suite</label>
+                    <span class="field-label" id="sequenceExprLabel"
+                          data-i18n="sequenceExpression">Expression de la suite</span>
                     <div class="expression-input-row sequence-expression-row">
                         <div class="expression-input sequence-expression">
                             <span class="expression-prefix" id="sequenceExpressionPrefix">uₙ =</span>
                             <div id="sequenceExpr" class="math-editor" contenteditable="true"
                                  role="textbox" aria-multiline="false"
-                                 aria-label="Expression de la suite"
-                                 data-i18n-aria-label="sequenceExpression"
-                                 placeholder="ex: 1 ÷ n"
+                                 aria-labelledby="sequenceExprLabel"
+                                 data-placeholder="ex: 1 ÷ n"
                                  data-i18n-placeholder="sequenceExpressionPlaceholder"
-                                 autocomplete="off" autocapitalize="off"
                                  spellcheck="false" enterkeyhint="go"></div>
                         </div>
                         <button class="keypad-toggle" id="sequenceKeypadToggle" type="button"
@@ -936,7 +931,7 @@
                         </div>
                         <div class="sequence-table-wrap">
                             <table class="sequence-table">
-                                <thead><tr><th>n</th><th>uₙ</th></tr></thead>
+                                <thead><tr><th scope="col">n</th><th scope="col">uₙ</th></tr></thead>
                                 <tbody id="sequenceTermsBody"></tbody>
                             </table>
                         </div>
@@ -1050,6 +1045,8 @@
                      data-i18n-aria-label="functionGraph">
                 <p class="graph-action-status" id="graphActionStatus"
                    role="status" aria-live="polite"></p>
+                <p class="sr-only" id="graphLiveSummary"
+                   role="status" aria-live="polite"></p>
 
                 <div class="graph-heading graph-toolbar" id="mobileGraphToolbar">
                 </div>
@@ -1114,7 +1111,8 @@
                 </div>
 
                 <div class="canvas-wrapper graph-canvas-wrap" id="graphCanvas">
-                    <canvas id="graph" width="900" height="480"
+                    <canvas id="graph" width="900" height="480" role="img"
+                            tabindex="0"
                             aria-label="Graphe interactif de la fonction"
                             data-i18n-aria-label="interactiveGraph"></canvas>
                     <div class="canvas-domain-banner" id="domainBanner" aria-hidden="true">X: [-10, 10]</div>
@@ -1127,7 +1125,7 @@
                                 data-i18n-aria-label="zoomOut" title="Zoom arrière"
                                 data-i18n-title="zoomOut">−</button>
                     </div>
-                    <div class="graph-tooltip" id="graphTooltip" role="status" aria-live="polite"></div>
+                    <div class="graph-tooltip" id="graphTooltip" aria-hidden="true"></div>
                     <div class="canvas-loading" id="canvasLoading" aria-live="polite">
                         <span class="loading-spinner" aria-hidden="true"></span>
                         <span data-i18n="computingGraph">Calcul du graphe...</span>
@@ -1159,7 +1157,7 @@
         <footer class="app-footer" aria-label="Pied de page de C-Math Plotter"
                 data-i18n-aria-label="footerAria">
             <div class="footer-grid">
-                <h2 class="sr-only">Informations sur C-Math Plotter</h2>
+                <h2 class="sr-only" data-i18n="footerInfo">Informations sur C-Math Plotter</h2>
                 <div class="footer-col footer-brand-col">
                     <a class="footer-brand" href="./" aria-label="C-Math Plotter">
                         <img class="footer-brand-icon" src="favicon.png?v=7" alt="" width="28" height="28" loading="lazy" decoding="async">
@@ -1202,7 +1200,7 @@
                     <h3 class="footer-col-title" data-i18n="contact">Contact</h3>
                     <ul class="footer-link-list">
                         <li><a class="footer-link" href="mailto:c.math.plotter@gmail.com">c.math.plotter@<wbr>gmail.com</a></li>
-                        <li><a class="footer-link" href="https://github.com" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+                        <li><a class="footer-link" href="https://github.com/AZZYZZ/C-MATH-PLOTTER" target="_blank" rel="noopener noreferrer">GitHub</a></li>
                         <li><button class="footer-link-btn" id="footerTermsBtn" type="button" aria-haspopup="dialog" aria-controls="termsDialog" data-i18n="terms">Conditions d'utilisation</button></li>
                         <li><span class="footer-text-item"><span data-i18n="version">Version</span> <span class="footer-badge">v2.2.0</span></span></li>
                     </ul>
@@ -1250,6 +1248,6 @@
        
     </div>
     <script src="wasm_loader.js?v=1" defer></script>
-    <script src="script.js?v=69" defer></script>
+    <script src="script.js?v=70" defer></script>
 </body>
 </html>

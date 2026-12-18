@@ -71,7 +71,6 @@ typedef int socket_t;
 #define RATE_LIMIT_BURST_TOKENS 240.0
 #define RATE_LIMIT_REFILL_PER_SECOND 80.0
 #define RATE_LIMIT_MAX_CONCURRENT_API 6
-#define RATE_LIMIT_ENTRY_TTL_SECONDS 600.0
 #define PI_VAL 3.14159265358979323846
 #define E_VAL  2.71828182845904523536
 #define SECURITY_HEADERS \
@@ -103,7 +102,7 @@ typedef enum {
     OP_CONST, OP_X, OP_A, OP_B,
     OP_ADD, OP_SUB, OP_MUL, OP_DIV, OP_POW, OP_POW_SWAP, OP_NEG,
     OP_SIN, OP_COS, OP_TAN, OP_ASIN, OP_ACOS, OP_ATAN,
-    OP_SQRT, OP_ABS, OP_EXP, OP_LOG10, OP_LN,
+    OP_SQRT, OP_ABS, OP_EXP, OP_LOG10, OP_LN, OP_LOG2,
     OP_DROP
 } RpnOp;
 
@@ -177,6 +176,7 @@ int starts_primary(const char **p) {
            starts_with_ci(*p, "sqrt") ||
            starts_with_ci(*p, "abs") || starts_with_ci(*p, "exp") ||
            starts_with_ci(*p, "log") || starts_with_ci(*p, "ln") ||
+           starts_with_ci(*p, "log2") ||
            starts_with_ci(*p, "pi");
 }
 
@@ -209,8 +209,11 @@ static void compile_function(const char **p, CompileContext *context, RpnOp op) 
         emit(context, OP_CONST, NAN);
         return;
     }
-    /* Argument is a primary only: sin 2x is sin(2)*x, sin x+1 is sin(x)+1. */
-    compile_primary(p, context);
+    /* Argument is a primary only: sin 2x is sin(2)*x, sin x+1 is
+       sin(x)+1. A leading sign is allowed: sin -x is sin(-x). */
+    skip_spaces(p);
+    if (**p == '-' || **p == '+') compile_unary(p, context);
+    else compile_primary(p, context);
     leave_parse_depth(context);
     emit(context, op, 0.0);
     if (has_power) emit(context, OP_POW_SWAP, 0.0);
@@ -262,6 +265,7 @@ void compile_primary(const char **p, CompileContext *context) {
     if (starts_with_ci(*p, "sqrt")) { *p += 4; compile_function(p, context, OP_SQRT); return; }
     if (starts_with_ci(*p, "abs"))  { *p += 3; compile_function(p, context, OP_ABS); return; }
     if (starts_with_ci(*p, "exp"))  { *p += 3; compile_function(p, context, OP_EXP); return; }
+    if (starts_with_ci(*p, "log2")) { *p += 4; compile_function(p, context, OP_LOG2); return; }
     if (starts_with_ci(*p, "log"))  { *p += 3; compile_function(p, context, OP_LOG10); return; }
     if (starts_with_ci(*p, "ln"))   { *p += 2; compile_function(p, context, OP_LN); return; }
     if (starts_with_ci(*p, "pi"))   { *p += 2; emit(context, OP_CONST, PI_VAL); return; }
@@ -276,6 +280,14 @@ void compile_primary(const char **p, CompileContext *context) {
     // l'hexadécimal, ex. 0x10 = 16, ce qui n'est pas la syntaxe annoncée)
     if ((*p)[0] == '0' && ((*p)[1] == 'x' || (*p)[1] == 'X')) {
         *p += 2;
+        emit(context, OP_CONST, NAN);
+        return;
+    }
+    if (!isdigit((unsigned char)**p) &&
+        !(**p == '.' && isdigit((unsigned char)(*p)[1]))) {
+        /* Not a number start: strtod would otherwise accept the
+           literals "inf"/"infinity"/"nan", which are not part of
+           the documented syntax. */
         emit(context, OP_CONST, NAN);
         return;
     }
@@ -363,6 +375,22 @@ static double eval_compiled(const CompiledExpr *prog, double x, double a, double
     int sp = 0;
     for (int i = 0; i < prog->count; i++) {
         if (sp >= MAX_RPN_STACK) return NAN;
+        /* Defensive: the grammar always emits operands before their
+           operator, but never trust that with stack indexing. */
+        switch ((RpnOp)prog->ops[i]) {
+            case OP_ADD: case OP_SUB: case OP_MUL: case OP_DIV:
+            case OP_POW: case OP_POW_SWAP:
+                if (sp < 2) return NAN;
+                break;
+            case OP_NEG: case OP_SIN: case OP_COS: case OP_TAN:
+            case OP_ASIN: case OP_ACOS: case OP_ATAN: case OP_SQRT:
+            case OP_ABS: case OP_EXP: case OP_LOG10: case OP_LN: case OP_LOG2:
+            case OP_DROP:
+                if (sp < 1) return NAN;
+                break;
+            default:
+                break;
+        }
         switch ((RpnOp)prog->ops[i]) {
             case OP_CONST: stack[sp++] = prog->values[i]; break;
             case OP_X: stack[sp++] = x; break;
@@ -416,6 +444,7 @@ static double eval_compiled(const CompiledExpr *prog, double x, double a, double
             case OP_EXP: stack[sp - 1] = exp(stack[sp - 1]); break;
             case OP_LOG10: stack[sp - 1] = log10(stack[sp - 1]); break;
             case OP_LN: stack[sp - 1] = log(stack[sp - 1]); break;
+            case OP_LOG2: stack[sp - 1] = log2(stack[sp - 1]); break;
             case OP_DROP: sp--; break;
         }
     }
@@ -423,15 +452,62 @@ static double eval_compiled(const CompiledExpr *prog, double x, double a, double
 }
 
 double eval_function(const char *expr, double x, double a, double b, int angle_degrees) {
+#ifdef __EMSCRIPTEN__
+    /* WASM is single-threaded and the JS layer evaluates one point at
+       a time (derivatives, integral, variation probes: thousands of
+       calls per plot). Cache the last compiled program so repeated
+       point evaluation does not re-parse the expression every call.
+       The native server must NOT use this cache: its worker threads
+       would race on the shared state, and it already compiles once
+       per request via CompiledExpr directly. */
+    static CompiledExpr cached_prog;
+    static char cached_expr[MAX_EXPRESSION_LENGTH + 1];
+    static int cached_angle = -1;
+    if (cached_angle != angle_degrees ||
+        strcmp(cached_expr, expr) != 0) {
+        compile_expression(expr, angle_degrees, &cached_prog);
+        snprintf(cached_expr, sizeof(cached_expr), "%s", expr);
+        cached_angle = angle_degrees;
+    }
+    return eval_compiled(&cached_prog, x, a, b);
+#else
     CompiledExpr prog;
     compile_expression(expr, angle_degrees, &prog);
     return eval_compiled(&prog, x, a, b);
+#endif
+}
+
+/* True at a cusp/kink like abs(x) at 0, where the central difference
+   reports a bogus 0. One-sided slopes keep opposite signs and do not
+   shrink when h is refined, unlike a smooth extremum (x^2 at 0),
+   whose one-sided slopes shrink proportionally to h. */
+static int is_kink_compiled(const CompiledExpr *prog, double x, double a, double b,
+                            double fx) {
+    double h = 1e-5 * fmax(1.0, fabs(x));
+    double left = (fx - eval_compiled(prog, x - h, a, b)) / h;
+    double right = (eval_compiled(prog, x + h, a, b) - fx) / h;
+    if (!isfinite(left) || !isfinite(right)) return 0;
+    if ((left < 0.0 && right > 0.0) || (left > 0.0 && right < 0.0)) {
+        double h2 = h / 10.0;
+        double left2 = (fx - eval_compiled(prog, x - h2, a, b)) / h2;
+        double right2 = (eval_compiled(prog, x + h2, a, b) - fx) / h2;
+        if (isfinite(left2) && isfinite(right2) &&
+            ((left2 < 0.0 && right2 > 0.0) || (left2 > 0.0 && right2 < 0.0)) &&
+            fmin(fabs(left2), fabs(right2)) >
+                0.5 * fmin(fabs(left), fabs(right)) &&
+            fmin(fabs(left2), fabs(right2)) > 1e-6) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 static double derivative_compiled(const CompiledExpr *prog, double x, double a, double b) {
     /* Undefined where f itself is undefined (e.g. 1/x at 0): the central
        difference alone would report a huge bogus slope across the pole. */
-    if (!isfinite(eval_compiled(prog, x, a, b))) return NAN;
+    double fx = eval_compiled(prog, x, a, b);
+    if (!isfinite(fx)) return NAN;
+    if (is_kink_compiled(prog, x, a, b, fx)) return NAN;
     double h = 1e-5 * fmax(1.0, fabs(x));
     return (eval_compiled(prog, x + h, a, b) -
             eval_compiled(prog, x - h, a, b)) / (2.0 * h);
@@ -445,6 +521,9 @@ double derivative_function(const char *expr, double x, double a, double b, int a
 
 static double second_derivative_compiled(const CompiledExpr *prog, double x,
                                          double a, double b) {
+    double fx = eval_compiled(prog, x, a, b);
+    if (!isfinite(fx)) return NAN;
+    if (is_kink_compiled(prog, x, a, b, fx)) return NAN;
     double h = 1e-4 * fmax(1.0, fabs(x));
     return (eval_compiled(prog, x + h, a, b) -
             2.0 * eval_compiled(prog, x, a, b) +
@@ -462,19 +541,42 @@ double second_derivative_function(const char *expr, double x) {
     return second_derivative_with_context(expr, x, 1.0, 1.0, 0);
 }
 
+static int compare_doubles(const void *left, const void *right) {
+    double a = *(const double *)left;
+    double b = *(const double *)right;
+    return (a > b) - (a < b);
+}
+
 static double integrate_compiled(const CompiledExpr *prog, double xmin, double xmax,
                                  double a, double b) {
     const int steps = 1000;
     if (xmin == xmax) return 0.0;
     double dx = (xmax - xmin) / steps;
     if (!isfinite(dx) || dx == 0.0) return NAN;
-    double sum = eval_compiled(prog, xmin, a, b) + eval_compiled(prog, xmax, a, b);
-
-    if (!isfinite(sum)) return NAN;
+    double ys[1001];
+    double magnitudes[1001];
+    for (int i = 0; i <= steps; i++) {
+        ys[i] = eval_compiled(prog, xmin + i * dx, a, b);
+        if (!isfinite(ys[i])) return NAN;
+        magnitudes[i] = fabs(ys[i]);
+    }
+    /* Median magnitude via qsort of 1001 doubles. */
+    qsort(magnitudes, (size_t)(steps + 1), sizeof(double),
+          compare_doubles);
+    double median_abs = magnitudes[steps / 2];
+    double sum = ys[0] + ys[steps];
     for (int i = 1; i < steps; i++) {
-        double y = eval_compiled(prog, xmin + i * dx, a, b);
-        if (!isfinite(y)) return NAN;
-        sum += (i % 2 ? 4.0 : 2.0) * y;
+        /* Interior pole between samples (e.g. 1/(x-0.000123) on
+           [-1,1]): a sign flip with both magnitudes huge compared
+           to the median is an asymptote, not a root, and the
+           Simpson sum would be a finite bogus number. */
+        if (((ys[i - 1] < 0.0 && ys[i] > 0.0) ||
+             (ys[i - 1] > 0.0 && ys[i] < 0.0)) &&
+            fmin(fabs(ys[i - 1]), fabs(ys[i])) > 10.0 &&
+            fmin(fabs(ys[i - 1]), fabs(ys[i])) > 50.0 * median_abs) {
+            return NAN;
+        }
+        sum += (i % 2 ? 4.0 : 2.0) * ys[i];
     }
     return sum * dx / 3.0;
 }
@@ -496,14 +598,14 @@ static int wasm_expression_is_valid(const char *expr) {
 
 EMSCRIPTEN_KEEPALIVE
 double wasm_eval_point(const char *expr, double x, int angle_degrees) {
-    if (!wasm_expression_is_valid(expr) || isnan(x)) return NAN;
+    if (!wasm_expression_is_valid(expr) || !isfinite(x)) return NAN;
     return eval_function(expr, x, 1.0, 1.0, angle_degrees != 0);
 }
 
 EMSCRIPTEN_KEEPALIVE
 double wasm_eval_point_params(const char *expr, double x, double a, double b,
                               int angle_degrees) {
-    if (!wasm_expression_is_valid(expr) || isnan(x) ||
+    if (!wasm_expression_is_valid(expr) || !isfinite(x) ||
         !isfinite(a) || !isfinite(b)) return NAN;
     return eval_function(expr, x, a, b, angle_degrees != 0);
 }
@@ -614,6 +716,15 @@ static int parse_finite_number(const char *text, double fallback, double *value)
         return 0;
     }
 
+    /* Reject hex floats and inf/nan literals that strtod would
+       otherwise accept ("0x1p4", "inf"): API numbers are decimal. */
+    const char *scan = text;
+    while (*scan && isspace((unsigned char)*scan)) scan++;
+    if (*scan == '+' || *scan == '-') scan++;
+    if (!isdigit((unsigned char)*scan) &&
+        !(*scan == '.' && isdigit((unsigned char)scan[1]))) return -1;
+    if (scan[0] == '0' && (scan[1] == 'x' || scan[1] == 'X')) return -1;
+
     errno = 0;
     char *end = NULL;
     double parsed = strtod(text, &end);
@@ -646,6 +757,38 @@ static void close_socket(socket_t socket_fd) {
 #else
     close(socket_fd);
 #endif
+}
+
+/* Close after an early error response when the client may still have
+   unread request bytes in flight (oversized headers, unexpected
+   body). Closing a socket with unread received data makes the kernel
+   send RST, which can destroy the error response before the client
+   reads it (observed: 413 replaced by connection reset). Half-close
+   our side, drain what has already arrived, then close. */
+static void close_socket_gracefully(socket_t socket_fd) {
+    char drain[4096];
+#ifdef _WIN32
+    shutdown(socket_fd, SD_SEND);
+    DWORD timeout_ms = 200;
+    setsockopt(socket_fd, SOL_SOCKET, SO_RCVTIMEO,
+               (const char *)&timeout_ms, sizeof(timeout_ms));
+    size_t drained = 0;
+    int received;
+    while (drained < 262144 &&
+           (received = recv(socket_fd, drain, sizeof(drain), 0)) > 0) {
+        drained += (size_t)received;
+    }
+#else
+    shutdown(socket_fd, SHUT_WR);
+    size_t drained = 0;
+    ssize_t received;
+    while (drained < 262144 &&
+           (received = recv(socket_fd, drain, sizeof(drain),
+                            MSG_DONTWAIT)) > 0) {
+        drained += (size_t)received;
+    }
+#endif
+    close_socket(socket_fd);
 }
 
 static int set_client_timeouts(socket_t socket_fd) {
@@ -902,7 +1045,7 @@ static int send_text_response_ex(socket_t client, const char *status,
         "Cache-Control: no-cache, must-revalidate\r\n"
         "Connection: close\r\n\r\n",
         status, strlen(body), cors_header,
-        strncmp(status, "405", 3) == 0 ? "Allow: GET\r\n" : "",
+        strncmp(status, "405", 3) == 0 ? "Allow: GET, HEAD\r\n" : "",
         retry_header);
     if (header_length < 0 || (size_t)header_length >= sizeof(header)) return -1;
     if (send_all(client, header, (size_t)header_length) != 0) return -1;
@@ -961,7 +1104,12 @@ static int build_sequence_response(char *buffer, size_t capacity, size_t *respon
         term_count = nmax + 1;
         values[0] = u0;
         for (int i = 1; i < term_count; i++) {
-            values[i] = eval_compiled(&prog, values[i - 1], a, b);
+            /* Once a term is undefined/infinite the recurrence is
+               undefined from there on; do not let IEEE arithmetic
+               resurrect it (1/u with u0=0: inf, then 1/inf=0). */
+            values[i] = isfinite(values[i - 1])
+                ? eval_compiled(&prog, values[i - 1], a, b)
+                : NAN;
         }
         eval_u = values[eval_n];
     }
@@ -1063,7 +1211,7 @@ static int build_plot_response(char *buffer, size_t capacity, size_t *response_l
         cors_origin ? "\r\n" : "",
         xval) != 0) return -1;
 
-    if (append_format(buffer, capacity, &offset, isfinite(yval) ? "%.6f" : "null", yval) != 0) return -1;
+    if (append_format(buffer, capacity, &offset, isfinite(yval) ? "%.10g" : "null", yval) != 0) return -1;
     if (value_only) {
         if (append_format(buffer, capacity, &offset, "}") != 0) return -1;
         *response_length = offset;
@@ -1076,12 +1224,12 @@ static int build_plot_response(char *buffer, size_t capacity, size_t *response_l
     if (append_format(buffer, capacity, &offset,
             ",\"intMin\":%.10g,\"intMax\":%.10g,\"derivative\":",
             int_min, int_max) != 0 ||
-        append_format(buffer, capacity, &offset, isfinite(derivative) ? "%.6f" : "null", derivative) != 0 ||
+        append_format(buffer, capacity, &offset, isfinite(derivative) ? "%.10g" : "null", derivative) != 0 ||
         append_format(buffer, capacity, &offset, ",\"secondDerivative\":") != 0 ||
         append_format(buffer, capacity, &offset,
             isfinite(second_derivative) ? "%.10g" : "null", second_derivative) != 0 ||
         append_format(buffer, capacity, &offset, ",\"integral\":") != 0 ||
-        append_format(buffer, capacity, &offset, isfinite(integral) ? "%.6f" : "null", integral) != 0 ||
+        append_format(buffer, capacity, &offset, isfinite(integral) ? "%.10g" : "null", integral) != 0 ||
         append_format(buffer, capacity, &offset, ",\"points\":[") != 0) return -1;
 
     const int steps = 500;
@@ -1135,7 +1283,8 @@ static int build_plot_response(char *buffer, size_t capacity, size_t *response_l
 }
 
 static int serve_static_file(socket_t client, const char *filename, const char *content_type,
-                             const char *cache_control, const char *cors_origin) {
+                             const char *cache_control, const char *cors_origin,
+                             int head_only) {
     FILE *file = fopen(filename, "rb");
     if (!file) {
         return send_text_response_ex(client, "404 Not Found", "Not Found\n",
@@ -1176,6 +1325,10 @@ static int serve_static_file(socket_t client, const char *filename, const char *
         return -1;
     }
 
+    if (head_only) {
+        fclose(file);
+        return 0;
+    }
     char buffer[8192];
     size_t bytes_read;
     int result = 0;
@@ -1604,7 +1757,7 @@ static void reject_connection(socket_t client) {
 #endif
     (void)send_text_response(client, "503 Service Unavailable",
                              "Server busy, please retry\n");
-    close_socket(client);
+    close_socket_gracefully(client);
 }
 
 /* Handles one connection end to end and closes it. Runs on a worker
@@ -1658,7 +1811,7 @@ static void handle_client(socket_t client, char *response,
     if (request_has_nul) {
         send_text_response_ex(client, "400 Bad Request", "Bad Request\n",
                               cors_origin, 0);
-        close_socket(client);
+        close_socket_gracefully(client);
         return;
     }
     const char *header_end = strstr(req, "\r\n\r\n");
@@ -1666,7 +1819,7 @@ static void handle_client(socket_t client, char *response,
         (size_t)(header_end - req) + 4 < request_length) {
         send_text_response_ex(client, "400 Bad Request",
                               "Request body not supported\n", cors_origin, 0);
-        close_socket(client);
+        close_socket_gracefully(client);
         return;
     }
     if (!headers_complete) {
@@ -1680,7 +1833,7 @@ static void handle_client(socket_t client, char *response,
             send_text_response_ex(client, "400 Bad Request", "Bad Request\n",
                                   cors_origin, 0);
         }
-        close_socket(client);
+        close_socket_gracefully(client);
         return;
     }
 
@@ -1705,7 +1858,8 @@ static void handle_client(socket_t client, char *response,
        before static file I/O or plotting work. */
     char client_ip[46];
     resolve_client_ip(req, peer_ip, client_ip, sizeof(client_ip));
-    int is_health = strcmp(method, "GET") == 0 &&
+    int is_head = strcmp(method, "HEAD") == 0;
+    int is_health = (strcmp(method, "GET") == 0 || is_head) &&
                     strcmp(request_path, "/health") == 0;
     int is_api = strcmp(method, "GET") == 0 &&
                  (strcmp(request_path, "/plot") == 0 ||
@@ -1727,7 +1881,7 @@ static void handle_client(socket_t client, char *response,
         if (acquired_api) rate_limit_release_api(client_ip);
         send_text_response_ex(client, "400 Bad Request",
                               "Request body not supported\n", cors_origin, 0);
-        close_socket(client);
+        close_socket_gracefully(client);
         return;
     }
 
@@ -1757,7 +1911,7 @@ static void handle_client(socket_t client, char *response,
         return;
     }
 
-    if (strcmp(method, "GET") != 0) {
+    if (strcmp(method, "GET") != 0 && !is_head) {
         send_text_response_ex(client, "405 Method Not Allowed",
                               "Method Not Allowed\n", cors_origin, 0);
         close_socket(client);
@@ -1808,7 +1962,7 @@ static void handle_client(socket_t client, char *response,
             ? "no-cache, must-revalidate"
             : "public, max-age=31536000, immutable";
         (void)serve_static_file(client, static_filename, static_content_type,
-                                cache_control, cors_origin);
+                                cache_control, cors_origin, is_head);
         close_socket(client);
         return;
     }
@@ -1835,9 +1989,17 @@ static void handle_client(socket_t client, char *response,
             memcmp(health_header + hlen - 4, "\r\n\r\n", 4) != 0) {
             fprintf(stderr, "Unable to format health response headers.\n");
         } else if (send_all(client, health_header, (size_t)hlen) != 0 ||
-                   send_all(client, health_body, strlen(health_body)) != 0) {
+                   (!is_head &&
+                    send_all(client, health_body, strlen(health_body)) != 0)) {
             fprintf(stderr, "Unable to send health response.\n");
         }
+        close_socket(client);
+        return;
+    }
+
+    if (is_head) {
+        send_text_response_ex(client, "405 Method Not Allowed",
+                              "Method Not Allowed\n", cors_origin, 0);
         close_socket(client);
         return;
     }
@@ -2005,8 +2167,20 @@ int main(void) {
             int accept_error = WSAGetLastError();
             if (accept_error == WSAEINTR || accept_error == WSAECONNRESET ||
                 accept_error == WSAECONNABORTED) continue;
+            if (accept_error == WSAEMFILE || accept_error == WSAENOBUFS) {
+                /* Transient resource exhaustion must not kill the
+                   server; back off briefly and keep accepting. */
+                Sleep(100);
+                continue;
+            }
 #else
             if (errno == EINTR || errno == ECONNABORTED) continue;
+            if (errno == EMFILE || errno == ENFILE ||
+                errno == ENOBUFS || errno == ENOMEM) {
+                struct timespec backoff = { 0, 100000000 };
+                nanosleep(&backoff, NULL);
+                continue;
+            }
 #endif
             fprintf(stderr, "Unable to accept client connection.\n");
             break;

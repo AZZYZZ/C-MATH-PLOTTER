@@ -11,7 +11,7 @@
     --line: #d9d9de;
     --line-strong: #c7c7cc;
     --accent: #0071e3;
-    --accent-hover: #0077ed;
+    --accent-hover: #006edb;
     --accent-tint: #eaf3fe;
     --green: #248a3d;
     --purple: #8944ab;
@@ -53,7 +53,7 @@
    the page can never stay blank. CSP-safe: no inline script. */
 html:not(.i18n-ready) body {
     visibility: hidden;
-    animation: i18n-gate-fallback 0s linear 1.5s forwards;
+    animation: i18n-gate-fallback 0s linear 0.6s forwards;
 }
 @keyframes i18n-gate-fallback {
     to { visibility: visible; }
@@ -397,7 +397,7 @@ summary {
 .sequence-preset:hover,
 .expression-history-heading button:hover,
 .math-key:hover {
-    border-color: #86868b;
+    border-color: #6e6e73;
     background: var(--surface-hover);
 }
 
@@ -576,6 +576,7 @@ summary {
     flex: 0 0 0;
     overflow: hidden;
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
     transform: translateY(-4px);
 }
@@ -981,7 +982,7 @@ input::placeholder {
 }
 
 .input-group input:hover {
-    border-color: #86868b;
+    border-color: #6e6e73;
 }
 
 .input-group input:focus {
@@ -2060,7 +2061,7 @@ body:has(.graph-panel:fullscreen) .app-footer {
     .secondary-btn:hover,
     .header-button:hover,
     .graph-menu-summary:hover {
-        border-color: #86868b;
+        border-color: #6e6e73;
     }
 
     .expression-input:focus-within,
@@ -2084,6 +2085,16 @@ body:has(.graph-panel:fullscreen) .app-footer {
         gap: 6px;
     }
 
+    .graph-heading {
+        align-items: flex-start;
+    }
+
+    .graph-heading .header-secondary-actions {
+        min-width: 0;
+        flex: 1 1 0;
+        justify-content: flex-start;
+        flex-wrap: wrap;
+    }
 }
 
 @media (max-width: 1024px) {
@@ -2141,7 +2152,17 @@ body:has(.graph-panel:fullscreen) .app-footer {
         flex-wrap: nowrap;
     }
 
-    #fullscreenBtn {
+    /* Fullscreen stays available on phones (native where supported,
+       CSS fallback on iPhone Safari), icon-only to fit the toolbar. */
+    .graph-heading #fullscreenBtn {
+        width: 40px;
+        min-width: 40px;
+        height: 40px;
+        flex: 0 0 40px;
+        padding: 0;
+    }
+
+    .graph-heading .fullscreen-label {
         display: none;
     }
 
@@ -2241,10 +2262,17 @@ body:has(.graph-panel:fullscreen) .app-footer {
         min-width: 0;
     }
 
+    .graph-heading .graph-menu {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
     .graph-heading .secondary-btn,
     .graph-heading .graph-menu-summary {
-        flex: 1 1 auto;
+        flex: 1 1 0;
         min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
         height: 40px;
         min-height: 40px;
         padding: 0 8px;
@@ -2698,7 +2726,7 @@ body:has(.graph-panel:fullscreen) .app-footer {
 
 .expression-input:hover,
 .input-group input:hover {
-    border-color: #86868b;
+    border-color: #6e6e73;
 }
 
 .expression-input:focus-within,
@@ -2711,7 +2739,7 @@ body:has(.graph-panel:fullscreen) .app-footer {
 }
 
 input::placeholder {
-    color: #86868b;
+    color: #6e6e73;
 }
 
 .parameter-section {
@@ -2994,7 +3022,8 @@ button:focus-visible,
 summary:focus-visible,
 a:focus-visible,
 input:focus-visible {
-    outline: none;
+    outline: 3px solid #0071e3;
+    outline-offset: 2px;
     box-shadow: var(--focus);
 }
 
@@ -3282,8 +3311,8 @@ button,
 }
 
 .math-editor.is-empty::before {
-    content: attr(placeholder);
-    color: #86868b;
+    content: attr(data-placeholder);
+    color: #6e6e73;
     font-family: var(--font-sans);
     font-size: 0.875rem;
     pointer-events: none;
@@ -4090,7 +4119,7 @@ button,
     .footer-mobile-icon { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 9px; }
     .footer-mobile-brand-text { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
     .footer-mobile-name { font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; white-space: nowrap; }
-    .footer-mobile-version { color: #86868b; font-size: 0.72rem; font-weight: 550; line-height: 1.2; }
+    .footer-mobile-version { color: #6e6e73; font-size: 0.72rem; font-weight: 550; line-height: 1.2; }
     .footer-mobile-tagline {
         margin: 0;
         max-width: 230px;
@@ -4154,9 +4183,31 @@ button,
     .footer-mobile-contact:active { background: rgba(0, 113, 227, 0.14); }
     .footer-mobile-meta {
         margin: 0;
-        color: #86868b;
+        color: #6e6e73;
         font-size: 0.72rem;
         line-height: 1.45;
         text-align: center;
+    }
+}
+
+/* Audit polish: print, forced colors, touch input zoom */
+@media print {
+    .app-header, .controls-panel, .app-footer, .graph-heading,
+    .canvas-zoom-controls, .graph-tooltip, .canvas-loading {
+        display: none !important;
+    }
+    .dashboard, .graph-panel { display: block; width: 100%; }
+    .canvas-wrapper { height: auto; }
+}
+@media (forced-colors: active) {
+    button, summary, a, input { forced-color-adjust: auto; }
+    button:focus-visible, summary:focus-visible,
+    a:focus-visible, input:focus-visible {
+        outline: 3px solid Highlight;
+    }
+}
+@media (pointer: coarse) {
+    .input-group input, .parameter-value, .parameter-bound-input {
+        font-size: 16px;
     }
 }
