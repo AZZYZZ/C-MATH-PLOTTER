@@ -4583,3 +4583,91 @@ canvas:focus-visible,
     .try-chip:active { transform: none; }
     html { scroll-behavior: auto; }
 }
+
+/* ---------- Hero / discovery + toolbar below graph (v90) ---------- */
+html { scroll-behavior: smooth; }
+#plotter, #outils { scroll-margin-top: 72px; }
+.hero-section {
+    max-width: 1120px; margin: 0 auto; padding: 72px 24px 40px;
+    text-align: center;
+}
+.hero-eyebrow {
+    display: inline-block; margin: 0 0 18px; padding: 6px 14px;
+    border: 1px solid var(--hairline); border-radius: 999px;
+    background: var(--surface); color: #0060c9;
+    font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.01em;
+}
+.hero-title {
+    max-width: 820px; margin: 0 auto; color: var(--text);
+    font-size: clamp(2.25rem, 5.5vw, 3.75rem); font-weight: 700;
+    letter-spacing: -0.03em; line-height: 1.08; text-wrap: balance;
+}
+.hero-subtitle {
+    max-width: 680px; margin: 20px auto 0; color: #5e5e63;
+    font-size: clamp(1.0625rem, 2vw, 1.3125rem); line-height: 1.5; text-wrap: balance;
+}
+.hero-actions {
+    display: flex; flex-wrap: wrap; gap: 14px; justify-content: center;
+    align-items: center; margin-top: 32px;
+}
+.hero-cta {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 50px; padding: 0 30px; border-radius: 999px;
+    background: #0071e3; color: #fff; font-size: 1.0625rem; font-weight: 600;
+    text-decoration: none; transition: background 160ms ease, transform 160ms ease;
+}
+.hero-cta:hover { background: #0060c9; }
+.hero-cta:active { transform: scale(0.98); }
+.hero-secondary {
+    display: inline-flex; align-items: center; min-height: 50px; padding: 0 10px;
+    color: #0060c9; font-size: 1.0625rem; font-weight: 500; text-decoration: none;
+}
+.hero-secondary:hover { text-decoration: underline; }
+.hero-features {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px;
+    max-width: 1040px; margin: 52px auto 0; padding: 0; list-style: none; text-align: left;
+}
+.hero-feature {
+    display: flex; flex-direction: column; gap: 6px; padding: 20px;
+    border: 1px solid var(--hairline); border-radius: 18px; background: var(--surface);
+    box-shadow: var(--shadow-card);
+}
+.hero-feature svg {
+    width: 26px; height: 26px; margin-bottom: 6px; fill: none;
+    stroke: #0071e3; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.hero-feature strong { color: var(--text); font-size: 1rem; letter-spacing: -0.01em; }
+.hero-feature span { color: #5e5e63; font-size: 0.9375rem; line-height: 1.45; }
+.graph-toolbar-below {
+    border-bottom: 0; border-top: 1px solid #e8e8ed; border-radius: 0;
+    margin-top: 4px;
+}
+.graph-toolbar-below .graph-menu-popover { top: auto; bottom: calc(100% + 6px); }
+@media (max-width: 860px) {
+    .hero-section { padding: 40px 18px 24px; }
+    .hero-features { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 36px; }
+    .hero-feature { padding: 16px; }
+    .hero-actions { flex-direction: column; gap: 4px; }
+    .hero-cta { width: min(100%, 340px); }
+    .graph-toolbar-below .secondary-btn,
+    .graph-toolbar-below .graph-menu-summary,
+    .graph-toolbar-below #valuesTableBtn,
+    .graph-toolbar-below #displayMenu summary,
+    .graph-toolbar-below #exportMenu summary,
+    .graph-toolbar-below #resetBtn,
+    .graph-toolbar-below #fullscreenBtn {
+        height: 44px !important; min-height: 44px !important;
+    }
+    .graph-toolbar-below #fullscreenBtn { width: 44px; min-width: 44px; flex: 0 0 44px; }
+}
+@media (max-width: 420px) {
+    .hero-features { grid-template-columns: minmax(0, 1fr); }
+    .hero-feature { flex-direction: row; align-items: flex-start; flex-wrap: wrap; }
+    .hero-feature svg { margin: 0; }
+    .hero-feature span { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .hero-cta { transition: none; }
+    .hero-cta:active { transform: none; }
+}
