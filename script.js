@@ -170,6 +170,8 @@ let showIntegralArea = true;
 let expressionHistoryItems = [];
 let view = { ...initialView };
 let hoverPoint = null;
+let curveRevealProgress = 1;
+let curveRevealFrame = 0;
 
 mobileGraphToolbar.appendChild(headerSecondaryActions);
 let hoverTimer = null;
@@ -1806,14 +1808,7 @@ const TRANSLATIONS = {
         terms: "Conditions d'utilisation",
         termsEyebrow: "C-MATH PLOTTER",
         termsTitle: "Conditions d'utilisation",
-        termsIntro: "En utilisant C-Math Plotter, vous acceptez les conditions suivantes.",
-        termsEducational: "Usage éducatif : apprendre et enseigner les mathématiques.",
-        termsAsIs: "Résultats « tels quels », sans garantie : vérifiez les résultats importants.",
-        termsNoAbuse: "Aucun abus : pas de surcharge, d'attaque ni de contournement des limites.",
-        termsCopyright: "© 2026 Abdelaziz Jaairi, tous droits réservés. Copie ou réutilisation interdites sans autorisation écrite.",
-        termsPrivacy: "Confidentialité : aucun compte. Calcul local (WebAssembly), serveur en repli uniquement.",
         termsMeta: "Version 2 — 17 décembre 2026",
-        termsReadFull: "Lire les conditions complètes",
         termsS1Title: "1. Objet du service",
         termsS1Body: "C-Math Plotter est un outil gratuit de tracé et d'analyse de fonctions mathématiques (courbes, dérivées, intégrales, racines, tableaux de variation, suites). L'accès au service implique l'acceptation pleine et entière des présentes conditions. Si vous n'êtes pas d'accord, vous devez cesser d'utiliser le service.",
         termsS2Title: "2. Usage autorisé",
@@ -2106,14 +2101,7 @@ const TRANSLATIONS = {
         terms: "Terms of Use",
         termsEyebrow: "C-MATH PLOTTER",
         termsTitle: "Terms of Use",
-        termsIntro: "By using C-Math Plotter, you agree to the following terms.",
-        termsEducational: "Educational use: learn and teach mathematics.",
-        termsAsIs: "Results \"as is\", no guarantee: verify important results.",
-        termsNoAbuse: "No abuse: no overloading, attacks, or bypassing limits.",
-        termsCopyright: "© 2026 Abdelaziz Jaairi, all rights reserved. Copying or reuse prohibited without written permission.",
-        termsPrivacy: "Privacy: no account. Local computation (WebAssembly), server fallback only.",
         termsMeta: "Version 2 — December 17, 2026",
-        termsReadFull: "Read the full terms",
         termsS1Title: "1. Purpose of the service",
         termsS1Body: "C-Math Plotter is a free tool for plotting and analyzing mathematical functions (curves, derivatives, integrals, roots, variation tables, sequences). Accessing the service implies full acceptance of these terms. If you do not agree, you must stop using the service.",
         termsS2Title: "2. Permitted use",
@@ -4010,6 +3998,37 @@ const MathEngine = {
     }
 };
 
+const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+function cancelCurveReveal() {
+    if (curveRevealFrame) cancelAnimationFrame(curveRevealFrame);
+    curveRevealFrame = 0;
+    curveRevealProgress = 1;
+}
+function startCurveReveal() {
+    cancelCurveReveal();
+    if (reducedMotionQuery.matches || workspaceMode === "sequence" || !currentData) {
+        drawGraph();
+        return;
+    }
+    const duration = 700;
+    let startTime = null;
+    curveRevealProgress = 0;
+    const tick = now => {
+        if (startTime === null) startTime = now;
+        const t = Math.min(1, (now - startTime) / duration);
+        curveRevealProgress = 1 - Math.pow(1 - t, 3);
+        drawGraph();
+        if (t < 1) {
+            curveRevealFrame = requestAnimationFrame(tick);
+        } else {
+            curveRevealFrame = 0;
+            curveRevealProgress = 1;
+            drawGraph();
+        }
+    };
+    curveRevealFrame = requestAnimationFrame(tick);
+}
+
 async function fetchAndPlot(options = null) {
     const isAnimationFrame = Boolean(options && options.animation);
     if (workspaceMode === "sequence") {
@@ -4141,6 +4160,7 @@ async function fetchAndPlot(options = null) {
             integralResult.textContent = formatNumber(currentData.integral);
             updateConcavityResult(currentData.secondDerivative);
             updateTangentResult();
+            cancelCurveReveal();
             if (gData) {
                 gResult.textContent =
                     `g(${formatXValue(gData.xval)}) = ${formatNumber(gData.yval, 3)}`;
@@ -4184,7 +4204,7 @@ async function fetchAndPlot(options = null) {
             `${fResult.textContent}. ` +
             `${t("derivatives")} = ${derivativeResult.textContent}. ` +
             `${t("integrals")} = ${integralResult.textContent}.`;
-        drawGraph();
+        startCurveReveal();
         scheduleVariationRender();
     } catch (error) {
         if (requestId !== plotRequestId) return;
@@ -5943,7 +5963,8 @@ function drawSeries(points, color, lineWidth, dashed = false) {
 
     ctx.save();
     ctx.beginPath();
-    ctx.rect(plotBounds.left, plotBounds.top, width, height);
+    ctx.rect(plotBounds.left, plotBounds.top,
+        width * Math.max(0, Math.min(1, curveRevealProgress)), height);
     ctx.clip();
     ctx.strokeStyle = color;
     ctx.lineWidth = lineWidth;
@@ -6481,6 +6502,7 @@ function drawGraph() {
 // backing store cannot change CSS size, so no observer loop.
 let canvasResizeRetries = 0;
 function resizeCanvas() {
+    cancelCurveReveal();
     if (resizeScheduled) return;
     resizeScheduled = true;
     window.requestAnimationFrame(() => {
@@ -6744,6 +6766,8 @@ function hasRenderablePlotData() {
 }
 
 function exportPng() {
+    cancelCurveReveal();
+    if (hasRenderablePlotData()) drawGraph();
     if (!hasRenderablePlotData()) {
         setGraphActionStatus(t("exportPngMissing"), true);
         return;
@@ -7929,6 +7953,7 @@ function flushPendingTouchMove() {
 }
 
 canvas.addEventListener("touchstart", event => {
+    cancelCurveReveal();
     flushPendingTouchMove();
     if (!touchGesture) touchViewChanged = false;
     beginTouchGesture(event.touches);
@@ -7994,6 +8019,7 @@ canvas.addEventListener("touchcancel", () => {
 });
 
 canvas.addEventListener("wheel", event => {
+    cancelCurveReveal();
     event.preventDefault();
     if (Date.now() < fullscreenWheelGuardUntil) return;
     const point = canvasPoint(event);
@@ -8015,6 +8041,7 @@ canvas.addEventListener("wheel", event => {
 }, { passive: false });
 
 canvas.addEventListener("pointerdown", event => {
+    cancelCurveReveal();
     if (event.pointerType === "touch" || event.button !== 0) return;
     const point = canvasPoint(event);
     drag = {

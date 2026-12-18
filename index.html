@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
-    <link rel="stylesheet" href="style.css?v=84">
+    <link rel="stylesheet" href="style.css?v=85">
     <noscript><style>html:not(.i18n-ready) body{visibility:visible;animation:none}</style></noscript>
     <script type="application/ld+json">
     {
@@ -55,7 +55,7 @@
 </head>
 <body>
     <div class="app">
-<dialog class="guide-dialog terms-dialog" id="termsDialog" aria-labelledby="termsTitle" aria-describedby="termsIntro">
+<dialog class="guide-dialog terms-dialog" id="termsDialog" aria-labelledby="termsTitle" aria-describedby="termsSections">
             <div class="guide-card">
                 <div class="guide-heading">
                     <div>
@@ -67,17 +67,7 @@
                             aria-label="Fermer les conditions" data-i18n-aria-label="closeTerms">×</button>
                 </div>
                 <div class="guide-scroll terms-scroll">
-                    <p class="guide-intro" id="termsIntro" data-i18n="termsIntro">En utilisant C-Math Plotter, vous acceptez les conditions suivantes.</p>
-                    <ul class="terms-list">
-                        <li data-i18n="termsEducational">Usage éducatif : apprendre et enseigner les mathématiques.</li>
-                        <li data-i18n="termsAsIs">Résultats « tels quels », sans garantie : vérifiez les résultats importants.</li>
-                        <li data-i18n="termsNoAbuse">Aucun abus : pas de surcharge, d'attaque ni de contournement des limites.</li>
-                        <li data-i18n="termsCopyright">© 2026 Abdelaziz Jaairi, tous droits réservés. Copie ou réutilisation interdites sans autorisation écrite.</li>
-                        <li data-i18n="termsPrivacy">Confidentialité : aucun compte. Calcul local (WebAssembly), serveur en repli uniquement.</li>
-                    </ul>
-                    <details class="terms-details">
-                        <summary data-i18n="termsReadFull">Lire les conditions complètes</summary>
-                        <div class="terms-sections">
+                        <div class="terms-sections" id="termsSections">
                             <section class="terms-section">
                                 <h3 data-i18n="termsS1Title">1. Objet du service</h3>
                                 <p data-i18n="termsS1Body">C-Math Plotter est un outil gratuit de tracé et d'analyse de fonctions mathématiques (courbes, dérivées, intégrales, racines, tableaux de variation, suites). L'accès au service implique l'acceptation pleine et entière des présentes conditions. Si vous n'êtes pas d'accord, vous devez cesser d'utiliser le service.</p>
@@ -119,7 +109,7 @@
                                 <p data-i18n="termsS10Body">Les présentes conditions sont régies par le droit marocain. Pour toute question, demande d'autorisation ou signalement : c.math.plotter@gmail.com.</p>
                             </section>
                         </div>
-                    </details>
+                    
                 </div>
                 <div class="terms-actions">
                     <button class="terms-accept" id="termsAcceptButton" type="button" data-i18n="termsAccept">J'accepte</button>
@@ -1358,6 +1348,6 @@
         </div>
     </dialog>
     <script src="wasm_loader.js?v=1" defer></script>
-    <script src="script.js?v=72" defer></script>
+    <script src="script.js?v=73" defer></script>
 </body>
 </html>

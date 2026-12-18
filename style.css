@@ -3986,32 +3986,6 @@ button,
     -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
     mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
 }
-.terms-dialog .guide-intro { font-size: 0.875rem; line-height: 1.5; margin: 0 0 14px; color: #3a3a3c; }
-.terms-list {
-    margin: 0; padding: 0; list-style: none;
-    display: flex; flex-direction: column; gap: 10px;
-    line-height: 1.45; font-size: 0.875rem; color: #3a3a3c;
-}
-.terms-list li { position: relative; padding-left: 26px; overflow-wrap: anywhere; }
-.terms-list li::before {
-    content: "✓"; position: absolute; left: 0; top: 1px;
-    width: 17px; height: 17px; display: grid; place-items: center;
-    border-radius: 50%; background: rgba(0, 113, 227, 0.12);
-    color: #0071e3; font-size: 0.625rem; font-weight: 700; line-height: 1;
-}
-.terms-details { margin-top: 16px; border-top: 1px solid rgba(0, 0, 0, 0.07); padding-top: 4px; }
-.terms-details summary {
-    min-height: 44px; display: flex; align-items: center; gap: 6px;
-    color: #0071e3; font-size: 0.875rem; font-weight: 600;
-    cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent;
-}
-.terms-details summary::-webkit-details-marker { display: none; }
-.terms-details summary::after {
-    content: "›"; font-size: 1.1rem; line-height: 1;
-    transition: transform 180ms ease;
-}
-.terms-details[open] summary::after { transform: rotate(90deg); }
-.terms-details summary:focus-visible { outline: 3px solid rgba(0, 113, 227, 0.45); outline-offset: 2px; border-radius: 8px; }
 .terms-sections { padding-bottom: 6px; }
 .terms-section { margin-top: 14px; }
 .terms-section h3 {
@@ -4064,7 +4038,6 @@ button,
 }
 @media (prefers-reduced-motion: reduce) {
     .terms-dialog[open], .terms-dialog::backdrop { animation: none; }
-    .terms-details summary::after { transition: none; }
 }
 
 /* Mobile footer (<=639px): divider line on top, two-column pro layout
@@ -4395,4 +4368,59 @@ summary {
     #studyDialog { position: absolute; inset: 0; width: 100%; height: auto; max-height: none; border: 0; box-shadow: none; }
     #studyDialog .tool-footer, #studyDialog .guide-close { display: none !important; }
     #studyDialog .tool-scroll { overflow: visible; }
+}
+
+/* ===== Motion polish (v85): Apple-like, transform/opacity only ===== */
+:root {
+    --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-soft: cubic-bezier(0.25, 0.1, 0.25, 1);
+    --dur-fast: 180ms;
+    --dur-med: 280ms;
+    --dur-slow: 320ms;
+}
+@keyframes dialog-in {
+    from { opacity: 0; transform: translateY(14px) scale(0.97); }
+    to { opacity: 1; transform: none; }
+}
+@keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-up {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+}
+.guide-dialog[open] { animation: dialog-in var(--dur-slow) var(--ease-spring); }
+.guide-dialog::backdrop { animation: backdrop-in var(--dur-med) var(--ease-soft); }
+.terms-dialog[open] { animation: dialog-in var(--dur-slow) var(--ease-spring); }
+.terms-dialog::backdrop { animation: backdrop-in var(--dur-med) var(--ease-soft); }
+button, .tool-card, .analysis-chip, .math-key, input, select {
+    transition: transform var(--dur-fast) var(--ease-spring),
+        background-color var(--dur-fast) var(--ease-soft),
+        border-color var(--dur-fast) var(--ease-soft),
+        color var(--dur-fast) var(--ease-soft),
+        box-shadow var(--dur-med) var(--ease-soft),
+        opacity var(--dur-fast) var(--ease-soft);
+}
+button:active, .tool-card:active { transform: scale(0.97); }
+@media (hover: hover) {
+    .tool-card:hover { transform: translateY(-3px); box-shadow: 0 14px 34px rgba(0,0,0,.11); }
+    .tool-card:active { transform: translateY(-1px) scale(0.985); }
+}
+.tools-section .tool-card { animation: fade-up 480ms var(--ease-spring) both; }
+.tools-section .tool-card:nth-child(1) { animation-delay: 40ms; }
+.tools-section .tool-card:nth-child(2) { animation-delay: 110ms; }
+.tools-section .tool-card:nth-child(3) { animation-delay: 180ms; }
+.tools-section .tool-card:nth-child(4) { animation-delay: 250ms; }
+.tools-heading { animation: fade-up 420ms var(--ease-spring) both; }
+.result-bar, .graph-panel, .control-panel { animation: fade-up 420ms var(--ease-spring) both; }
+.analysis-chip { animation: fade-up var(--dur-slow) var(--ease-spring) both; }
+.math-key:active { transform: scale(0.94); }
+.guide-close:active, .terms-accept:active { transform: scale(0.96); }
+@media (prefers-reduced-motion: reduce) {
+    .guide-dialog[open], .guide-dialog::backdrop,
+    .terms-dialog[open], .terms-dialog::backdrop,
+    .tools-section .tool-card, .tools-heading,
+    .result-bar, .graph-panel, .control-panel, .analysis-chip {
+        animation: none !important;
+    }
+    button:active, .tool-card:active, .tool-card:hover,
+    .math-key:active { transform: none !important; }
 }
