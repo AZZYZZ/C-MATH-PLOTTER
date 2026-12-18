@@ -5164,3 +5164,42 @@ body {
     .graph-toolbar .secondary-btn:hover, .plot-button:hover, .hero-cta:hover,
     .hero-feature:hover, .tool-card:hover, .try-chip:hover { transform: none; }
 }
+
+/* Neutral expression-field focus (Abdelaziz 2026-12-18): no blue
+   ring/glow/tint inside or around the f(x) field. Focus stays
+   visible for accessibility as a subtle gray border + soft gray
+   halo on the container only; the inner editor gets no outline
+   of its own (that was the second blue ring in his screenshot). */
+.expression-input {
+    background: #ffffff;
+    border-color: #d2d2d7;
+}
+.expression-input:hover { border-color: #b9b9c0; }
+.expression-input:focus-within {
+    background: #ffffff;
+    border-color: #86868b;
+    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.08);
+}
+.expression-input .math-editor:focus-visible,
+.expression-input input:focus-visible {
+    outline: none;
+    box-shadow: none;
+}
+/* Other text/number inputs share the same neutral focus. */
+.input-group input,
+.parameter-value,
+.parameter-bound-input {
+    background: #ffffff;
+    border-color: #d2d2d7;
+}
+.input-group input:hover,
+.parameter-value:hover,
+.parameter-bound-input:hover { border-color: #b9b9c0; }
+.input-group input:focus,
+.parameter-value:focus,
+.parameter-bound-input:focus {
+    background: #ffffff;
+    border-color: #86868b;
+    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.08);
+    outline: none;
+}
