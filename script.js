@@ -1917,6 +1917,7 @@ const TRANSLATIONS = {
         studyAsymptotes: "Asymptotes",
         studyExtrema: "Extrema",
         studyRoots: "Racines (f(x) = 0)",
+        studyRootsAll: "f(x) = 0 sur tout un intervalle du domaine.",
         studyInflection: "Points d'inflexion",
         studyTangents: "Tangentes remarquables",
         studyEven: "f est paire : courbe symétrique par rapport à l'axe des ordonnées.",
@@ -2210,6 +2211,7 @@ const TRANSLATIONS = {
         studyAsymptotes: "Asymptotes",
         studyExtrema: "Extrema",
         studyRoots: "Roots (f(x) = 0)",
+        studyRootsAll: "f(x) = 0 on a whole interval of the domain.",
         studyInflection: "Inflection points",
         studyTangents: "Notable tangents",
         studyEven: "f is even: graph symmetric about the y-axis.",
@@ -2726,7 +2728,8 @@ function restoreSharedGraphState() {
     ];
     for (const [name, input] of numericParams) {
         const value = params.get(name);
-        if (value !== null && value.trim() !== "" && Number.isFinite(Number(value))) {
+        if (value !== null && value.length <= 32 &&
+            value.trim() !== "" && Number.isFinite(Number(value))) {
             input.value = value;
         }
     }
@@ -2765,18 +2768,24 @@ function restoreSharedGraphState() {
             for (const [name, input] of
                 [["intMin", intMinInput], ["intMax", intMaxInput]]) {
                 const value = params.get(name);
-                if (value !== null && Number.isFinite(Number(value))) {
+                if (value !== null && value.length <= 32 &&
+                    Number.isFinite(Number(value))) {
                     input.value = value;
                 }
             }
         }
     }
     updateParameterAvailability();
+    let sharedParameterCount = 0;
     for (const [key, value] of params) {
         if (!key.startsWith("param_")) continue;
+        // A crafted share link must not spawn unbounded parameter
+        // controls (DOM/memory DoS in the victim's tab).
+        if (++sharedParameterCount > 20) break;
         const name = key.slice("param_".length);
         const numeric = Number(value);
-        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ||
+        if (name.length > 32 || value.length > 32 ||
+            !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ||
             !Number.isFinite(numeric)) continue;
         ensureParameterState(name);
         const state = parameterStates.get(name);
@@ -3999,13 +4008,19 @@ const MathEngine = {
 };
 
 const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-function cancelCurveReveal() {
+function cancelCurveReveal(redraw = true) {
+    const wasRevealing = curveRevealFrame !== 0 ||
+        curveRevealProgress < 1;
     if (curveRevealFrame) cancelAnimationFrame(curveRevealFrame);
     curveRevealFrame = 0;
     curveRevealProgress = 1;
+    // A bare pointerdown/touchstart cancels the reveal without any
+    // other redraw; repaint once so the curve is never left clipped.
+    if (redraw && wasRevealing && currentData &&
+        workspaceMode !== "sequence") drawGraph();
 }
 function startCurveReveal() {
-    cancelCurveReveal();
+    cancelCurveReveal(false);
     if (reducedMotionQuery.matches || workspaceMode === "sequence" || !currentData) {
         drawGraph();
         return;
@@ -8694,8 +8709,8 @@ langEnButton.addEventListener("click", () => setLanguage("en"));
 // nombres complexes, probabilités. Frontend only, numeric.
 // ============================================================
 // TOOLS START
-function parseComplex(text) {
-    if (typeof text !== "string") return null;
+function parseComplexRaw(text) {
+    if (typeof text !== "string" || text.length > 64) return null;
     let s = text.trim().toLowerCase().replace(/\s+/g, "")
         .replace(/,/g, ".").replace(/−/g, "-");
     if (!s) return null;
@@ -8716,6 +8731,14 @@ function parseComplex(text) {
     m = s.match(new RegExp(`^(${num})i([+-](?:\\d+(?:\\.\\d*)?|\\.\\d+))$`));
     if (m) return { re: parseFloat(m[2]), im: parseFloat(m[1]) };
     return null;
+}
+function parseComplex(text) {
+    const z = parseComplexRaw(text);
+    // Reject Infinity (huge digit strings) and magnitudes whose
+    // products/squares would overflow in complexOps/complexInfo.
+    if (!z || !Number.isFinite(z.re) || !Number.isFinite(z.im) ||
+        Math.abs(z.re) > 1e150 || Math.abs(z.im) > 1e150) return null;
+    return z;
 }
 function complexOps(z, w) {
     const add = { re: z.re + w.re, im: z.im + w.im };
@@ -8777,7 +8800,10 @@ function poissonPmf(lambda, k) {
 }
 function poissonCdf(lambda, k) {
     let s = 0;
-    for (let i = 0; i <= k; i++) s += poissonPmf(lambda, i);
+    // Cap the loop: an unbounded k (typed in the UI) froze the tab.
+    // Past 10000 terms the tail is 0 for any UI lambda (<= 200).
+    const last = Math.min(k, 10000);
+    for (let i = 0; i <= last; i++) s += poissonPmf(lambda, i);
     return Math.min(1, s);
 }
 function erfApprox(x) {
@@ -8866,24 +8892,30 @@ function studyObliqueAsymptote(evaluate, side) {
     return { a, b };
 }
 function studyRoots(evaluate, lo = -50, hi = 50, steps = 4000) {
+    // Returns an array of roots (closest to 0 first capped at 12,
+    // displayed ascending), or null when f is 0 on a whole sampled
+    // interval (e.g. f = 0) where listing points would be wrong.
     const roots = [];
+    let zeroRun = 0, maxZeroRun = 0;
     let prevX = lo, prevY = evaluate(lo);
     for (let i = 1; i <= steps; i++) {
         const x = lo + (hi - lo) * i / steps;
         const y = evaluate(x);
+        if (y === 0) { zeroRun++; maxZeroRun = Math.max(maxZeroRun, zeroRun); }
+        else zeroRun = 0;
         if (Number.isFinite(prevY) && Number.isFinite(y) &&
             prevY !== 0 && Math.sign(prevY) !== Math.sign(y) &&
             Math.abs(prevY) < 1e6 && Math.abs(y) < 1e6) {
             let a = prevX, b = x, fa = prevY;
-            for (let j = 0; j < 60; j++) {
+            for (let j = 0; j < 40; j++) {
                 const mid = (a + b) / 2, fm = evaluate(mid);
                 if (!Number.isFinite(fm)) break;
                 if (Math.sign(fm) === Math.sign(fa)) { a = mid; fa = fm; }
                 else b = mid;
             }
             const root = (a + b) / 2;
-            if (Number.isFinite(evaluate(root)) &&
-                Math.abs(evaluate(root)) < 1e-4 &&
+            const rootY = evaluate(root);
+            if (Number.isFinite(rootY) && Math.abs(rootY) < 1e-4 &&
                 !roots.some(r => Math.abs(r - root) < 1e-3)) {
                 roots.push(root);
             }
@@ -8891,9 +8923,12 @@ function studyRoots(evaluate, lo = -50, hi = 50, steps = 4000) {
         if (y === 0 && Number.isFinite(y) &&
             !roots.some(r => Math.abs(r - x) < 1e-3)) roots.push(x);
         prevX = x; prevY = y;
-        if (roots.length >= 12) break;
     }
-    return roots;
+    if (maxZeroRun >= 5) return null;
+    return roots
+        .sort((a, b) => Math.abs(a) - Math.abs(b))
+        .slice(0, 12)
+        .sort((a, b) => a - b);
 }
 function studyInflections(evaluate, lo = -30, hi = 30, steps = 2400) {
     const second = x => {
@@ -8911,9 +8946,26 @@ function studyInflections(evaluate, lo = -30, hi = 30, steps = 2400) {
             Math.abs(prevY) > 1e-9 && Math.abs(y) > 1e-9 &&
             Math.sign(prevY) !== Math.sign(y) &&
             Math.abs(prevY) < 1e8 && Math.abs(y) < 1e8) {
-            const mid = (prevX + x) / 2;
+            // Refine the f'' sign change by bisection, then reject
+            // poles (tan): at a pole the refined point lands on the
+            // singularity and f explodes on both sides, unlike a
+            // genuine inflection where f stays continuous.
+            let a = prevX, b = x, fa2 = prevY;
+            for (let j = 0; j < 40; j++) {
+                const m = (a + b) / 2, fm = second(m);
+                if (!Number.isFinite(fm)) break;
+                if (Math.sign(fm) === Math.sign(fa2)) { a = m; fa2 = fm; }
+                else b = m;
+            }
+            const mid = (a + b) / 2;
             const fy = evaluate(mid);
-            if (Number.isFinite(fy) &&
+            const d = 0.01;
+            const fa = evaluate(mid - d), fb = evaluate(mid + d);
+            const continuous = Number.isFinite(fa) &&
+                Number.isFinite(fb) && Number.isFinite(fy) &&
+                Math.abs(fa - fy) <= 10 + Math.abs(fy) &&
+                Math.abs(fb - fy) <= 10 + Math.abs(fy);
+            if (Number.isFinite(fy) && continuous &&
                 !points.some(p => Math.abs(p.x - mid) < 0.05)) {
                 points.push({ x: mid, y: fy });
             }
@@ -8921,9 +8973,11 @@ function studyInflections(evaluate, lo = -30, hi = 30, steps = 2400) {
         if (Number.isFinite(y) && Math.abs(y) > 1e-9) {
             prevX = x; prevY = y;
         }
-        if (points.length >= 8) break;
     }
-    return points;
+    return points
+        .sort((a, b) => Math.abs(a.x) - Math.abs(b.x))
+        .slice(0, 8)
+        .sort((a, b) => a.x - b.x);
 }
 // TOOLS END
 
@@ -9165,8 +9219,10 @@ function studyInflections(evaluate, lo = -30, hi = 30, steps = 2400) {
             .filter(n => n.kind === "min" || n.kind === "max")
             .map(n => `${esc(t(n.kind === "min"
                 ? "studyMinimum" : "studyMaximum"))} : f(${fmt(n.x)}) = ${fmt(n.y)}`);
-        const roots = studyRoots(evaluate)
-            .map(r => `x ≈ ${fmt(r)}`);
+        const foundRoots = studyRoots(evaluate);
+        const roots = foundRoots === null
+            ? [esc(t("studyRootsAll"))]
+            : foundRoots.map(r => `x ≈ ${fmt(r)}`);
         const inflections = studyInflections(evaluate)
             .map(p => `(${fmt(p.x)} ; ${fmt(p.y)})`);
         const tangentPoints = [];
@@ -9251,7 +9307,12 @@ function studyInflections(evaluate, lo = -30, hi = 30, steps = 2400) {
         const sx = v => W / 2 + v / range * (W / 2 - 24);
         const sy = v => H / 2 - v / range * (H / 2 - 24);
         ctx.strokeStyle = "#e8e8ed"; ctx.lineWidth = 1;
-        for (let g = -Math.floor(range); g <= Math.floor(range); g++) {
+        // Adaptive grid step: a huge |z| made range huge and the
+        // unit-step loop froze the tab.
+        const gridStep = Math.pow(10,
+            Math.max(0, Math.floor(Math.log10(range))));
+        for (let g = -Math.floor(range / gridStep) * gridStep;
+            g <= range; g += gridStep) {
             ctx.beginPath(); ctx.moveTo(sx(g), 0); ctx.lineTo(sx(g), H); ctx.stroke();
             ctx.beginPath(); ctx.moveTo(0, sy(g)); ctx.lineTo(W, sy(g)); ctx.stroke();
         }
@@ -9437,7 +9498,8 @@ function studyInflections(evaluate, lo = -30, hi = 30, steps = 2400) {
             const n = probaValue("n"), p = probaValue("p"),
                 k = probaValue("k");
             if (!Number.isInteger(n) || n < 1 || n > 500 ||
-                !(p >= 0 && p <= 1) || !Number.isInteger(k)) return fail();
+                !(p >= 0 && p <= 1) || !Number.isInteger(k) ||
+                k < 0 || k > n) return fail();
             addRow(t("probaExpectation"), fmtPlain(n * p));
             addRow(t("probaVariance"), fmtPlain(n * p * (1 - p)));
             addRow(t("probaStd"), fmtPlain(Math.sqrt(n * p * (1 - p))));
@@ -9453,7 +9515,7 @@ function studyInflections(evaluate, lo = -30, hi = 30, steps = 2400) {
         } else if (law === "poisson") {
             const lambda = probaValue("lambda"), k = probaValue("k");
             if (!(lambda > 0) || lambda > 200 ||
-                !Number.isInteger(k) || k < 0) return fail();
+                !Number.isInteger(k) || k < 0 || k > 1000) return fail();
             addRow(t("probaExpectation"), fmtPlain(lambda));
             addRow(t("probaVariance"), fmtPlain(lambda));
             addRow(t("probaStd"), fmtPlain(Math.sqrt(lambda)));
@@ -9468,8 +9530,10 @@ function studyInflections(evaluate, lo = -30, hi = 30, steps = 2400) {
         } else if (law === "normal") {
             const mu = probaValue("mu"), sigma = probaValue("sigma");
             const pa = probaValue("pa"), pb = probaValue("pb");
-            if (!Number.isFinite(mu) || !(sigma > 0) ||
+            if (!Number.isFinite(mu) || Math.abs(mu) > 1e6 ||
+                !(sigma >= 1e-6) || sigma > 1e6 ||
                 !Number.isFinite(pa) || !Number.isFinite(pb) ||
+                Math.abs(pa) > 1e7 || Math.abs(pb) > 1e7 ||
                 pa > pb) return fail();
             addRow(t("probaExpectation"), fmtPlain(mu));
             addRow(t("probaVariance"), fmtPlain(sigma * sigma));
@@ -9485,8 +9549,10 @@ function studyInflections(evaluate, lo = -30, hi = 30, steps = 2400) {
             const ua = probaValue("ua"), ub = probaValue("ub");
             const pa = probaValue("pa"), pb = probaValue("pb");
             if (!Number.isFinite(ua) || !Number.isFinite(ub) ||
+                Math.abs(ua) > 1e6 || Math.abs(ub) > 1e6 ||
                 ua >= ub || !Number.isFinite(pa) ||
-                !Number.isFinite(pb) || pa > pb) return fail();
+                !Number.isFinite(pb) || Math.abs(pa) > 1e7 ||
+                Math.abs(pb) > 1e7 || pa > pb) return fail();
             addRow(t("probaExpectation"), fmtPlain((ua + ub) / 2));
             addRow(t("probaVariance"),
                 fmtPlain((ub - ua) ** 2 / 12));

@@ -113,3 +113,47 @@ test("studyInflections: x^3 -> 0, x^2 -> none", () => {
     assert.ok(points.some(p => Math.abs(p.x) < 0.05));
     assert.equal(studyInflections(x => x * x).length, 0);
 });
+
+test("audit 2026-12-18: roots of f=0 are an interval, tan roots near 0", () => {
+    assert.equal(studyRoots(() => 0), null);
+    assert.equal(studyRoots(() => 5).length, 0);
+    const tanRoots = studyRoots(x => Math.tan(x));
+    assert.ok(tanRoots.some(r => Math.abs(r) < 1e-6));
+    assert.ok(Math.max(...tanRoots.map(Math.abs)) < 20);
+});
+
+test("audit: tan inflections at k*pi, none at poles; abs none", () => {
+    const points = studyInflections(x => Math.tan(x));
+    assert.ok(points.length >= 3);
+    for (const p of points) {
+        assert.ok(Math.abs(p.y) < 1e-6, `pole inflection ${p.x},${p.y}`);
+    }
+    assert.equal(studyInflections(x => Math.abs(x)).length, 0);
+    assert.equal(studyInflections(x => 1 / x).length, 0);
+});
+
+test("audit: parseComplex rejects Infinity/huge/garbage inputs", () => {
+    assert.equal(parseComplex("9".repeat(400)), null);
+    assert.equal(parseComplex("3+" + "9".repeat(400) + "i"), null);
+    assert.equal(parseComplex("1" + "0".repeat(200)), null);
+    assert.equal(parseComplex("__proto__"), null);
+    assert.equal(parseComplex("constructor"), null);
+    assert.deepEqual({ ...parseComplex("-i") }, { re: 0, im: -1 });
+});
+
+test("audit: poissonCdf huge k returns fast, binomial edges", () => {
+    const { poissonCdf } = sandbox;
+    const start = Date.now();
+    near(poissonCdf(3, 1000000), 1, 1e-12);
+    assert.ok(Date.now() - start < 1000, "poissonCdf too slow");
+    near(binomialPmf(10, 0.5, 11), 0);
+    near(binomialCdf(500, 0.5, 500), 1, 1e-9);
+});
+
+test("audit: animation cancel redraws, share params capped", () => {
+    assert.match(source, /function cancelCurveReveal\(redraw = true\)/);
+    assert.match(source, /cancelCurveReveal\(false\)/);
+    assert.match(source, /sharedParameterCount > 20/);
+    assert.match(source, /gridStep/);
+    assert.match(source, /k > 1000/);
+});
