@@ -4667,27 +4667,37 @@ html { scroll-behavior: smooth; }
     border-top: 1px solid var(--hairline);
 }
 
+
 /* ============================================================
-   Restrained design refinement (v94, Abdelaziz 2026-12-18)
-   Goal: a precise instrument, not a generic generated page.
-   One radius scale (8 controls / 12 canvas+inputs / 16 cards),
-   hairline borders instead of layered shadows, flat surfaces,
-   no gradients, no pill-everything, no hover lift, no entrance
-   fade on the workspace. Layout geometry, breakpoints, canvas
-   sizing and fullscreen rules are untouched; this layer only
-   restyles surfaces. Graph stays empty on entry (script.js).
+   Consolidated design layer (CSS audit, 2026-12-18)
+   Replaces the stacked dry-refinement (v94) + warmth + neutral
+   focus + sticky-bar override layers with ONE predictable layer:
+   warm Apple light look, soft shadows, hairlines, accent tints,
+   neutral gray focus in the f(x) field, sticky mobile Plot bar.
+   Z-index scale: canvas internals 1-10 < panels 20 < toolbar
+   menus 50 < sticky header 100 < sticky plot bar 250 < toasts
+   300 < fullscreen graph 1000 (dialogs use the native top
+   layer above everything). Layout geometry/breakpoints above
+   stay authoritative; this layer only restyles + fixes.
    ============================================================ */
 :root {
     --line: #e3e3e8;
     --line-strong: #d2d2d7;
     --hairline: rgba(0, 0, 0, 0.09);
     --shadow: 0 4px 16px rgba(0, 0, 0, 0.10), 0 1px 3px rgba(0, 0, 0, 0.06);
-    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
+    --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 12px 32px rgba(16, 24, 40, 0.07);
     --focus: 0 0 0 3px rgba(0, 113, 227, 0.16);
     --glass: rgba(251, 251, 253, 0.86);
 }
+body {
+    background:
+        radial-gradient(900px 420px at 50% -120px, rgba(0, 113, 227, 0.08), rgba(0, 113, 227, 0) 70%),
+        #f5f5f7;
+}
+/* .app must not paint over the body tint */
+.app { background: transparent; }
 
-/* Header: quiet bar, hairline only */
+/* Header: quiet glass bar, hairline only */
 .app-header, .topbar {
     border-bottom: 1px solid var(--hairline);
     -webkit-backdrop-filter: saturate(150%) blur(12px);
@@ -4696,37 +4706,29 @@ html { scroll-behavior: smooth; }
 .brand-title { font-weight: 650; }
 .status-dot { box-shadow: none; }
 
-/* Workspace cards: flat white on the gray page, one hairline */
+/* Workspace cards */
 .dashboard { gap: 16px; }
-.controls-panel,
-.graph-panel {
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    background: var(--surface);
+.controls-panel, .graph-panel {
+    border: 1px solid rgba(0, 0, 0, 0.05);
+    border-radius: 20px;
+    background: #ffffff;
     box-shadow: var(--shadow-card);
 }
 .controls-panel { padding: 20px; }
 .graph-panel { padding: 16px; }
-.panel-heading h2,
-.graph-heading h2,
-.inspector-title {
-    font-size: 1.0625rem;
-    font-weight: 650;
-    letter-spacing: -0.018em;
+.panel-heading h2, .graph-heading h2, .inspector-title {
+    font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.018em;
 }
 
-/* Toolbar above the graph: plain bordered buttons, no pills */
+/* Toolbar above the graph */
 .graph-heading {
-    padding: 0 0 12px;
+    padding: 0 2px 12px;
     border-bottom: 1px solid var(--hairline);
     border-radius: 0;
     background: transparent;
 }
-.graph-heading #valuesTableBtn,
-.graph-heading #displayMenu summary,
-.graph-heading #exportMenu summary,
-.graph-heading #resetBtn,
-.graph-heading #fullscreenBtn,
+.graph-toolbar .secondary-btn,
+.graph-toolbar .graph-menu-summary,
 .header-actions .secondary-btn,
 .header-actions .header-button,
 .header-actions .graph-menu-summary {
@@ -4737,72 +4739,68 @@ html { scroll-behavior: smooth; }
     font-size: 0.8125rem;
     font-weight: 550;
 }
-.graph-heading #valuesTableBtn:hover,
-.graph-heading #displayMenu summary:hover,
-.graph-heading #exportMenu summary:hover,
-.graph-heading #resetBtn:hover,
-.graph-heading #fullscreenBtn:hover,
+.graph-toolbar .secondary-btn, .graph-toolbar .graph-menu-summary {
+    border: 1px solid #e3e3e8; border-radius: 12px; background: #ffffff;
+    box-shadow: 0 1px 3px rgba(16,24,40,.06);
+    transition: background .15s ease, border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+.graph-toolbar .secondary-btn:hover, .graph-toolbar .graph-menu-summary:hover,
 .header-actions .secondary-btn:hover,
 .header-actions .header-button:hover,
 .header-actions .graph-menu-summary:hover {
-    border-color: #b9b9c0;
-    background: #f5f5f7;
-    box-shadow: none;
-    transform: none;
+    background: #f0f6fe; border-color: rgba(0,113,227,.35);
+    transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,113,227,.12);
 }
-.graph-heading #valuesTableBtn { font-weight: 600; }
+.graph-toolbar .variation-open-button {
+    background: #e8f2fe; border-color: rgba(0,113,227,.30);
+    color: #0060c9; font-weight: 600;
+}
 
-/* Canvas frame: the graph is the product; frame it plainly */
-.canvas-wrapper,
-.graph-canvas-wrap {
+/* Canvas frame + overlays */
+.canvas-wrapper, .graph-canvas-wrap {
     margin: 12px 0 0;
-    border: 1px solid var(--line);
-    border-radius: 12px;
+    border: 1px solid #e8e8ed;
+    border-radius: 16px;
     background: #ffffff;
-    box-shadow: none;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 2px 10px rgba(16,24,40,.04);
 }
 .canvas-domain-banner {
     border: 1px solid var(--line);
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.94);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    box-shadow: none;
-    padding: 2px 7px;
+    border-radius: 999px; padding: 3px 10px;
+    background: rgba(255,255,255,.88); color: #424245;
+    font-size: .75rem; font-weight: 550; letter-spacing: .01em;
+    box-shadow: 0 1px 4px rgba(16,24,40,.08);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    max-width: calc(100% - 20px);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .canvas-zoom-controls {
     border: 1px solid var(--line-strong);
-    border-radius: 8px;
+    border-radius: 12px; overflow: hidden;
     background: var(--surface);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 2px 10px rgba(16,24,40,.10);
 }
 .canvas-zoom-controls button + button { border-left: 1px solid var(--line); }
-.graph-tooltip,
-.canvas-loading {
+.graph-tooltip, .canvas-loading {
     border: 1px solid var(--line);
     border-radius: 8px;
     background: var(--surface);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
-/* Result bar below the graph: quiet data chips */
+/* Result bar below the graph: quiet pill data chips */
 .graph-panel > .result-bar {
     padding: 12px 0 0;
     gap: 8px;
-    border-top: 0;
+    border-top: 0; border-bottom: 0;
     background: transparent;
 }
-.result-item,
-.analysis-chip {
+.result-item, .analysis-chip {
     min-height: 32px;
-    padding: 5px 10px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: #fbfbfd;
+    padding: 6px 12px;
+    border: 1px solid #e1e9f4;
+    border-radius: 999px;
+    background: #f5f8fd;
     font-size: 0.8125rem;
 }
 .result-label { color: var(--text-secondary); font-weight: 500; }
@@ -4814,365 +4812,16 @@ html { scroll-behavior: smooth; }
     background: transparent;
     font-size: 0.75rem;
 }
-
-/* Inputs: white fields, hairline border, accent only on focus */
-.expression-input {
-    height: 44px;
-    border: 1px solid var(--line-strong);
-    border-radius: 10px;
-    background: var(--surface);
-}
-.expression-input:hover { border-color: #b9b9c0; }
-.input-group input,
-.parameter-value,
-.parameter-bound-input {
-    border: 1px solid var(--line-strong);
-    border-radius: 10px;
-    background: var(--surface);
-}
-.input-group input { height: 40px; }
-.input-group input:hover { border-color: #b9b9c0; }
-.parameter-section {
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: #fbfbfd;
-}
-.field-label,
-.input-group label,
-.control-setting-label {
-    font-size: 0.8125rem;
-    font-weight: 550;
-    letter-spacing: -0.005em;
-}
-
-/* Primary action: solid accent rectangle, no glow shadow */
-.plot-button {
-    height: 44px;
-    border-radius: 10px;
-    background: var(--accent);
-    box-shadow: none;
-    font-size: 0.9375rem;
-    font-weight: 600;
-}
-.plot-button:hover { background: #0060c9; box-shadow: none; }
-.plot-button:active { transform: scale(0.99); }
-
-/* Secondary / ghost controls share one quiet style */
-.secondary-btn,
-.header-button,
-.graph-menu-summary,
-.keypad-toggle,
-.preset,
-.sequence-preset,
-.history-chip,
-.math-key,
-.footer-top-btn {
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: #fbfbfd;
-    box-shadow: none;
-}
-.secondary-btn:hover,
-.header-button:hover,
-.graph-menu-summary:hover,
-.keypad-toggle:hover,
-.preset:hover,
-.sequence-preset:hover,
-.history-chip:hover,
-.math-key:hover {
-    border-color: #b9b9c0;
-    background: #f5f5f7;
-}
-.add-function-button,
-.expression-history-heading button {
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: #0060c9;
-    font-weight: 550;
-}
-.add-function-button:hover,
-.expression-history-heading button:hover { background: var(--accent-tint); }
-.plot-key { border-color: transparent; background: var(--accent); color: #ffffff; }
-.plot-key:hover { background: #0060c9; border-color: transparent; }
-.try-chip {
-    border: 1px solid var(--line-strong);
-    border-radius: 8px;
-    background: var(--surface);
-    color: #0060c9;
-}
-.try-chip:hover { background: var(--accent-tint); }
-.expr-error { border-radius: 8px; }
-
-/* Segmented controls */
-.workspace-mode-switch,
-.graph-mode-switch,
-.angle-mode-toggle,
-.sequence-type-switch,
-.lang-switch,
-.controls-top-header .workspace-mode-switch {
-    border-radius: 10px;
-    background: #ececf0;
-}
-.workspace-mode-button,
-.graph-mode-button,
-.sequence-type-button,
-.angle-mode-button,
-.auto-bounds-button,
-.lang-switch button { border-radius: 7px; }
-.workspace-mode-button.is-active,
-.graph-mode-button.is-active,
-.sequence-type-button.is-active,
-.angle-mode-button.is-active,
-.auto-bounds-button.is-active,
-.lang-switch button.is-active,
-.lang-switch button[aria-pressed="true"],
-.controls-top-header .workspace-mode-button.is-active {
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.10), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
-}
-
-/* Menus: solid surface, one soft shadow (floating layer only) */
-.graph-menu-popover {
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: var(--surface);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
-}
-.graph-menu-popover .secondary-btn {
-    border-color: transparent;
-    border-radius: 7px;
-    background: transparent;
-}
-.graph-menu-popover .secondary-btn:hover { background: #f5f5f7; border-color: transparent; }
-
-/* Hero: editorial, not a landing-page billboard */
-.hero-section { padding: 56px 24px 8px; }
-.hero-title {
-    font-size: clamp(2rem, 4.5vw, 3rem);
-    font-weight: 650;
-    letter-spacing: -0.028em;
-    line-height: 1.12;
-}
-.hero-subtitle {
-    margin-top: 16px;
-    font-size: clamp(1rem, 1.6vw, 1.1875rem);
-    line-height: 1.55;
-}
-.hero-actions { margin-top: 26px; }
-.hero-cta {
-    min-height: 46px;
-    padding: 0 24px;
-    border-radius: 10px;
-    background: var(--accent);
-    box-shadow: none;
-    font-size: 1rem;
-    font-weight: 600;
-}
-.hero-cta:hover { background: #0060c9; }
-.hero-secondary { min-height: 46px; font-size: 1rem; color: #0060c9; }
-.hero-features { gap: 12px; margin-top: 40px; }
-.hero-feature {
-    padding: 18px;
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    background: var(--surface);
-    box-shadow: none;
-}
-.hero-feature strong { font-size: 0.9375rem; font-weight: 650; }
-.hero-feature span { font-size: 0.875rem; line-height: 1.5; }
-
-/* Tools: flat cards; featured = accent outline, no gradient */
-.tools-heading h2 { font-size: 1.375rem; font-weight: 650; letter-spacing: -0.02em; }
-.tool-card {
-    padding: 18px;
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    background: var(--surface);
-    box-shadow: none;
-}
-.tool-card:hover, .tool-card:focus-visible {
-    transform: none;
-    border-color: #b9b9c0;
-    background: #fbfbfd;
-    box-shadow: none;
-}
-.tool-card-featured {
-    background: var(--surface);
-    border-color: rgba(0, 113, 227, 0.45);
-    color: var(--text);
-}
-.tool-card-featured .tool-card-icon { color: var(--accent); }
-.tool-card-featured .tool-card-desc { color: var(--text-secondary); }
-.tool-card-featured .tool-card-open { color: #0060c9; }
-.tool-card-icon { font-size: 1.375rem; color: var(--text-secondary); }
-.tool-card-title { font-size: 1rem; font-weight: 650; letter-spacing: -0.01em; }
-.tool-card-desc { font-size: 0.875rem; line-height: 1.5; }
-.tool-card-open { font-size: 0.875rem; font-weight: 600; color: #0060c9; }
-.study-section h3 { border-bottom: 1px solid var(--line-strong); }
-.tool-canvas { border: 1px solid var(--line); border-radius: 12px; }
-
-/* No entrance choreography on the workspace itself */
-.result-bar, .graph-panel, .controls-panel, .control-panel,
-.tools-section .tool-card, .tools-heading, .analysis-chip {
-    animation: none;
-}
-button:active, .tool-card:active { transform: scale(0.99); }
-@media (hover: hover) {
-    .tool-card:hover { transform: none; box-shadow: none; }
-    .tool-card:active { transform: scale(0.99); }
-}
-
-/* Toast: solid, rectangular */
-.toast { border-radius: 10px; background: #1d1d1f; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18); }
-
-@media (max-width: 860px) {
-    .controls-panel,
-    .controls-panel.is-collapsed,
-    .graph-panel { border-radius: 16px; }
-    .graph-panel { padding: 12px; }
-    .controls-panel { padding: 16px; }
-    .canvas-wrapper,
-    .graph-canvas-wrap { border-radius: 12px; }
-    .graph-panel > .result-bar { padding: 10px 0 0; }
-    .result-item { min-height: 32px; padding: 5px 10px; }
-    .hero-section { padding: 36px 18px 4px; }
-    .hero-features { margin-top: 30px; }
-    .hero-feature { padding: 16px; }
-}
-@media (prefers-reduced-motion: reduce) {
-    button:active, .tool-card:active, .plot-button:active,
-    .hero-cta:active, .try-chip:active { transform: none !important; }
-}
-.terms-actions {
-    background: var(--surface);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    border-top: 1px solid var(--hairline);
-}
-.terms-accept {
-    min-height: 48px;
-    border-radius: 10px;
-    box-shadow: none;
-}
-.terms-accept:hover { background: #0060c9; }
-
-/* ===== Warmth restored (2026-12-18): friendly depth, restrained =====
-   Previous refinement read dry/flat. Soft shadows, rounder corners,
-   accent tints and gentle hovers return — without gradients/glow
-   everywhere or entrance choreography. */
-body {
-    background:
-        radial-gradient(900px 420px at 50% -120px, rgba(0, 113, 227, 0.08), rgba(0, 113, 227, 0) 70%),
-        #f5f5f7;
-}
-.controls-panel, .graph-panel {
-    border: 1px solid rgba(0, 0, 0, 0.05);
-    border-radius: 20px;
-    background: #ffffff;
-    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 12px 32px rgba(16, 24, 40, 0.07);
-}
-.canvas-wrapper, .graph-canvas-wrap {
-    border: 1px solid #e8e8ed;
-    border-radius: 16px;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 2px 10px rgba(16,24,40,.04);
-}
-.canvas-domain-banner {
-    border-radius: 999px; padding: 3px 10px;
-    background: rgba(255,255,255,.88); color: #424245;
-    font-size: .75rem; font-weight: 550; letter-spacing: .01em;
-    box-shadow: 0 1px 4px rgba(16,24,40,.08);
-    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
-}
-.canvas-zoom-controls { border-radius: 12px; box-shadow: 0 2px 10px rgba(16,24,40,.10); overflow: hidden; }
-/* Toolbar: soft white pills with a hint of accent on the main action */
-.graph-toolbar .secondary-btn, .graph-toolbar .graph-menu-summary {
-    border: 1px solid #e3e3e8; border-radius: 12px; background: #ffffff;
-    box-shadow: 0 1px 3px rgba(16,24,40,.06);
-    transition: background .15s ease, border-color .15s ease, transform .15s ease, box-shadow .15s ease;
-}
-.graph-toolbar .secondary-btn:hover, .graph-toolbar .graph-menu-summary:hover {
-    background: #f0f6fe; border-color: rgba(0,113,227,.35);
-    transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,113,227,.12);
-}
-.graph-toolbar .variation-open-button {
-    background: #e8f2fe; border-color: rgba(0,113,227,.30); color: #0060c9; font-weight: 600;
-}
-/* Expression field: roomy, placeholder never clipped by the prefix */
-.expression-input {
-    height: 50px; border-radius: 14px; background: #fbfcfe;
-    border: 1.5px solid #d8dbe3; padding: 0 8px 0 14px; gap: 2px;
-    transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
-}
-.expression-input:hover { border-color: #b9c4d6; }
-.expression-input:focus-within {
-    background: #ffffff; border-color: var(--accent);
-    box-shadow: 0 0 0 4px rgba(0,113,227,.14);
-}
-.expression-prefix { flex: 0 0 auto; padding-right: 6px; color: #1d1d1f; }
-.math-editor { padding: 6px 6px 6px 8px; }
-.math-editor.is-empty::before { color: #86868b; font-size: .9375rem; }
-.input-group input, .parameter-value, .parameter-bound-input {
-    border-radius: 12px; background: #fbfcfe; border-color: #d8dbe3;
-}
-.input-group input:focus, .parameter-value:focus {
-    background: #fff; box-shadow: 0 0 0 4px rgba(0,113,227,.14);
-}
-/* Primary action: confident blue with soft depth */
-.plot-button, .hero-cta, .terms-accept {
-    border-radius: 14px;
-    background: linear-gradient(180deg, #0a84ff, #0071e3);
-    box-shadow: 0 6px 16px rgba(0,113,227,.28), inset 0 1px 0 rgba(255,255,255,.25);
-    transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
-}
-.plot-button:hover, .hero-cta:hover, .terms-accept:hover {
-    background: linear-gradient(180deg, #0a84ff, #0060c9);
-    transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0,113,227,.32), inset 0 1px 0 rgba(255,255,255,.25);
-}
-.try-chip { border-radius: 999px; background: #f0f6fe; border-color: rgba(0,113,227,.22); padding: 6px 12px; }
-.try-chip:hover { background: #e0eefe; transform: translateY(-1px); }
-.result-item, .analysis-chip {
-    border-radius: 999px; background: #f5f8fd; border-color: #e1e9f4; padding: 6px 12px;
-}
-.workspace-mode-switch, .lang-switch { border-radius: 12px; background: #eceef2; }
-.workspace-mode-button.is-active, .lang-switch button.is-active,
-.lang-switch button[aria-pressed="true"] {
-    color: #0060c9; box-shadow: 0 2px 8px rgba(16,24,40,.12);
-}
-.header-button, .keypad-toggle { border-radius: 12px; background: #fff; box-shadow: 0 1px 3px rgba(16,24,40,.06); }
-.header-button:hover, .keypad-toggle:hover { background: #f0f6fe; border-color: rgba(0,113,227,.35); }
-/* Hero + tools: warm cards, gentle lift */
-.hero-title { letter-spacing: -.03em; }
-.hero-feature, .tool-card {
-    border-radius: 18px; border-color: rgba(0,0,0,.05); background: #fff;
-    box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 8px 24px rgba(16,24,40,.06);
-    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
-}
-.hero-feature:hover, .tool-card:hover, .tool-card:focus-visible {
-    transform: translateY(-3px); background: #fff; border-color: rgba(0,113,227,.25);
-    box-shadow: 0 4px 8px rgba(16,24,40,.05), 0 16px 36px rgba(0,113,227,.12);
-}
-.tool-card-featured { background: linear-gradient(180deg,#f5faff,#ffffff); border-color: rgba(0,113,227,.35); }
-.tool-card-icon, .hero-feature-icon { color: var(--accent); }
 .graph-footer .legend { font-weight: 550; color: #424245; }
-@media (max-width: 860px) {
-    .controls-panel, .graph-panel { border-radius: 18px; }
-    .expression-input { height: 52px; }
-}
-@media (prefers-reduced-motion: reduce) {
-    .graph-toolbar .secondary-btn:hover, .plot-button:hover, .hero-cta:hover,
-    .hero-feature:hover, .tool-card:hover, .try-chip:hover { transform: none; }
-}
 
-/* Neutral expression-field focus (Abdelaziz 2026-12-18): no blue
-   ring/glow/tint inside or around the f(x) field. Focus stays
-   visible for accessibility as a subtle gray border + soft gray
-   halo on the container only; the inner editor gets no outline
-   of its own (that was the second blue ring in his screenshot). */
+/* Inputs: white, hairline, NEUTRAL gray focus (no blue ring) */
 .expression-input {
+    height: auto; min-height: 50px;
+    border: 1.5px solid #d2d2d7;
+    border-radius: 14px;
     background: #ffffff;
-    border-color: #d2d2d7;
+    padding: 0 8px 0 14px; gap: 2px;
+    transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
 }
 .expression-input:hover { border-color: #b9b9c0; }
 .expression-input:focus-within {
@@ -5181,40 +4830,278 @@ body {
     box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.08);
 }
 .expression-input .math-editor:focus-visible,
-.expression-input input:focus-visible {
-    outline: none;
-    box-shadow: none;
-}
-/* Other text/number inputs share the same neutral focus. */
-.input-group input,
-.parameter-value,
-.parameter-bound-input {
+.expression-input input:focus-visible { outline: none; box-shadow: none; }
+.expression-prefix { flex: 0 0 auto; padding-right: 6px; color: #1d1d1f; }
+.math-editor { padding: 6px 6px 6px 8px; }
+.math-editor.is-empty::before { color: #86868b; font-size: .9375rem; }
+.input-group input, .parameter-value, .parameter-bound-input {
+    border: 1px solid #d2d2d7;
+    border-radius: 12px;
     background: #ffffff;
-    border-color: #d2d2d7;
 }
-.input-group input:hover,
-.parameter-value:hover,
+.input-group input { height: 40px; }
+.input-group input:hover, .parameter-value:hover,
 .parameter-bound-input:hover { border-color: #b9b9c0; }
-.input-group input:focus,
-.parameter-value:focus,
+.input-group input:focus, .parameter-value:focus,
 .parameter-bound-input:focus {
     background: #ffffff;
     border-color: #86868b;
     box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.08);
     outline: none;
 }
+.parameter-section {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fbfbfd;
+}
+.field-label, .input-group label, .control-setting-label {
+    font-size: 0.8125rem; font-weight: 550; letter-spacing: -0.005em;
+}
 
-/* Sticky mobile plot bar (Abdelaziz 2026-12-18): Plot stays
-   close to the user on phones while the plotter is on screen,
-   so the curve draws right there in the graph. Mobile only;
-   JS hides it in dialogs, fullscreen and with the keypad open. */
+/* Primary action */
+.plot-button, .hero-cta, .terms-accept {
+    border-radius: 14px;
+    background: linear-gradient(180deg, #0a84ff, #0071e3);
+    box-shadow: 0 6px 16px rgba(0,113,227,.28), inset 0 1px 0 rgba(255,255,255,.25);
+    transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
+}
+.plot-button { height: 44px; font-size: 0.9375rem; font-weight: 600; }
+.plot-button:hover, .hero-cta:hover, .terms-accept:hover {
+    background: linear-gradient(180deg, #0a84ff, #0060c9);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(0,113,227,.32), inset 0 1px 0 rgba(255,255,255,.25);
+}
+.plot-button:active { transform: scale(0.99); }
+
+/* Secondary / ghost controls */
+.secondary-btn, .header-button, .graph-menu-summary, .keypad-toggle,
+.preset, .sequence-preset, .history-chip, .math-key, .footer-top-btn {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fbfbfd;
+    box-shadow: none;
+}
+.secondary-btn:hover, .header-button:hover, .graph-menu-summary:hover,
+.keypad-toggle:hover, .preset:hover, .sequence-preset:hover,
+.history-chip:hover, .math-key:hover {
+    border-color: #b9b9c0; background: #f5f5f7;
+}
+.header-button, .keypad-toggle {
+    border-radius: 12px; background: #fff;
+    box-shadow: 0 1px 3px rgba(16,24,40,.06);
+}
+.header-button:hover, .keypad-toggle:hover {
+    background: #f0f6fe; border-color: rgba(0,113,227,.35);
+}
+.add-function-button, .expression-history-heading button {
+    border: 0; border-radius: 8px; background: transparent;
+    color: #0060c9; font-weight: 550;
+}
+.add-function-button:hover,
+.expression-history-heading button:hover { background: var(--accent-tint); }
+.plot-key { border-color: transparent; background: var(--accent); color: #ffffff; }
+.plot-key:hover { background: #0060c9; border-color: transparent; }
+.try-chip {
+    border: 1px solid rgba(0,113,227,.22);
+    border-radius: 999px;
+    background: #f0f6fe; color: #0060c9;
+    padding: 6px 12px;
+}
+.try-chip:hover { background: #e0eefe; transform: translateY(-1px); }
+.expr-error { border-radius: 8px; }
+
+/* Segmented controls */
+.workspace-mode-switch, .graph-mode-switch, .angle-mode-toggle,
+.sequence-type-switch, .lang-switch,
+.controls-top-header .workspace-mode-switch {
+    border-radius: 12px; background: #eceef2;
+}
+.workspace-mode-button, .graph-mode-button, .sequence-type-button,
+.angle-mode-button, .auto-bounds-button, .lang-switch button { border-radius: 7px; }
+.workspace-mode-button.is-active, .graph-mode-button.is-active,
+.sequence-type-button.is-active, .angle-mode-button.is-active,
+.auto-bounds-button.is-active, .lang-switch button.is-active,
+.lang-switch button[aria-pressed="true"],
+.controls-top-header .workspace-mode-button.is-active {
+    color: #0060c9;
+    box-shadow: 0 2px 8px rgba(16,24,40,.12), 0 0 0 0.5px rgba(0,0,0,.04);
+}
+
+/* Menus */
+.graph-menu-popover {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: 0 8px 28px rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.06);
+    max-width: calc(100vw - 24px);
+}
+.graph-menu-popover .secondary-btn {
+    border-color: transparent; border-radius: 7px; background: transparent;
+}
+.graph-menu-popover .secondary-btn:hover { background: #f5f5f7; border-color: transparent; }
+
+/* Hero: editorial, warm cards */
+.hero-section { padding: 56px 24px 8px; }
+.hero-title {
+    font-size: clamp(2rem, 4.5vw, 3rem);
+    font-weight: 650; letter-spacing: -0.03em; line-height: 1.12;
+}
+.hero-subtitle {
+    margin-top: 16px;
+    font-size: clamp(1rem, 1.6vw, 1.1875rem); line-height: 1.55;
+}
+.hero-actions { margin-top: 26px; }
+.hero-cta {
+    min-height: 46px; padding: 0 24px;
+    font-size: 1rem; font-weight: 600;
+}
+.hero-secondary { min-height: 46px; font-size: 1rem; color: #0060c9; }
+.hero-features { gap: 12px; margin-top: 40px; }
+.hero-feature, .tool-card {
+    padding: 18px;
+    border: 1px solid rgba(0,0,0,.05);
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 8px 24px rgba(16,24,40,.06);
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.hero-feature:hover, .tool-card:hover, .tool-card:focus-visible {
+    transform: translateY(-3px); background: #fff;
+    border-color: rgba(0,113,227,.25);
+    box-shadow: 0 4px 8px rgba(16,24,40,.05), 0 16px 36px rgba(0,113,227,.12);
+}
+.hero-feature strong { font-size: 0.9375rem; font-weight: 650; }
+.hero-feature span { font-size: 0.875rem; line-height: 1.5; }
+
+/* Tools */
+.tools-heading h2 { font-size: 1.375rem; font-weight: 650; letter-spacing: -0.02em; }
+.tools-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tool-card { min-width: 0; overflow-wrap: break-word; }
+.tool-card-featured {
+    background: linear-gradient(180deg,#f5faff,#ffffff);
+    border-color: rgba(0,113,227,.35);
+    color: var(--text);
+}
+.tool-card-featured .tool-card-icon { color: var(--accent); }
+.tool-card-featured .tool-card-desc { color: var(--text-secondary); }
+.tool-card-featured .tool-card-open { color: #0060c9; }
+.tool-card-icon, .hero-feature-icon { color: var(--accent); font-size: 1.375rem; }
+.tool-card-title { font-size: 1rem; font-weight: 650; letter-spacing: -0.01em; }
+.tool-card-desc { font-size: 0.875rem; line-height: 1.5; }
+.tool-card-open { font-size: 0.875rem; font-weight: 600; color: #0060c9; }
+.study-section h3 { border-bottom: 1px solid var(--line-strong); }
+.tool-canvas { border: 1px solid var(--line); border-radius: 12px; }
+.tool-form { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; }
+
+/* No entrance choreography on the workspace itself */
+.result-bar, .graph-panel, .controls-panel, .control-panel,
+.tools-section .tool-card, .tools-heading, .analysis-chip { animation: none; }
+button:active, .tool-card:active { transform: scale(0.99); }
+
+/* Toast */
+.toast {
+    border-radius: 10px; background: #1d1d1f;
+    box-shadow: 0 4px 16px rgba(0,0,0,.18);
+    overflow-wrap: anywhere;
+}
+
+/* Terms */
+.terms-actions {
+    background: var(--surface);
+    border-top: 1px solid var(--hairline);
+}
+.terms-accept { min-height: 48px; }
+
+/* ---- Audit layout fixes (all breakpoints) ---- */
+/* Dashboard no longer forces a full viewport of dead space
+   under the hero; content height rules. */
+.dashboard { min-height: 0; }
+/* Footer grid can shrink instead of overflowing at 1024px */
+.footer-grid { grid-template-columns: 1.7fr repeat(4, minmax(0, 1fr)); }
+/* Back-to-top must not sit on footer text */
+.footer-bottom-bar { padding-right: 56px; }
+/* Dialogs track the dynamic viewport (iOS Safari chrome) */
+.guide-dialog { height: min(85dvh, 760px); max-height: 85dvh; }
+/* Fullscreen: 100vw includes the desktop scrollbar -> overflow */
+.graph-panel:fullscreen, .graph-panel.is-fullscreen,
+.app.is-fullscreen .graph-panel { width: 100%; height: 100dvh; }
+/* Sticky graph only when it fully fits; on short viewports it
+   clipped its own bottom (result bar/footer unreachable) */
+@media (min-width: 960px) and (max-height: 759px) {
+    .graph-panel { position: relative; top: auto; }
+}
+/* Coarse pointers: 44px targets must not overflow fixed-height
+   containers (lang switch, segmented controls, keypad keys) */
+@media (pointer: coarse) {
+    .lang-switch { height: auto; min-height: 44px; }
+    .math-key { min-height: 44px; }
+    .guide-close { width: 44px; height: 44px; }
+    .try-examples-dismiss { width: 44px; height: 44px; }
+    .footer-mobile-link { min-height: 44px; }
+}
+
+@media (max-width: 900px) {
+    .tools-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+    .controls-panel, .controls-panel.is-collapsed, .graph-panel { border-radius: 18px; }
+    .graph-panel { padding: 12px; }
+    .controls-panel { padding: 16px; }
+    .canvas-wrapper, .graph-canvas-wrap { border-radius: 12px; }
+    .expression-input { min-height: 52px; }
+    .hero-section { padding: 36px 18px 4px; }
+    .hero-features { margin-top: 30px; }
+    .hero-feature { padding: 16px; }
+    /* Result strip scrolls sideways; keep end padding so the
+       last chip is never flush/clipped */
+    .graph-panel > .result-bar { padding: 10px 2px 2px; }
+}
+@media (max-width: 640px) {
+    /* Toolbar two-row grid: icon columns match the 44px touch
+       height (was 40px columns vs 44px !important buttons =
+       overlap/clipping) */
+    .graph-heading { padding: 10px; }
+    .graph-heading .header-secondary-actions {
+        grid-template-columns: minmax(0,1fr) minmax(0,1fr) 44px 44px;
+    }
+    .graph-heading #resetBtn, .graph-heading #fullscreenBtn {
+        width: 44px; min-width: 44px; flex: 0 0 44px;
+    }
+    .tools-grid { grid-template-columns: minmax(0, 1fr); }
+    .tool-form { grid-template-columns: minmax(0, 1fr); }
+    /* Anchor jumps land clear of header + sticky plot bar */
+    #plotter, #outils { scroll-margin-top: 64px; }
+    .graph-panel {
+        scroll-margin-top: 64px;
+        scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    }
+    .tools-section, .app-footer {
+        scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    }
+}
+/* Hero features stay 2-up on phones (375-414px); the old 420px
+   1-column row layout made four tall awkward cards */
+@media (max-width: 420px) {
+    .hero-features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hero-feature { flex-direction: column; flex-wrap: nowrap; }
+    .hero-feature span { flex-basis: auto; }
+}
+@media (max-width: 340px) {
+    .hero-features { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Sticky mobile plot bar: Plot stays close to the user.
+   No body padding hacks (they caused layout jumps when the bar
+   toggled); scroll-margin above handles clearance, toasts lift. */
 .sticky-plot-bar { display: none; }
 @media (max-width: 640px) {
     .sticky-plot-bar {
         position: fixed;
         left: 0; right: 0; bottom: 0;
         z-index: 250;
-        padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+        padding: 10px max(16px, env(safe-area-inset-left, 0px))
+                 calc(10px + env(safe-area-inset-bottom, 0px))
+                 max(16px, env(safe-area-inset-right, 0px));
         background: rgba(255, 255, 255, 0.92);
         -webkit-backdrop-filter: blur(12px);
         backdrop-filter: blur(12px);
@@ -5225,34 +5112,69 @@ body {
     .sticky-plot-bar:not([hidden]) { display: block; }
     .sticky-plot-bar.is-visible { transform: translateY(0); }
     .sticky-plot-button {
-        width: 100%;
-        min-height: 52px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        font-size: 1rem;
-    }
-    /* Keep footer content and toasts clear of the bar. */
-    body.has-sticky-plot-bar .app-footer {
-        padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+        width: 100%; min-height: 52px;
+        display: flex; align-items: center; justify-content: center;
+        gap: 8px; font-size: 1rem;
     }
     body.has-sticky-plot-bar .toast-region {
         bottom: calc(96px + env(safe-area-inset-bottom, 0px));
-    }
-    /* Result bar / tools must be scrollable clear of the bar. */
-    body.has-sticky-plot-bar .dashboard,
-    body.has-sticky-plot-bar .tools-section {
-        padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
-    }
-    .graph-panel {
-        scroll-margin-top: 64px;
-        scroll-margin-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
     }
     .sticky-plot-bar[hidden] { display: none !important; }
 }
 body.graph-focus-mode .sticky-plot-bar,
 .app.is-fullscreen .sticky-plot-bar { display: none !important; }
+
 @media (prefers-reduced-motion: reduce) {
     .sticky-plot-bar { transition: none; }
+    button:active, .tool-card:active, .plot-button:active,
+    .hero-cta:active, .try-chip:active { transform: none !important; }
+    .graph-toolbar .secondary-btn:hover, .plot-button:hover,
+    .hero-cta:hover, .hero-feature:hover, .tool-card:hover,
+    .try-chip:hover { transform: none; }
 }
+
+/* ---- Desktop/tablet audit fixes ---- */
+.dashboard { background: transparent; }
+.footer-grid, .footer-bottom-bar { max-width: 1392px; }
+.app-header, .topbar {
+    padding-inline: max(20px, calc((100vw - 1392px) / 2));
+}
+.footer-top-btn { right: max(24px, calc((100vw - 1392px) / 2)); }
+.result-item, .analysis-chip { max-width: 100%; min-width: 0; }
+.result-item strong, .analysis-chip strong { min-width: 0; overflow-wrap: anywhere; }
+.graph-tooltip { overflow: hidden; text-overflow: ellipsis; }
+.graph-heading { min-height: 46px; }
+.canvas-wrapper, .graph-canvas-wrap { margin-top: 12px; }
+.graph-heading { padding-bottom: 0; border-bottom: 0; }
+.tool-form select:focus {
+    border-color: #86868b; outline: none;
+    box-shadow: 0 0 0 3px rgba(0,0,0,.08);
+}
+@media (min-width: 861px) {
+    .footer-bottom-bar { padding-right: 56px; }
+}
+@media (max-width: 860px) {
+    .footer-bottom-bar { padding-right: 0; }
+    .guide-dialog { height: 88dvh; max-height: 88dvh; }
+    /* Tablet footer: show mobile footer block, not just bottom bar */
+    .footer-mobile { display: flex; flex-direction: column; gap: 14px;
+        width: 100%; max-width: 480px; margin: 0 auto; }
+    .footer-bottom-bar { display: none; }
+    .app-footer { padding: 22px 18px calc(18px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 861px) and (max-width: 959px) {
+    .controls-panel, .graph-panel {
+        width: 100%; max-width: 720px; margin-inline: auto;
+    }
+    .tools-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (min-width: 960px) and (max-height: 920px) {
+    .graph-panel { position: relative; top: auto; }
+}
+@media (max-width: 1180px) and (min-width: 861px) {
+    .graph-heading .reset-label, .graph-heading .fullscreen-label { display: none; }
+    .graph-heading #resetBtn, .graph-heading #fullscreenBtn {
+        width: 40px; min-width: 40px; padding: 0; flex: 0 0 40px;
+    }
+}
+.tools-section { margin-top: 4px; }
