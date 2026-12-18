@@ -4666,3 +4666,9 @@ html { scroll-behavior: smooth; }
     .hero-cta { transition: none; }
     .hero-cta:active { transform: none; }
 }
+
+/* Result/analysis chips below the graph (Abdelaziz, 2026-12-18) */
+.graph-panel > .result-bar {
+    border-bottom: 0;
+    border-top: 1px solid var(--hairline);
+}
