@@ -2401,24 +2401,26 @@ function scrollToGraphOnMobile() {
     });
 }
 
+// Harmonised with the page palette (neutral grays + the single
+// #0071e3 accent) so canvas and chrome read as one product.
 const canvasPalette = {
     canvas: "#FFFFFF",
-    text: "#0F172A",
-    muted: "#475569",
-    minorGrid: "#f1f5f9",
-    majorGrid: "#e2e8f0",
-    axis: "#475569",
-    crosshair: "rgba(15, 23, 42, 0.32)",
-    blue: "#0066FF",
-    green: "#059669",
-    purple: "#7C3AED",
-    pink: "#DB2777",
-    orange: "#D97706",
-    blueFill: "rgba(0, 102, 255, 0.12)",
-    greenFill: "rgba(5, 150, 105, 0.12)",
-    blueBoundary: "rgba(0, 102, 255, 0.42)",
-    greenBoundary: "rgba(5, 150, 105, 0.42)",
-    sequenceStem: "rgba(5, 150, 105, 0.34)"
+    text: "#1d1d1f",
+    muted: "#5e5e63",
+    minorGrid: "#f5f5f7",
+    majorGrid: "#e3e3e8",
+    axis: "#86868b",
+    crosshair: "rgba(29, 29, 31, 0.32)",
+    blue: "#0071e3",
+    green: "#248a3d",
+    purple: "#8944ab",
+    pink: "#d6336c",
+    orange: "#bf4800",
+    blueFill: "rgba(0, 113, 227, 0.10)",
+    greenFill: "rgba(36, 138, 61, 0.10)",
+    blueBoundary: "rgba(0, 113, 227, 0.42)",
+    greenBoundary: "rgba(36, 138, 61, 0.42)",
+    sequenceStem: "rgba(36, 138, 61, 0.34)"
 };
 
 function scheduleAutoPlot() {
@@ -2694,7 +2696,10 @@ function restoreLastState() {
     updateAngleModeUI();
     updateParameterAvailability();
     updateGResultPending();
-    fetchAndPlot();
+    // Abdelaziz: the graph stays empty on entry. The last
+    // expression/view are restored into the fields only; the
+    // curve is drawn when the user plots. (Share links still
+    // plot immediately: opening one is an explicit request.)
     return true;
 }
 function refreshComfortLanguage() {
