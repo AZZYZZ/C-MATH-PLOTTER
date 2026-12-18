@@ -93,6 +93,9 @@ test("tangent to x^2 at x=2 is y=4x-4", () => {
     assert.equal(tangentEquationPlain(1, 2, 1), "y=x+1");
     assert.equal(tangentEquationPlain(0, 0, -1), "y=-x");
     assert.equal(tangentEquationPlain(3, 9, 6), "y=6*x-9");
+    // Exploding slope/intercept near a singularity: no equation.
+    assert.equal(tangentEquationPlain(0, 1, 3.45e308), "");
+    assert.equal(tangentEquationPlain(1, 1e16, 2), "");
 });
 
 test("negative zero is normalized in formatted coordinates", () => {
@@ -103,7 +106,18 @@ test("negative zero is normalized in formatted coordinates", () => {
     // Genuine negatives keep their sign.
     assert.equal(formatNumber(-0.001, 3), "-0.001");
     assert.equal(formatNumber(-4, 3), "-4.000");
-    assert.equal(formatNumber(-2.702145090225613e42, 3), "-2.702e+42");
+    // Astronomical magnitudes read as infinity, not e+42 noise.
+    assert.equal(formatNumber(-2.702145090225613e42, 3), "−∞");
+    assert.equal(formatNumber(3.45e308, 3), "+∞");
+    assert.equal(formatNumber(1e15, 3), "+∞");
+    assert.equal(formatNumber(-1e15, 3), "−∞");
+    assert.equal(formatNumber(Infinity, 3), "+∞");
+    assert.equal(formatNumber(-Infinity, 3), "−∞");
+    assert.equal(formatNumber(NaN, 3), "undefined");
+    assert.equal(formatNumber(null, 3), "undefined");
+    // Legitimately large values below the cap keep scientific form.
+    assert.equal(formatNumber(9.999e14, 3), "9.999e+14");
+    assert.equal(formatNumber(-1.5e12, 3), "-1.5e+12");
     assert.equal(formatNumber(12345678, 3), "1.235e+7");
     assert.equal(formatNumber(9999999, 3), "9999999.000");
     assert.equal(formatNumber(1e7, 3), "1e+7");

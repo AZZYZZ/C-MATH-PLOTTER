@@ -115,3 +115,14 @@ test("formatVariationNumber: pi fractions, rationals, noise snapping", () => {
     assert.equal(formatVariationNumber(0.827), "0.827");
     assert.equal(formatVariationNumber(null), "‖");
 });
+
+test("huge variation values read as infinity, not e+308", () => {
+    assert.equal(formatVariationNumber(3.45e308), "+∞");
+    assert.equal(formatVariationNumber(-1e15), "−∞");
+    assert.equal(formatVariationNumber(Infinity), "+∞");
+    assert.equal(formatVariationNumber(-Infinity), "−∞");
+    assert.equal(formatVariationNumber(null), "‖");
+    assert.equal(formatVariationNumber(NaN), "‖");
+    // Below the cap, large values still format numerically.
+    assert.ok(!formatVariationNumber(12345).includes("∞"));
+});

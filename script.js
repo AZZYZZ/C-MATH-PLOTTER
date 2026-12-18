@@ -2359,10 +2359,21 @@ function scheduleAutoPlot() {
 }
 
 function formatNumber(value, digits = 3) {
-    if (value === null || !Number.isFinite(Number(value))) {
+    if (value === null || value === undefined) {
         return t("undefined");
     }
     const number = Number(value);
+    if (Number.isNaN(number)) return t("undefined");
+    // Astronomical magnitudes (near a singularity a derivative or
+    // f'' can reach 3e+308) read as infinity, not as a meaningless
+    // scientific-notation number. Threshold 1e15: scientific
+    // notation still shows legitimately large values below it
+    // (1e7..1e15), while doubles lose integer precision around
+    // 2^53 ~ 9e15 and the graph already drops |y| >= 1e6, so a
+    // bigger readout carries no usable information here.
+    if (!Number.isFinite(number) || Math.abs(number) >= 1e15) {
+        return number > 0 ? "+∞" : "−∞";
+    }
     // Snap floating-point dust (e.g. extremum x = -2.776e-15) to 0
     // instead of showing meaningless scientific notation.
     if (Math.abs(number) <= 1e-12) return (0).toFixed(digits);
@@ -2371,7 +2382,8 @@ function formatNumber(value, digits = 3) {
     // integral readout). Use compact scientific notation instead.
     if (number !== 0 && (Math.abs(number) >= 1e7 ||
         Math.abs(number) < Math.pow(10, -digits - 1))) {
-        return number.toExponential(digits).replace(/\.?(\d*?)0+e/, "$1e");
+        return number.toExponential(digits)
+            .replace(/(\.\d*?)0+e/, "$1e").replace(/\.e/, "e");
     }
     const text = number.toFixed(digits);
     // Normalize "-0.000" (from -0 or tiny negatives rounding to zero).
@@ -3365,14 +3377,14 @@ function updateTangentResult() {
         Number.isFinite(currentData.xval) &&
         Number.isFinite(currentData.yval) &&
         Number.isFinite(currentData.derivative);
-    tangentResultItem.classList.toggle("is-hidden", !hasTangent);
-    if (!hasTangent) {
+    const plain = hasTangent ? tangentEquationPlain(
+        currentData.xval, currentData.yval, currentData.derivative) : "";
+    tangentResultItem.classList.toggle("is-hidden", !plain);
+    if (!plain) {
         tangentResult.textContent = "";
         return;
     }
 
-    const plain = tangentEquationPlain(
-        currentData.xval, currentData.yval, currentData.derivative);
     tangentResult.innerHTML =
         `<span class="math-typeset tangent-math">${renderMathHTML(plain)}</span>`;
 }
@@ -4320,6 +4332,11 @@ function areaBetweenFromSamples(functionPoints, secondPoints, minX, maxX) {
 // Plain-syntax tangent equation, e.g. "y=4*x-4", ready to typeset.
 function tangentEquationPlain(x0, y0, slope) {
     if (![x0, y0, slope].every(Number.isFinite)) return "";
+    // Near a singularity the slope/intercept explode toward
+    // infinity; an equation like y=3.45e+308*x is meaningless,
+    // so report no tangent (caller hides the row).
+    if (Math.abs(slope) >= 1e15 ||
+        Math.abs(y0 - slope * x0) >= 1e15) return "";
     const trim = value => {
         const rounded = Math.round(value * 1000) / 1000;
         return String(Object.is(rounded, -0) ? 0 : rounded);
@@ -4361,8 +4378,13 @@ function variationGcd(a, b) {
 // rationals (1/2, 5/2) within tolerance, else trimmed decimals.
 function formatVariationNumber(value, tolerance = 6e-4) {
     if (value === null || value === undefined ||
-        !Number.isFinite(Number(value))) return "‖";
+        Number.isNaN(Number(value))) return "‖";
     const number = Number(value);
+    // Same astronomical-magnitude rule as formatNumber: a huge
+    // finite endpoint/extremum value is a limit toward infinity.
+    if (!Number.isFinite(number) || Math.abs(number) >= 1e15) {
+        return number > 0 ? "+∞" : "−∞";
+    }
     if (Math.abs(number) <= 1e-9) return "0";
     const tol = Math.max(1e-9, tolerance);
     const rounded = Math.round(number);
