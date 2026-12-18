@@ -4529,34 +4529,6 @@ canvas:focus-visible,
 .expression-input:has(.math-editor[aria-invalid="true"]) {
     border-color: #f87171;
 }
-/* Welcoming empty state over the blank graph. */
-.graph-empty {
-    position: absolute;
-    inset: 0;
-    z-index: 5;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 24px;
-    text-align: center;
-    pointer-events: none;
-}
-.graph-empty-title {
-    margin: 0;
-    color: var(--text);
-    font-size: 1.05rem;
-    font-weight: 600;
-}
-.graph-empty-text {
-    margin: 0;
-    color: var(--text-secondary);
-    font-size: 0.9rem;
-    line-height: 1.5;
-    max-width: 340px;
-}
-.graph-empty-chip { pointer-events: auto; margin-top: 4px; }
 /* Plot-button spinner while computing (calm, no layout jump:
    the slot is always reserved, only opacity changes). */
 .plot-spinner {

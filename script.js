@@ -81,7 +81,6 @@ const graphLiveSummary = document.getElementById("graphLiveSummary");
 const tryExamples = document.getElementById("tryExamples");
 const tryExamplesDismiss = document.getElementById("tryExamplesDismiss");
 const exprError = document.getElementById("exprError");
-const graphEmptyState = document.getElementById("graphEmptyState");
 const toastRegion = document.getElementById("toastRegion");
 const plotButton = document.getElementById("plotBtn");
 const functionResultsRow = document.getElementById("functionResultsRow");
@@ -1969,8 +1968,6 @@ const TRANSLATIONS = {
         probaError: "Vérifiez les paramètres (n entier ≥ 1, 0 ≤ p ≤ 1, σ > 0, λ > 0, a < b).",
         tryExample: "Essayez :",
         dismissHint: "Masquer les exemples",
-        emptyGraphTitle: "Votre courbe apparaîtra ici",
-        emptyGraphText: "Écrivez une fonction à gauche, ou essayez un exemple :",
         linkCopied: "Lien copié ✓",
         serverWaking: "Le serveur se réveille, encore quelques secondes…",
         errEmptyParens: "Petit souci : des parenthèses vides (). Écrivez par exemple sin(x).",
@@ -2277,8 +2274,6 @@ const TRANSLATIONS = {
         probaError: "Check parameters (integer n ≥ 1, 0 ≤ p ≤ 1, σ > 0, λ > 0, a < b).",
         tryExample: "Try:",
         dismissHint: "Hide examples",
-        emptyGraphTitle: "Your curve will appear here",
-        emptyGraphText: "Type a function on the left, or try an example:",
         linkCopied: "Link copied ✓",
         serverWaking: "The server is waking up, a few more seconds…",
         errEmptyParens: "Small issue: empty parentheses (). Try writing sin(x), for example.",
@@ -2623,11 +2618,6 @@ function showToast(message) {
         window.setTimeout(() => toast.remove(), 320);
     }, 2600);
 }
-function updateGraphEmptyState() {
-    if (!graphEmptyState) return;
-    graphEmptyState.hidden = !(workspaceMode === "function" &&
-        !currentData && !exprInput.value.trim());
-}
 function updateTryExamples() {
     if (!tryExamples) return;
     tryExamples.hidden = hintDismissed ||
@@ -2731,7 +2721,6 @@ function updateResultBarVisibility() {
         graphModeSwitch.hidden && analysisSummary.hidden;
     resultBar.classList.toggle("has-results", !resultBar.hidden);
     updateResultBarFade();
-    updateGraphEmptyState();
     updateTryExamples();
 }
 
@@ -8744,7 +8733,6 @@ function scheduleSequencePlot() {
     });
 exprInput.addEventListener("input", () => {
     clearExpressionError();
-    updateGraphEmptyState();
     updateTryExamples();
     if (!exprInput.value.trim()) {
         hasFunctionResults = false;
@@ -8838,7 +8826,6 @@ typesetStaticMathLabels();
 loadExpressionHistory();
 restoreSharedGraphState();
 restoreLastState();
-updateGraphEmptyState();
 updateTryExamples();
 MathEngine.initialize();
 window.addEventListener("pagehide", () => MathEngine.releaseBuffers());
