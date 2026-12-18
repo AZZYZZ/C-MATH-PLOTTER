@@ -1901,6 +1901,70 @@ const TRANSLATIONS = {
         exitFullscreen: "Quitter le plein écran",
         manual: "Manuel",
         showInspector: "Afficher l’inspecteur",
+        toolsTitle: "Outils bac & fac",
+        toolsSubtitle: "Étude complète, suites, nombres complexes et probabilités — tout ce qu'il faut pour le bac et la fac.",
+        studyTitle: "Étude complète de fonction",
+        studyCardDesc: "Domaine, limites, dérivée, asymptotes, extrema, racines… en un clic.",
+        suitesCardTitle: "Suites numériques",
+        suitesCardDesc: "Termes, monotonie, limite et somme Sₙ, explicites ou récurrentes.",
+        complexTitle: "Nombres complexes",
+        complexCardDesc: "Module, argument, formes, plan complexe et opérations.",
+        probaTitle: "Probabilités",
+        probaCardDesc: "Lois binomiale, normale, de Poisson et uniforme.",
+        openTool: "Ouvrir",
+        closeTool: "Fermer",
+        studyEmpty: "Tracez d'abord une fonction f(x), puis ouvrez l'étude complète.",
+        studyNumericNote: "Résultats numériques (échantillonnage) : vérifiez les cas particuliers à la main, comme à l'examen.",
+        studyDomain: "Domaine de définition",
+        studyLimits: "Limites aux bornes",
+        studyParity: "Parité et périodicité",
+        studyDerivative: "Dérivée et sens de variation",
+        studyAsymptotes: "Asymptotes",
+        studyExtrema: "Extrema",
+        studyRoots: "Racines (f(x) = 0)",
+        studyInflection: "Points d'inflexion",
+        studyTangents: "Tangentes remarquables",
+        studyEven: "f est paire : courbe symétrique par rapport à l'axe des ordonnées.",
+        studyOdd: "f est impaire : courbe symétrique par rapport à l'origine.",
+        studyNeither: "f n'est ni paire ni impaire.",
+        studyPeriodic: "Périodicité détectée : période 2π (à vérifier).",
+        studyNone: "Aucun détecté numériquement.",
+        studyVertical: "verticale",
+        studyHorizontal: "horizontale",
+        studyOblique: "oblique",
+        studyMinimum: "Minimum",
+        studyMaximum: "Maximum",
+        studyTangentAt: "Tangente en",
+        studyPrint: "Imprimer / PDF",
+        studyVariationLink: "Voir le tableau de variation",
+        seqAnalysis: "Analyse de la suite",
+        seqIncreasing: "Croissante sur les termes calculés",
+        seqDecreasing: "Décroissante sur les termes calculés",
+        seqConstant: "Constante sur les termes calculés",
+        seqNotMonotone: "Non monotone (alternée ou irrégulière)",
+        seqLimit: "Limite estimée",
+        seqDiverges: "Semble diverger (termes de plus en plus grands en valeur absolue)",
+        seqSum: "Somme des termes affichés",
+        complexInput: "Nombre complexe z",
+        complexInput2: "Deuxième nombre z₂ (opérations)",
+        complexCompute: "Calculer",
+        complexModulus: "Module",
+        complexArgument: "Argument",
+        complexConjugate: "Conjugué",
+        complexInverse: "Inverse 1/z",
+        complexTrigForm: "Forme trigonométrique",
+        complexExpForm: "Forme exponentielle",
+        complexError: "Écrivez z comme 3+4i, -2i, 5…",
+        probaLaw: "Loi",
+        probaBinomial: "Binomiale B(n, p)",
+        probaNormal: "Normale N(μ, σ)",
+        probaPoisson: "Poisson P(λ)",
+        probaUniform: "Uniforme U(a, b)",
+        probaCompute: "Calculer",
+        probaExpectation: "Espérance E(X)",
+        probaVariance: "Variance V(X)",
+        probaStd: "Écart-type σ(X)",
+        probaError: "Vérifiez les paramètres (n entier ≥ 1, 0 ≤ p ≤ 1, σ > 0, λ > 0, a < b).",
         hideInspector: "Masquer l’inspecteur"
     },
     en: {
@@ -2137,6 +2201,70 @@ const TRANSLATIONS = {
         exitFullscreen: "Exit fullscreen",
         manual: "Manual",
         showInspector: "Show inspector",
+        toolsTitle: "High-school & university tools",
+        toolsSubtitle: "Full function study, sequences, complex numbers and probability — everything for school and university.",
+        studyTitle: "Full function study",
+        studyCardDesc: "Domain, limits, derivative, asymptotes, extrema, roots… in one click.",
+        suitesCardTitle: "Sequences",
+        suitesCardDesc: "Terms, monotonicity, limit and sum Sₙ, explicit or recursive.",
+        complexTitle: "Complex numbers",
+        complexCardDesc: "Modulus, argument, forms, complex plane and operations.",
+        probaTitle: "Probability",
+        probaCardDesc: "Binomial, normal, Poisson and uniform distributions.",
+        openTool: "Open",
+        closeTool: "Close",
+        studyEmpty: "Plot a function f(x) first, then open the full study.",
+        studyNumericNote: "Numerical results (sampling): check special cases by hand, as in an exam.",
+        studyDomain: "Domain",
+        studyLimits: "Limits at the bounds",
+        studyParity: "Parity and periodicity",
+        studyDerivative: "Derivative and monotonicity",
+        studyAsymptotes: "Asymptotes",
+        studyExtrema: "Extrema",
+        studyRoots: "Roots (f(x) = 0)",
+        studyInflection: "Inflection points",
+        studyTangents: "Notable tangents",
+        studyEven: "f is even: graph symmetric about the y-axis.",
+        studyOdd: "f is odd: graph symmetric about the origin.",
+        studyNeither: "f is neither even nor odd.",
+        studyPeriodic: "Periodicity detected: period 2π (to verify).",
+        studyNone: "None detected numerically.",
+        studyVertical: "vertical",
+        studyHorizontal: "horizontal",
+        studyOblique: "oblique",
+        studyMinimum: "Minimum",
+        studyMaximum: "Maximum",
+        studyTangentAt: "Tangent at",
+        studyPrint: "Print / PDF",
+        studyVariationLink: "See the variation table",
+        seqAnalysis: "Sequence analysis",
+        seqIncreasing: "Increasing over the computed terms",
+        seqDecreasing: "Decreasing over the computed terms",
+        seqConstant: "Constant over the computed terms",
+        seqNotMonotone: "Not monotone (alternating or irregular)",
+        seqLimit: "Estimated limit",
+        seqDiverges: "Seems to diverge (terms growing in absolute value)",
+        seqSum: "Sum of displayed terms",
+        complexInput: "Complex number z",
+        complexInput2: "Second number z₂ (operations)",
+        complexCompute: "Compute",
+        complexModulus: "Modulus",
+        complexArgument: "Argument",
+        complexConjugate: "Conjugate",
+        complexInverse: "Inverse 1/z",
+        complexTrigForm: "Trigonometric form",
+        complexExpForm: "Exponential form",
+        complexError: "Write z like 3+4i, -2i, 5…",
+        probaLaw: "Distribution",
+        probaBinomial: "Binomial B(n, p)",
+        probaNormal: "Normal N(μ, σ)",
+        probaPoisson: "Poisson P(λ)",
+        probaUniform: "Uniform U(a, b)",
+        probaCompute: "Compute",
+        probaExpectation: "Expectation E(X)",
+        probaVariance: "Variance V(X)",
+        probaStd: "Standard deviation σ(X)",
+        probaError: "Check parameters (integer n ≥ 1, 0 ≤ p ≤ 1, σ > 0, λ > 0, a < b).",
         hideInspector: "Hide inspector"
     }
 };
@@ -8532,4 +8660,835 @@ langEnButton.addEventListener("click", () => setLanguage("en"));
 
         });
     });
+})();
+
+// ============================================================
+// Outils bac & fac : étude complète, suites (analyse),
+// nombres complexes, probabilités. Frontend only, numeric.
+// ============================================================
+// TOOLS START
+function parseComplex(text) {
+    if (typeof text !== "string") return null;
+    let s = text.trim().toLowerCase().replace(/\s+/g, "")
+        .replace(/,/g, ".").replace(/−/g, "-");
+    if (!s) return null;
+    if (s === "i" || s === "+i") return { re: 0, im: 1 };
+    if (s === "-i") return { re: 0, im: -1 };
+    const num = "[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)";
+    let m = s.match(new RegExp(`^(${num})$`));
+    if (m) return { re: parseFloat(m[1]), im: 0 };
+    m = s.match(new RegExp(`^(${num})?i$`));
+    if (m) return { re: 0, im: m[1] === undefined || m[1] === "+" ? 1
+        : m[1] === "-" ? -1 : parseFloat(m[1]) };
+    m = s.match(new RegExp(`^(${num})([+-](?:\\d+(?:\\.\\d*)?|\\.\\d+)?)i$`));
+    if (m) {
+        const imPart = m[2] === "+" ? 1 : m[2] === "-" ? -1
+            : parseFloat(m[2]);
+        return { re: parseFloat(m[1]), im: imPart };
+    }
+    m = s.match(new RegExp(`^(${num})i([+-](?:\\d+(?:\\.\\d*)?|\\.\\d+))$`));
+    if (m) return { re: parseFloat(m[2]), im: parseFloat(m[1]) };
+    return null;
+}
+function complexOps(z, w) {
+    const add = { re: z.re + w.re, im: z.im + w.im };
+    const sub = { re: z.re - w.re, im: z.im - w.im };
+    const mul = { re: z.re * w.re - z.im * w.im,
+        im: z.re * w.im + z.im * w.re };
+    const den = w.re * w.re + w.im * w.im;
+    const div = den === 0 ? null : {
+        re: (z.re * w.re + z.im * w.im) / den,
+        im: (z.im * w.re - z.re * w.im) / den
+    };
+    return { add, sub, mul, div };
+}
+function complexInfo(z) {
+    const modulus = Math.hypot(z.re, z.im);
+    const argument = modulus === 0 ? null : Math.atan2(z.im, z.re);
+    const den = z.re * z.re + z.im * z.im;
+    return {
+        modulus,
+        argument,
+        conjugate: { re: z.re, im: -z.im },
+        inverse: den === 0 ? null
+            : { re: z.re / den, im: -z.im / den }
+    };
+}
+function logGamma(x) {
+    const c = [0.99999999999980993, 676.5203681218851,
+        -1259.1392167224028, 771.32342877765313,
+        -176.61502916214059, 12.507343278686905,
+        -0.13857109526572012, 9.9843695780195716e-6,
+        1.5056327351493116e-7];
+    if (x < 0.5) {
+        return Math.log(Math.PI) - Math.log(Math.sin(Math.PI * x)) -
+            logGamma(1 - x);
+    }
+    x -= 1;
+    let a = c[0];
+    const t = x + 7.5;
+    for (let i = 1; i < 9; i++) a += c[i] / (x + i);
+    return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) -
+        t + Math.log(a);
+}
+function binomialPmf(n, p, k) {
+    if (k < 0 || k > n) return 0;
+    if (p === 0) return k === 0 ? 1 : 0;
+    if (p === 1) return k === n ? 1 : 0;
+    return Math.exp(logGamma(n + 1) - logGamma(k + 1) -
+        logGamma(n - k + 1) + k * Math.log(p) +
+        (n - k) * Math.log(1 - p));
+}
+function binomialCdf(n, p, k) {
+    let s = 0;
+    for (let i = 0; i <= Math.min(k, n); i++) s += binomialPmf(n, p, i);
+    return Math.min(1, s);
+}
+function poissonPmf(lambda, k) {
+    if (k < 0) return 0;
+    return Math.exp(-lambda + k * Math.log(lambda) - logGamma(k + 1));
+}
+function poissonCdf(lambda, k) {
+    let s = 0;
+    for (let i = 0; i <= k; i++) s += poissonPmf(lambda, i);
+    return Math.min(1, s);
+}
+function erfApprox(x) {
+    const sign = x < 0 ? -1 : 1;
+    const ax = Math.abs(x);
+    const t = 1 / (1 + 0.3275911 * ax);
+    const y = 1 - (((((1.061405429 * t - 1.453152027) * t) +
+        1.421413741) * t - 0.284496736) * t + 0.254829592) * t *
+        Math.exp(-ax * ax);
+    return sign * y;
+}
+function normalCdf(mu, sigma, x) {
+    return 0.5 * (1 + erfApprox((x - mu) / (sigma * Math.SQRT2)));
+}
+function normalPdf(mu, sigma, x) {
+    const z = (x - mu) / sigma;
+    return Math.exp(-0.5 * z * z) / (sigma * Math.sqrt(2 * Math.PI));
+}
+function analyzeSequenceTerms(terms) {
+    // terms: [{n, u}] finite values only are used.
+    const vals = terms.filter(term => Number.isFinite(term.u));
+    if (vals.length < 2) return null;
+    let inc = true, dec = true, constant = true;
+    for (let i = 1; i < vals.length; i++) {
+        const d = vals[i].u - vals[i - 1].u;
+        const eps = 1e-12 * Math.max(1, Math.abs(vals[i].u));
+        if (d < -eps) inc = false;
+        if (d > eps) dec = false;
+        if (Math.abs(d) > eps) constant = false;
+    }
+    const sum = vals.reduce((acc, term) => acc + term.u, 0);
+    const last = vals[vals.length - 1].u;
+    const prev = vals[vals.length - 2].u;
+    const tail = vals.slice(-6).map(term => term.u);
+    const tailSpread = Math.max(...tail) - Math.min(...tail);
+    let limit = null, diverges = false;
+    if (Math.abs(last) > 1e6 && Math.abs(last) > Math.abs(prev)) {
+        diverges = true;
+    } else if (tailSpread < 1e-6 * Math.max(1, Math.abs(last)) ||
+        (vals.length >= 8 &&
+            Math.abs(last - prev) < 0.02 * Math.max(1e-9,
+                Math.abs(vals[1].u - vals[0].u)) &&
+            tailSpread < 0.05 * Math.max(1, Math.abs(last)))) {
+        limit = last;
+    } else if (Math.abs(last) > 100 &&
+        Math.abs(last) > 1.5 * Math.abs(vals[Math.floor(vals.length / 2)].u)) {
+        diverges = true;
+    }
+    return {
+        monotonicity: constant ? "constant"
+            : inc ? "increasing" : dec ? "decreasing" : "none",
+        sum, limit, diverges, count: vals.length
+    };
+}
+function studyParity(evaluate) {
+    const points = [0.3, 0.7, 1.3, 2.1, 3.7];
+    let even = true, odd = true, compared = 0;
+    for (const x of points) {
+        const fp = evaluate(x), fm = evaluate(-x);
+        if (!Number.isFinite(fp) || !Number.isFinite(fm)) continue;
+        compared++;
+        const tol = 1e-6 * Math.max(1, Math.abs(fp), Math.abs(fm));
+        if (Math.abs(fp - fm) > tol) even = false;
+        if (Math.abs(fp + fm) > tol) odd = false;
+    }
+    if (!compared) return "unknown";
+    if (even && !odd) return "even";
+    if (odd && !even) return "odd";
+    if (even && odd) return "even";
+    return "neither";
+}
+function studyObliqueAsymptote(evaluate, side) {
+    // side: +1 for x->+inf, -1 for x->-inf. Returns {a,b} or null.
+    // Slope from a difference quotient (converges far faster than
+    // f(x)/x for rational functions), intercept from f(x)-a*x.
+    const slopeAt = X => (evaluate(2 * X) - evaluate(X)) / X;
+    const X1 = side * 1e4, X2 = side * 1e5;
+    const a1 = slopeAt(X1), a = slopeAt(X2);
+    if (!Number.isFinite(a1) || !Number.isFinite(a)) return null;
+    if (Math.abs(a) < 1e-9) return null;
+    if (Math.abs(a - a1) > 1e-4 * Math.max(1, Math.abs(a))) return null;
+    const b1 = evaluate(X1) - a * X1;
+    const b = evaluate(X2) - a * X2;
+    if (!Number.isFinite(b1) || !Number.isFinite(b)) return null;
+    if (Math.abs(b - b1) > 1e-3 * Math.max(1, Math.abs(b))) return null;
+    return { a, b };
+}
+function studyRoots(evaluate, lo = -50, hi = 50, steps = 4000) {
+    const roots = [];
+    let prevX = lo, prevY = evaluate(lo);
+    for (let i = 1; i <= steps; i++) {
+        const x = lo + (hi - lo) * i / steps;
+        const y = evaluate(x);
+        if (Number.isFinite(prevY) && Number.isFinite(y) &&
+            prevY !== 0 && Math.sign(prevY) !== Math.sign(y) &&
+            Math.abs(prevY) < 1e6 && Math.abs(y) < 1e6) {
+            let a = prevX, b = x, fa = prevY;
+            for (let j = 0; j < 60; j++) {
+                const mid = (a + b) / 2, fm = evaluate(mid);
+                if (!Number.isFinite(fm)) break;
+                if (Math.sign(fm) === Math.sign(fa)) { a = mid; fa = fm; }
+                else b = mid;
+            }
+            const root = (a + b) / 2;
+            if (Number.isFinite(evaluate(root)) &&
+                Math.abs(evaluate(root)) < 1e-4 &&
+                !roots.some(r => Math.abs(r - root) < 1e-3)) {
+                roots.push(root);
+            }
+        }
+        if (y === 0 && Number.isFinite(y) &&
+            !roots.some(r => Math.abs(r - x) < 1e-3)) roots.push(x);
+        prevX = x; prevY = y;
+        if (roots.length >= 12) break;
+    }
+    return roots;
+}
+function studyInflections(evaluate, lo = -30, hi = 30, steps = 2400) {
+    const second = x => {
+        const h = 1e-3 * Math.max(1, Math.abs(x));
+        const fp = evaluate(x + h), f0 = evaluate(x), fm = evaluate(x - h);
+        if (![fp, f0, fm].every(Number.isFinite)) return NaN;
+        return (fp - 2 * f0 + fm) / (h * h);
+    };
+    const points = [];
+    let prevX = lo, prevY = second(lo);
+    for (let i = 1; i <= steps; i++) {
+        const x = lo + (hi - lo) * i / steps;
+        const y = second(x);
+        if (Number.isFinite(prevY) && Number.isFinite(y) &&
+            Math.abs(prevY) > 1e-9 && Math.abs(y) > 1e-9 &&
+            Math.sign(prevY) !== Math.sign(y) &&
+            Math.abs(prevY) < 1e8 && Math.abs(y) < 1e8) {
+            const mid = (prevX + x) / 2;
+            const fy = evaluate(mid);
+            if (Number.isFinite(fy) &&
+                !points.some(p => Math.abs(p.x - mid) < 0.05)) {
+                points.push({ x: mid, y: fy });
+            }
+        }
+        if (Number.isFinite(y) && Math.abs(y) > 1e-9) {
+            prevX = x; prevY = y;
+        }
+        if (points.length >= 8) break;
+    }
+    return points;
+}
+// TOOLS END
+
+(function initBacFacTools() {
+    const $ = id => document.getElementById(id);
+    const fmt = (v, d = 4) => {
+        if (v === null || v === undefined || Number.isNaN(v)) return "—";
+        if (!Number.isFinite(v)) return v > 0 ? "+∞" : "−∞";
+        return formatVariationNumber(v, 5e-5) ??
+            String(Number(v.toFixed(d)));
+    };
+    const fmtPlain = (v, d = 6) => {
+        if (!Number.isFinite(v)) return fmt(v);
+        const r = Number(v.toFixed(d));
+        return String(r).replace("-", "−");
+    };
+    const esc = s => String(s).replace(/[&<>"']/g,
+        c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;",
+            '"': "&quot;", "'": "&#39;" }[c]));
+
+    // Dialog open/close (backdrop click + Esc is native).
+    document.querySelectorAll("[data-close-dialog]").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const dlg = $(btn.dataset.closeDialog);
+            if (dlg && dlg.open) dlg.close();
+        });
+    });
+    ["studyDialog", "complexDialog", "probaDialog"].forEach(id => {
+        const dlg = $(id);
+        if (!dlg) return;
+        dlg.addEventListener("click", event => {
+            const rect = dlg.getBoundingClientRect();
+            if (event.clientX < rect.left || event.clientX > rect.right ||
+                event.clientY < rect.top || event.clientY > rect.bottom) {
+                dlg.close();
+            }
+        });
+    });
+    const openDialog = id => {
+        const dlg = $(id);
+        if (dlg && !dlg.open) dlg.showModal();
+    };
+
+    // ---------- Suites : analyse sous le tableau des termes ----------
+    const seqAnalysisEl = $("sequenceAnalysis");
+    const renderSequenceAnalysis = () => {
+        if (!seqAnalysisEl || typeof sequenceData === "undefined" ||
+            !sequenceData || !Array.isArray(sequenceData.terms)) {
+            if (seqAnalysisEl) seqAnalysisEl.hidden = true;
+            return;
+        }
+        const analysis = analyzeSequenceTerms(sequenceData.terms);
+        if (!analysis) { seqAnalysisEl.hidden = true; return; }
+        const monoKey = {
+            increasing: "seqIncreasing", decreasing: "seqDecreasing",
+            constant: "seqConstant", none: "seqNotMonotone"
+        }[analysis.monotonicity];
+        const limitLine = analysis.diverges
+            ? `<li>${esc(t("seqLimit"))} : ${esc(t("seqDiverges"))}</li>`
+            : analysis.limit !== null
+                ? `<li>${esc(t("seqLimit"))} : lim uₙ ≈ ${fmt(analysis.limit)}</li>`
+                : "";
+        seqAnalysisEl.innerHTML =
+            `<h3>${esc(t("seqAnalysis"))}</h3><ul>` +
+            `<li>${esc(t(monoKey))}</li>${limitLine}` +
+            `<li>${esc(t("seqSum"))} S ≈ ${fmtPlain(analysis.sum)}</li></ul>`;
+        seqAnalysisEl.hidden = false;
+    };
+    const termsBody = $("sequenceTermsBody");
+    if (termsBody && window.MutationObserver) {
+        new MutationObserver(renderSequenceAnalysis)
+            .observe(termsBody, { childList: true });
+    }
+    const suitesBtn = $("openSuitesButton");
+    if (suitesBtn) suitesBtn.addEventListener("click", async () => {
+        if (workspaceMode !== "sequence") {
+            await setWorkspaceMode("sequence");
+        }
+        document.querySelector(".dashboard")
+            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        const input = $("sequenceExpr");
+        if (input) input.focus();
+    });
+
+    // ---------- Étude complète ----------
+    const formatLine = (slope, intercept) => {
+        if (Math.abs(slope - Math.round(slope)) < 1e-6) {
+            slope = Math.round(slope);
+        }
+        if (Math.abs(intercept - Math.round(intercept)) < 1e-6) {
+            intercept = Math.round(intercept);
+        }
+        const slopeText = slope === 0 ? ""
+            : slope === 1 ? "x"
+            : slope === -1 ? "−x"
+            : `${fmtPlain(slope, 4)}x`;
+        if (!slopeText) return `y = ${fmtPlain(intercept, 4)}`;
+        return `y = ${slopeText} ${intercept >= 0 ? "+" : "−"} ` +
+            fmtPlain(Math.abs(intercept), 4);
+    };
+    const derivativeAt = (evaluate, x) => {
+        const h = 1e-5 * Math.max(1, Math.abs(x));
+        const fp = evaluate(x + h), fm = evaluate(x - h);
+        if (!Number.isFinite(fp) || !Number.isFinite(fm)) return NaN;
+        return (fp - fm) / (2 * h);
+    };
+    const renderStudy = () => {
+        const content = $("studyContent");
+        if (!content) return;
+        const hasFunction = workspaceMode !== "sequence" &&
+            plottedFunctionExpression &&
+            exprInput.value.trim() === plottedFunctionExpression;
+        if (!hasFunction || MathEngine.mode !== "wasm") {
+            content.innerHTML =
+                `<p class="study-note">${esc(t("studyEmpty"))}</p>`;
+            return;
+        }
+        const expression = normalizeMathExpression(
+            substituteParameters(plottedFunctionExpression));
+        const a = Number(parameterAInput.value);
+        const b = Number(parameterBInput.value);
+        const angleDegrees = angleMode === "deg";
+        const evaluate = x => {
+            try {
+                const y = MathEngine.evaluatePoint(
+                    expression, x, a, b, angleDegrees);
+                return y === null || y === undefined ? NaN : Number(y);
+            } catch (error) { return NaN; }
+        };
+        let model = currentVariationModel;
+        if (!model) {
+            try { model = buildRealDomainVariationModel(evaluate); }
+            catch (error) { model = null; }
+        }
+        if (!model) {
+            content.innerHTML =
+                `<p class="study-note">${esc(t("studyEmpty"))}</p>`;
+            return;
+        }
+        const nodes = model.nodes;
+        const section = (titleKey, items) =>
+            `<div class="study-section"><h3>${esc(t(titleKey))}</h3>` +
+            (items.length
+                ? `<ul>${items.map(i => `<li>${i}</li>`).join("")}</ul>`
+                : `<ul><li>${esc(t("studyNone"))}</li></ul>`) + "</div>";
+
+        // Domaine
+        const excluded = nodes.filter(n =>
+            Number.isFinite(n.x) &&
+            (n.kind === "discontinuity" || n.kind === "domain" ||
+                n.undefined));
+        const leftFinite = Number.isFinite(nodes[0].x);
+        const rightFinite = Number.isFinite(nodes[nodes.length - 1].x);
+        let domain = "D<sub>f</sub> = ℝ";
+        if (leftFinite || rightFinite || excluded.length) {
+            const lo = leftFinite ? fmt(nodes[0].x) : "−∞";
+            const hi = rightFinite
+                ? fmt(nodes[nodes.length - 1].x) : "+∞";
+            const loExcluded = leftFinite && excluded.some(
+                n => Math.abs(n.x - nodes[0].x) < 1e-9);
+            const hiExcluded = rightFinite && excluded.some(
+                n => Math.abs(n.x - nodes[nodes.length - 1].x) < 1e-9);
+            const innerExcluded = excluded.filter(n =>
+                (!leftFinite || Math.abs(n.x - nodes[0].x) >= 1e-9) &&
+                (!rightFinite ||
+                    Math.abs(n.x - nodes[nodes.length - 1].x) >= 1e-9));
+            domain = `D<sub>f</sub> = ${loExcluded || !leftFinite ? "]" : "["}` +
+                `${lo} ; ${hi}${hiExcluded || !rightFinite ? "[" : "]"}` +
+                (innerExcluded.length
+                    ? ` \\ {${innerExcluded.map(n => fmt(n.x)).join(" ; ")}}`
+                    : "");
+        }
+        // Limites
+        const limits = [];
+        nodes.forEach((node, i) => {
+            if (node.kind === "discontinuity" || node.kind === "domain") {
+                if (node.leftLabel) limits.push(
+                    `lim<sub>x→${fmt(node.x)}<sup>−</sup></sub> f(x) = ${esc(node.leftLabel)}`);
+                if (node.rightLabel) limits.push(
+                    `lim<sub>x→${fmt(node.x)}<sup>+</sup></sub> f(x) = ${esc(node.rightLabel)}`);
+            } else if (i === 0 || i === nodes.length - 1) {
+                limits.push(
+                    `lim<sub>x→${esc(node.xLabel)}</sub> f(x) = ${esc(node.yLabel ?? "—")}`);
+            }
+        });
+        // Parité / périodicité
+        const parity = studyParity(evaluate);
+        const parityItems = [esc(t(
+            parity === "even" ? "studyEven"
+                : parity === "odd" ? "studyOdd" : "studyNeither"))];
+        if (/\b(sin|cos|tan)\b/.test(expression)) {
+            let periodic = true, compared = 0;
+            for (const x of [0.4, 1.1, 2.3]) {
+                const f1 = evaluate(x), f2 = evaluate(x + 2 * Math.PI);
+                if (!Number.isFinite(f1) || !Number.isFinite(f2)) continue;
+                compared++;
+                if (Math.abs(f1 - f2) >
+                    1e-5 * Math.max(1, Math.abs(f1))) periodic = false;
+            }
+            if (periodic && compared) {
+                parityItems.push(esc(t("studyPeriodic")));
+            }
+        }
+        // Dérivée / variation
+        const variationItems = model.intervals.map((interval, i) => {
+            const from = nodes[i].xLabel, to = nodes[i + 1].xLabel;
+            const arrow = interval.sign > 0 ? "↗"
+                : interval.sign < 0 ? "↘" : "→";
+            const sign = interval.sign > 0 ? "f′(x) &gt; 0"
+                : interval.sign < 0 ? "f′(x) &lt; 0" : "f′(x) = 0";
+            return `]${esc(from)} ; ${esc(to)}[ : ${sign}, f ${arrow}`;
+        });
+        // Asymptotes
+        const asymptotes = [];
+        excluded.forEach(node => {
+            const infiniteSide = [node.leftLabel, node.rightLabel]
+                .some(label => label && label.includes("∞"));
+            if (infiniteSide) asymptotes.push(
+                `${esc(t("studyVertical"))} : x = ${fmt(node.x)}`);
+        });
+        const firstNode = nodes[0], lastNode = nodes[nodes.length - 1];
+        if (!Number.isFinite(firstNode.x) && firstNode.yLabel &&
+            !firstNode.yLabel.includes("∞")) {
+            asymptotes.push(
+                `${esc(t("studyHorizontal"))} : y = ${esc(firstNode.yLabel)} (x → −∞)`);
+        }
+        if (!Number.isFinite(lastNode.x) && lastNode.yLabel &&
+            !lastNode.yLabel.includes("∞")) {
+            asymptotes.push(
+                `${esc(t("studyHorizontal"))} : y = ${esc(lastNode.yLabel)} (x → +∞)`);
+        }
+        [[-1, "−∞"], [1, "+∞"]].forEach(([side, label]) => {
+            const oblique = studyObliqueAsymptote(evaluate, side);
+            if (oblique) asymptotes.push(
+                `${esc(t("studyOblique"))} : ${formatLine(oblique.a, oblique.b)} (x → ${label})`);
+        });
+        // Extrema, racines, inflexions, tangentes
+        const extrema = nodes
+            .filter(n => n.kind === "min" || n.kind === "max")
+            .map(n => `${esc(t(n.kind === "min"
+                ? "studyMinimum" : "studyMaximum"))} : f(${fmt(n.x)}) = ${fmt(n.y)}`);
+        const roots = studyRoots(evaluate)
+            .map(r => `x ≈ ${fmt(r)}`);
+        const inflections = studyInflections(evaluate)
+            .map(p => `(${fmt(p.x)} ; ${fmt(p.y)})`);
+        const tangentPoints = [];
+        if (Number.isFinite(evaluate(0))) tangentPoints.push(0);
+        nodes.filter(n => n.kind === "min" || n.kind === "max")
+            .slice(0, 3).forEach(n => {
+                if (!tangentPoints.some(x => Math.abs(x - n.x) < 1e-6)) {
+                    tangentPoints.push(n.x);
+                }
+            });
+        const tangents = tangentPoints.map(x0 => {
+            const slope = derivativeAt(evaluate, x0);
+            const y0 = evaluate(x0);
+            if (!Number.isFinite(slope) || !Number.isFinite(y0)) return null;
+            const intercept = y0 - slope * x0;
+            return `${esc(t("studyTangentAt"))} x₀ = ${fmt(x0)} : ` +
+                formatLine(slope, intercept);
+        }).filter(Boolean);
+
+        content.innerHTML =
+            `<p class="study-expr">f(x) = ${esc(plottedFunctionExpression)}</p>` +
+            section("studyDomain", [domain]) +
+            section("studyLimits", limits) +
+            section("studyParity", parityItems) +
+            section("studyDerivative", variationItems) +
+            section("studyAsymptotes", asymptotes) +
+            section("studyExtrema", extrema) +
+            section("studyRoots", roots) +
+            section("studyInflection", inflections) +
+            section("studyTangents", tangents) +
+            `<p class="study-note">${esc(t("studyNumericNote"))}</p>`;
+    };
+    const studyBtn = $("openStudyButton");
+    if (studyBtn) studyBtn.addEventListener("click", () => {
+        renderStudy();
+        openDialog("studyDialog");
+    });
+    const studyPrint = $("studyPrintButton");
+    if (studyPrint) studyPrint.addEventListener("click",
+        () => window.print());
+    const studyVariation = $("studyVariationButton");
+    if (studyVariation) studyVariation.addEventListener("click", () => {
+        const dlg = $("studyDialog");
+        if (dlg && dlg.open) dlg.close();
+        const variationBtn = $("valuesTableBtn");
+        if (variationBtn) variationBtn.click();
+    });
+
+    // ---------- Nombres complexes ----------
+    const formatComplex = z => {
+        const re = fmtPlain(z.re), im = fmtPlain(Math.abs(z.im));
+        if (Math.abs(z.im) < 5e-13) return re;
+        if (Math.abs(z.re) < 5e-13) {
+            return `${z.im < 0 ? "−" : ""}${im === "1" ? "" : im}i`;
+        }
+        return `${re} ${z.im >= 0 ? "+" : "−"} ${im === "1" ? "" : im}i`;
+    };
+    const piFraction = angle => {
+        if (angle === null) return "";
+        const ratio = angle / Math.PI;
+        for (let den = 1; den <= 12; den++) {
+            const num = Math.round(ratio * den);
+            if (Math.abs(ratio - num / den) < 1e-9 && num !== 0) {
+                const sign = num < 0 ? "−" : "";
+                const absNum = Math.abs(num);
+                const numText = absNum === 1 ? "π" : `${absNum}π`;
+                return den === 1 ? `${sign}${numText}`
+                    : `${sign}${numText}/${den}`;
+            }
+        }
+        return Math.abs(angle) < 1e-12 ? "0" : "";
+    };
+    const drawComplexPlane = (z, w) => {
+        const canvas = $("complexCanvas");
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        const pts = [z, w].filter(Boolean);
+        const range = Math.max(2,
+            ...pts.map(p => Math.max(Math.abs(p.re), Math.abs(p.im)) * 1.3));
+        const sx = v => W / 2 + v / range * (W / 2 - 24);
+        const sy = v => H / 2 - v / range * (H / 2 - 24);
+        ctx.strokeStyle = "#e8e8ed"; ctx.lineWidth = 1;
+        for (let g = -Math.floor(range); g <= Math.floor(range); g++) {
+            ctx.beginPath(); ctx.moveTo(sx(g), 0); ctx.lineTo(sx(g), H); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, sy(g)); ctx.lineTo(W, sy(g)); ctx.stroke();
+        }
+        ctx.strokeStyle = "#86868b"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(0, sy(0)); ctx.lineTo(W, sy(0)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(sx(0), 0); ctx.lineTo(sx(0), H); ctx.stroke();
+        ctx.fillStyle = "#6e6e73"; ctx.font = "13px -apple-system, sans-serif";
+        ctx.fillText("Re", W - 30, sy(0) - 8);
+        ctx.fillText("Im", sx(0) + 8, 18);
+        const drawPoint = (p, color, label) => {
+            ctx.strokeStyle = color; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(sx(0), sy(0));
+            ctx.lineTo(sx(p.re), sy(p.im)); ctx.stroke();
+            ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(sx(p.re), sy(p.im));
+            ctx.lineTo(sx(p.re), sy(0)); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(sx(p.re), sy(p.im));
+            ctx.lineTo(sx(0), sy(p.im)); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = color;
+            ctx.beginPath(); ctx.arc(sx(p.re), sy(p.im), 5, 0, 7); ctx.fill();
+            ctx.font = "600 14px Georgia, serif";
+            ctx.fillText(label, sx(p.re) + 9, sy(p.im) - 9);
+        };
+        if (w) drawPoint(w, "#ff9500", "z₂");
+        drawPoint(z, "#0071e3", "z");
+    };
+    const renderComplex = () => {
+        const z = parseComplex($("complexZ").value);
+        const wText = $("complexZ2").value.trim();
+        const w = wText ? parseComplex(wText) : null;
+        const errorEl = $("complexError");
+        if (!z || (wText && !w)) {
+            errorEl.textContent = t("complexError");
+            errorEl.hidden = false;
+            return;
+        }
+        errorEl.hidden = true;
+        const info = complexInfo(z);
+        const argText = info.argument === null ? "—"
+            : `${fmtPlain(info.argument)} rad` +
+              (piFraction(info.argument)
+                  ? ` = ${piFraction(info.argument)}` : "") +
+              ` (${fmtPlain(info.argument * 180 / Math.PI, 2)}°)`;
+        const rows = [
+            ["z", formatComplex(z)],
+            [t("complexModulus") + " |z|", fmtPlain(info.modulus)],
+            [t("complexArgument") + " arg(z)", argText],
+            [t("complexConjugate") + " z̄", formatComplex(info.conjugate)],
+            [t("complexInverse"),
+                info.inverse ? formatComplex(info.inverse) : "—"],
+            [t("complexTrigForm"),
+                info.argument === null ? "0"
+                    : `${fmtPlain(info.modulus)}(cos θ + i sin θ), θ = ${fmtPlain(info.argument)}`],
+            [t("complexExpForm"),
+                info.argument === null ? "0"
+                    : `${fmtPlain(info.modulus)}·e^{i·${fmtPlain(info.argument)}}`]
+        ];
+        if (w) {
+            const ops = complexOps(z, w);
+            rows.push(
+                ["z + z₂", formatComplex(ops.add)],
+                ["z − z₂", formatComplex(ops.sub)],
+                ["z × z₂", formatComplex(ops.mul)],
+                ["z ÷ z₂", ops.div ? formatComplex(ops.div) : "—"]);
+        }
+        $("complexResults").innerHTML =
+            `<table class="tool-results-table"><tbody>` +
+            rows.map(([k, v]) =>
+                `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`
+            ).join("") + "</tbody></table>";
+        drawComplexPlane(z, w);
+    };
+    const complexBtn = $("openComplexButton");
+    if (complexBtn) complexBtn.addEventListener("click", () => {
+        openDialog("complexDialog");
+        renderComplex();
+    });
+    const complexCompute = $("complexComputeButton");
+    if (complexCompute) complexCompute.addEventListener("click", renderComplex);
+    ["complexZ", "complexZ2"].forEach(id => {
+        const input = $(id);
+        if (input) input.addEventListener("keydown", event => {
+            if (event.key === "Enter") renderComplex();
+        });
+    });
+
+    // ---------- Probabilités ----------
+    const probaParamDefs = {
+        binomial: [["n", "n", 10], ["p", "p", 0.5], ["k", "k", 5]],
+        normal: [["mu", "μ", 0], ["sigma", "σ", 1],
+            ["pa", "a", -1], ["pb", "b", 1]],
+        poisson: [["lambda", "λ", 3], ["k", "k", 2]],
+        uniform: [["ua", "a", 0], ["ub", "b", 1],
+            ["pa", "P(a ≤ X ≤ …) a", 0.25], ["pb", "… b", 0.75]]
+    };
+    const renderProbaParams = () => {
+        const law = $("probaLawSelect").value;
+        $("probaParams").innerHTML = probaParamDefs[law].map(
+            ([id, label, value]) =>
+                `<div class="input-group"><label for="proba-${id}">${esc(label)}</label>` +
+                `<input type="number" step="any" id="proba-${id}" value="${value}"></div>`
+        ).join("");
+    };
+    const probaValue = id => Number($(`proba-${id}`)?.value);
+    const drawBars = (labels, values, highlight) => {
+        const canvas = $("probaCanvas");
+        const ctx = canvas.getContext("2d");
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        const maxV = Math.max(...values, 1e-9);
+        const padL = 36, padB = 28, padT = 14;
+        const bw = (W - padL - 12) / values.length;
+        ctx.strokeStyle = "#86868b"; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(padL, padT);
+        ctx.lineTo(padL, H - padB); ctx.lineTo(W - 8, H - padB); ctx.stroke();
+        values.forEach((v, i) => {
+            const h = v / maxV * (H - padB - padT);
+            ctx.fillStyle = i === highlight ? "#ff9500" : "#0071e3";
+            ctx.fillRect(padL + i * bw + 2, H - padB - h,
+                Math.max(2, bw - 4), h);
+            ctx.fillStyle = "#6e6e73";
+            ctx.font = "11px -apple-system, sans-serif";
+            ctx.textAlign = "center";
+            if (values.length <= 31 || i % 2 === 0) {
+                ctx.fillText(String(labels[i]),
+                    padL + i * bw + bw / 2, H - padB + 16);
+            }
+        });
+        ctx.textAlign = "left";
+    };
+    const drawDensity = (pdf, lo, hi, shadeLo, shadeHi) => {
+        const canvas = $("probaCanvas");
+        const ctx = canvas.getContext("2d");
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        const padL = 36, padB = 28, padT = 14;
+        let maxV = 0;
+        for (let i = 0; i <= 200; i++) {
+            maxV = Math.max(maxV, pdf(lo + (hi - lo) * i / 200));
+        }
+        const sx = x => padL + (x - lo) / (hi - lo) * (W - padL - 12);
+        const sy = y => H - padB - y / (maxV * 1.1) * (H - padB - padT);
+        ctx.fillStyle = "rgba(0,113,227,.25)";
+        ctx.beginPath();
+        ctx.moveTo(sx(Math.max(lo, shadeLo)), sy(0));
+        for (let i = 0; i <= 200; i++) {
+            const x = Math.max(lo, shadeLo) +
+                (Math.min(hi, shadeHi) - Math.max(lo, shadeLo)) * i / 200;
+            ctx.lineTo(sx(x), sy(pdf(x)));
+        }
+        ctx.lineTo(sx(Math.min(hi, shadeHi)), sy(0));
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "#0071e3"; ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let i = 0; i <= 300; i++) {
+            const x = lo + (hi - lo) * i / 300;
+            if (i === 0) ctx.moveTo(sx(x), sy(pdf(x)));
+            else ctx.lineTo(sx(x), sy(pdf(x)));
+        }
+        ctx.stroke();
+        ctx.strokeStyle = "#86868b"; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(padL, H - padB);
+        ctx.lineTo(W - 8, H - padB); ctx.stroke();
+        ctx.fillStyle = "#6e6e73";
+        ctx.font = "11px -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(fmtPlain(lo, 2), sx(lo), H - padB + 16);
+        ctx.fillText(fmtPlain(hi, 2), sx(hi), H - padB + 16);
+        ctx.textAlign = "left";
+    };
+    const renderProba = () => {
+        const law = $("probaLawSelect").value;
+        const errorEl = $("probaError");
+        const fail = () => {
+            errorEl.textContent = t("probaError");
+            errorEl.hidden = false;
+        };
+        errorEl.hidden = true;
+        const rows = [];
+        const addRow = (k, v) => rows.push([k, v]);
+        if (law === "binomial") {
+            const n = probaValue("n"), p = probaValue("p"),
+                k = probaValue("k");
+            if (!Number.isInteger(n) || n < 1 || n > 500 ||
+                !(p >= 0 && p <= 1) || !Number.isInteger(k)) return fail();
+            addRow(t("probaExpectation"), fmtPlain(n * p));
+            addRow(t("probaVariance"), fmtPlain(n * p * (1 - p)));
+            addRow(t("probaStd"), fmtPlain(Math.sqrt(n * p * (1 - p))));
+            addRow(`P(X = ${k})`, fmtPlain(binomialPmf(n, p, k)));
+            addRow(`P(X ≤ ${k})`, fmtPlain(binomialCdf(n, p, k)));
+            addRow(`P(X ≥ ${k})`,
+                fmtPlain(1 - binomialCdf(n, p, k - 1)));
+            const labels = [], values = [];
+            for (let i = 0; i <= n; i++) {
+                labels.push(i); values.push(binomialPmf(n, p, i));
+            }
+            drawBars(labels, values, k);
+        } else if (law === "poisson") {
+            const lambda = probaValue("lambda"), k = probaValue("k");
+            if (!(lambda > 0) || lambda > 200 ||
+                !Number.isInteger(k) || k < 0) return fail();
+            addRow(t("probaExpectation"), fmtPlain(lambda));
+            addRow(t("probaVariance"), fmtPlain(lambda));
+            addRow(t("probaStd"), fmtPlain(Math.sqrt(lambda)));
+            addRow(`P(X = ${k})`, fmtPlain(poissonPmf(lambda, k)));
+            addRow(`P(X ≤ ${k})`, fmtPlain(poissonCdf(lambda, k)));
+            const maxK = Math.max(k, Math.ceil(lambda + 4 * Math.sqrt(lambda)));
+            const labels = [], values = [];
+            for (let i = 0; i <= maxK; i++) {
+                labels.push(i); values.push(poissonPmf(lambda, i));
+            }
+            drawBars(labels, values, k);
+        } else if (law === "normal") {
+            const mu = probaValue("mu"), sigma = probaValue("sigma");
+            const pa = probaValue("pa"), pb = probaValue("pb");
+            if (!Number.isFinite(mu) || !(sigma > 0) ||
+                !Number.isFinite(pa) || !Number.isFinite(pb) ||
+                pa > pb) return fail();
+            addRow(t("probaExpectation"), fmtPlain(mu));
+            addRow(t("probaVariance"), fmtPlain(sigma * sigma));
+            addRow(t("probaStd"), fmtPlain(sigma));
+            addRow(`P(${fmtPlain(pa)} < X < ${fmtPlain(pb)})`,
+                fmtPlain(normalCdf(mu, sigma, pb) -
+                    normalCdf(mu, sigma, pa)));
+            addRow(`P(X ≤ ${fmtPlain(pb)})`,
+                fmtPlain(normalCdf(mu, sigma, pb)));
+            drawDensity(x => normalPdf(mu, sigma, x),
+                mu - 4 * sigma, mu + 4 * sigma, pa, pb);
+        } else {
+            const ua = probaValue("ua"), ub = probaValue("ub");
+            const pa = probaValue("pa"), pb = probaValue("pb");
+            if (!Number.isFinite(ua) || !Number.isFinite(ub) ||
+                ua >= ub || !Number.isFinite(pa) ||
+                !Number.isFinite(pb) || pa > pb) return fail();
+            addRow(t("probaExpectation"), fmtPlain((ua + ub) / 2));
+            addRow(t("probaVariance"),
+                fmtPlain((ub - ua) ** 2 / 12));
+            addRow(t("probaStd"),
+                fmtPlain((ub - ua) / Math.sqrt(12)));
+            const prob = Math.max(0,
+                Math.min(ub, pb) - Math.max(ua, pa)) / (ub - ua);
+            addRow(`P(${fmtPlain(pa)} ≤ X ≤ ${fmtPlain(pb)})`,
+                fmtPlain(prob));
+            drawDensity(x => (x >= ua && x <= ub ? 1 / (ub - ua) : 0),
+                ua - (ub - ua) * 0.15, ub + (ub - ua) * 0.15, pa, pb);
+        }
+        $("probaResults").innerHTML =
+            `<table class="tool-results-table"><tbody>` +
+            rows.map(([k, v]) =>
+                `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`
+            ).join("") + "</tbody></table>";
+    };
+    const probaBtn = $("openProbaButton");
+    if (probaBtn) probaBtn.addEventListener("click", () => {
+        openDialog("probaDialog");
+        renderProbaParams();
+        renderProba();
+    });
+    const probaSelect = $("probaLawSelect");
+    if (probaSelect) probaSelect.addEventListener("change", () => {
+        renderProbaParams();
+        renderProba();
+    });
+    const probaCompute = $("probaComputeButton");
+    if (probaCompute) probaCompute.addEventListener("click", renderProba);
 })();

@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
-    <link rel="stylesheet" href="style.css?v=83">
+    <link rel="stylesheet" href="style.css?v=84">
     <noscript><style>html:not(.i18n-ready) body{visibility:visible;animation:none}</style></noscript>
     <script type="application/ld+json">
     {
@@ -936,6 +936,7 @@
                             </table>
                         </div>
                     </div>
+                    <div class="sequence-analysis" id="sequenceAnalysis" hidden></div>
                 </section>
 
                 <details class="sidebar-accordion examples-accordion" id="examplesAccordion">
@@ -1154,6 +1155,40 @@
             </section>
         </main>
 
+
+        <section class="tools-section" aria-labelledby="toolsTitle">
+            <div class="tools-heading">
+                <h2 id="toolsTitle" data-i18n="toolsTitle">Outils bac &amp; fac</h2>
+                <p data-i18n="toolsSubtitle">Étude complète, suites, nombres complexes et probabilités — tout ce qu'il faut pour le bac et la fac.</p>
+            </div>
+            <div class="tools-grid">
+                <button class="tool-card tool-card-featured" id="openStudyButton" type="button" aria-haspopup="dialog" aria-controls="studyDialog">
+                    <span class="tool-card-icon" aria-hidden="true">ƒ</span>
+                    <span class="tool-card-title" data-i18n="studyTitle">Étude complète de fonction</span>
+                    <span class="tool-card-desc" data-i18n="studyCardDesc">Domaine, limites, dérivée, asymptotes, extrema, racines… en un clic.</span>
+                    <span class="tool-card-open" data-i18n="openTool">Ouvrir</span>
+                </button>
+                <button class="tool-card" id="openSuitesButton" type="button">
+                    <span class="tool-card-icon" aria-hidden="true">uₙ</span>
+                    <span class="tool-card-title" data-i18n="suitesCardTitle">Suites numériques</span>
+                    <span class="tool-card-desc" data-i18n="suitesCardDesc">Termes, monotonie, limite et somme Sₙ, explicites ou récurrentes.</span>
+                    <span class="tool-card-open" data-i18n="openTool">Ouvrir</span>
+                </button>
+                <button class="tool-card" id="openComplexButton" type="button" aria-haspopup="dialog" aria-controls="complexDialog">
+                    <span class="tool-card-icon" aria-hidden="true">ℂ</span>
+                    <span class="tool-card-title" data-i18n="complexTitle">Nombres complexes</span>
+                    <span class="tool-card-desc" data-i18n="complexCardDesc">Module, argument, formes, plan complexe et opérations.</span>
+                    <span class="tool-card-open" data-i18n="openTool">Ouvrir</span>
+                </button>
+                <button class="tool-card" id="openProbaButton" type="button" aria-haspopup="dialog" aria-controls="probaDialog">
+                    <span class="tool-card-icon" aria-hidden="true">P</span>
+                    <span class="tool-card-title" data-i18n="probaTitle">Probabilités</span>
+                    <span class="tool-card-desc" data-i18n="probaCardDesc">Lois binomiale, normale, de Poisson et uniforme.</span>
+                    <span class="tool-card-open" data-i18n="openTool">Ouvrir</span>
+                </button>
+            </div>
+        </section>
+
         <footer class="app-footer" aria-label="Pied de page de C-Math Plotter"
                 data-i18n-aria-label="footerAria">
             <div class="footer-grid">
@@ -1247,7 +1282,82 @@
         </footer>
        
     </div>
+
+    <dialog class="guide-dialog tool-dialog" id="studyDialog" aria-labelledby="studyDialogTitle">
+        <div class="guide-card tool-card-dialog">
+            <div class="guide-heading">
+                <div>
+                    <span class="eyebrow" data-i18n="valuesEyebrow">ANALYSE NUMÉRIQUE</span>
+                    <h2 id="studyDialogTitle" data-i18n="studyTitle">Étude complète de fonction</h2>
+                </div>
+                <button class="guide-close" type="button" data-close-dialog="studyDialog" aria-label="Fermer" data-i18n-aria-label="closeTool">×</button>
+            </div>
+            <div class="tool-scroll" id="studyContent"></div>
+            <div class="values-dialog-footer tool-footer">
+                <button class="secondary-btn" id="studyVariationButton" type="button"><span data-i18n="studyVariationLink">Voir le tableau de variation</span></button>
+                <button class="secondary-btn" id="studyPrintButton" type="button"><span data-i18n="studyPrint">Imprimer / PDF</span></button>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog class="guide-dialog tool-dialog" id="complexDialog" aria-labelledby="complexDialogTitle">
+        <div class="guide-card tool-card-dialog">
+            <div class="guide-heading">
+                <div>
+                    <span class="eyebrow" data-i18n="valuesEyebrow">ANALYSE NUMÉRIQUE</span>
+                    <h2 id="complexDialogTitle" data-i18n="complexTitle">Nombres complexes</h2>
+                </div>
+                <button class="guide-close" type="button" data-close-dialog="complexDialog" aria-label="Fermer" data-i18n-aria-label="closeTool">×</button>
+            </div>
+            <div class="tool-scroll">
+                <div class="tool-form">
+                    <div class="input-group">
+                        <label for="complexZ" data-i18n="complexInput">Nombre complexe z</label>
+                        <input type="text" id="complexZ" value="3+4i" autocomplete="off" spellcheck="false">
+                    </div>
+                    <div class="input-group">
+                        <label for="complexZ2" data-i18n="complexInput2">Deuxième nombre z₂ (opérations)</label>
+                        <input type="text" id="complexZ2" value="1+i" autocomplete="off" spellcheck="false">
+                    </div>
+                    <button class="plot-button tool-compute" id="complexComputeButton" type="button"><span data-i18n="complexCompute">Calculer</span></button>
+                </div>
+                <p class="tool-error" id="complexError" role="alert" hidden></p>
+                <div id="complexResults"></div>
+                <canvas class="tool-canvas" id="complexCanvas" width="640" height="420" role="img" aria-label="Plan complexe"></canvas>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog class="guide-dialog tool-dialog" id="probaDialog" aria-labelledby="probaDialogTitle">
+        <div class="guide-card tool-card-dialog">
+            <div class="guide-heading">
+                <div>
+                    <span class="eyebrow" data-i18n="valuesEyebrow">ANALYSE NUMÉRIQUE</span>
+                    <h2 id="probaDialogTitle" data-i18n="probaTitle">Probabilités</h2>
+                </div>
+                <button class="guide-close" type="button" data-close-dialog="probaDialog" aria-label="Fermer" data-i18n-aria-label="closeTool">×</button>
+            </div>
+            <div class="tool-scroll">
+                <div class="tool-form">
+                    <div class="input-group">
+                        <label for="probaLawSelect" data-i18n="probaLaw">Loi</label>
+                        <select id="probaLawSelect">
+                            <option value="binomial" data-i18n="probaBinomial">Binomiale B(n, p)</option>
+                            <option value="normal" data-i18n="probaNormal">Normale N(μ, σ)</option>
+                            <option value="poisson" data-i18n="probaPoisson">Poisson P(λ)</option>
+                            <option value="uniform" data-i18n="probaUniform">Uniforme U(a, b)</option>
+                        </select>
+                    </div>
+                    <div class="tool-params" id="probaParams"></div>
+                    <button class="plot-button tool-compute" id="probaComputeButton" type="button"><span data-i18n="probaCompute">Calculer</span></button>
+                </div>
+                <p class="tool-error" id="probaError" role="alert" hidden></p>
+                <div id="probaResults"></div>
+                <canvas class="tool-canvas" id="probaCanvas" width="640" height="360" role="img" aria-label="Graphique de la loi"></canvas>
+            </div>
+        </div>
+    </dialog>
     <script src="wasm_loader.js?v=1" defer></script>
-    <script src="script.js?v=71" defer></script>
+    <script src="script.js?v=72" defer></script>
 </body>
 </html>

@@ -4343,3 +4343,56 @@ summary {
         padding: 0 10px;
     }
 }
+
+/* ===== Outils bac & fac (étude complète, suites, complexes, probabilités) ===== */
+.tools-section { max-width: 1200px; margin: 28px auto 8px; padding: 0 20px; box-sizing: border-box; }
+.tools-heading h2 { margin: 0 0 6px; font-size: 1.5rem; font-weight: 700; color: #1d1d1f; letter-spacing: -0.02em; }
+.tools-heading p { margin: 0 0 16px; color: #6e6e73; font-size: 0.95rem; }
+.tools-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.tool-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; padding: 18px; border: 1px solid #e8e8ed; border-radius: 20px; background: #fff; cursor: pointer; font: inherit; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.tool-card:hover, .tool-card:focus-visible { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(0,0,0,.09); border-color: #d2d2d7; outline: none; }
+.tool-card-featured { background: linear-gradient(145deg, #0071e3, #42a5f5); border-color: transparent; color: #fff; }
+.tool-card-featured .tool-card-desc { color: rgba(255,255,255,.88); }
+.tool-card-featured .tool-card-open { color: #fff; }
+.tool-card-icon { font-size: 1.6rem; font-weight: 700; line-height: 1; font-family: Georgia, "Times New Roman", serif; }
+.tool-card-title { font-size: 1.02rem; font-weight: 650; }
+.tool-card-desc { font-size: .86rem; color: #6e6e73; line-height: 1.4; flex: 1; }
+.tool-card-open { font-size: .85rem; font-weight: 600; color: #0066cc; }
+.tool-dialog { width: min(760px, calc(100vw - 24px)); }
+.tool-card-dialog { min-height: 0; flex: 1; }
+.tool-scroll { overflow-y: auto; padding: 18px; -webkit-overflow-scrolling: touch; }
+.tool-footer { display: flex; gap: 10px; flex-wrap: wrap; padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid #e8e8ed; }
+.tool-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; margin-bottom: 14px; }
+.tool-form .input-group input, .tool-form .input-group select { width: 100%; box-sizing: border-box; height: 42px; padding: 0 12px; border: 1px solid #d2d2d7; border-radius: 12px; font: inherit; font-size: 1rem; background: #fff; color: #1d1d1f; }
+.tool-params { display: contents; }
+.tool-compute { height: 42px; padding: 0 20px; white-space: nowrap; }
+.tool-error { color: #b42318; background: #fef3f2; border: 1px solid #fecdca; border-radius: 12px; padding: 10px 14px; font-size: .9rem; }
+.tool-canvas { display: block; width: 100%; max-width: 640px; height: auto; margin: 14px auto 4px; border: 1px solid #e8e8ed; border-radius: 16px; background: #fff; }
+.tool-results-table { width: 100%; border-collapse: collapse; font-size: .95rem; margin: 6px 0 10px; }
+.tool-results-table th, .tool-results-table td { padding: 8px 10px; border-bottom: 1px solid #f0f0f3; text-align: left; vertical-align: top; }
+.tool-results-table th { color: #6e6e73; font-weight: 600; width: 42%; }
+.tool-results-table td { font-family: Georgia, "Times New Roman", serif; font-size: 1rem; }
+.study-section { margin: 0 0 18px; }
+.study-section h3 { margin: 0 0 8px; font-size: 1.02rem; font-weight: 700; color: #1d1d1f; padding-bottom: 6px; border-bottom: 2px solid #0071e3; display: inline-block; }
+.study-section ul { margin: 4px 0; padding-left: 20px; line-height: 1.65; font-family: Georgia, "Times New Roman", serif; font-size: 1rem; }
+.study-expr { font-family: Georgia, "Times New Roman", serif; font-size: 1.2rem; text-align: center; padding: 12px; background: #f5f5f7; border-radius: 14px; margin: 0 0 16px; overflow-x: auto; white-space: nowrap; }
+.study-note { color: #6e6e73; font-size: .85rem; background: #f5f5f7; border-radius: 12px; padding: 10px 14px; }
+.sequence-analysis { margin-top: 14px; border: 1px solid #e8e8ed; border-radius: 16px; padding: 14px; background: #fbfbfd; }
+.sequence-analysis h3 { margin: 0 0 8px; font-size: .95rem; }
+.sequence-analysis ul { margin: 0; padding-left: 18px; line-height: 1.6; font-size: .92rem; }
+@media (max-width: 900px) { .tools-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) {
+    .tools-section { padding: 0 14px; margin-top: 20px; }
+    .tools-grid { grid-template-columns: 1fr; }
+    .tool-form { grid-template-columns: 1fr; }
+    .tool-compute { width: 100%; }
+    .tool-scroll { padding: 14px; }
+    .tool-dialog { width: calc(100vw - 16px); height: min(92dvh, 92vh); max-height: 92dvh; }
+}
+@media print {
+    body * { visibility: hidden; }
+    #studyDialog, #studyDialog * { visibility: visible; }
+    #studyDialog { position: absolute; inset: 0; width: 100%; height: auto; max-height: none; border: 0; box-shadow: none; }
+    #studyDialog .tool-footer, #studyDialog .guide-close { display: none !important; }
+    #studyDialog .tool-scroll { overflow: visible; }
+}
