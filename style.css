@@ -4032,16 +4032,16 @@ button,
     .terms-details summary::after { transition: none; }
 }
 
-/* Mobile footer (<=639px): two-column pro layout on page background,
-   NO card. Left: logo+brand+tagline. Right: plain text links
-   (Guide/Tableau/Conditions, no boxes). ONLY contact is a box/pill,
-   full-width below. Copyright bottom. Desktop/fullscreen unchanged. */
+/* Mobile footer (<=639px): divider line on top, two-column pro layout
+   on page background, NO card. Left: logo+brand+tagline. Right: plain
+   text links (Guide/Conditions only, no boxes). ONLY contact is a
+   box/pill, full-width below. Copyright bottom. Desktop unchanged. */
 .footer-mobile { display: none; }
 @media (max-width: 639px) {
     .app-footer {
-        margin-top: 28px;
-        padding: 0 18px calc(18px + env(safe-area-inset-bottom));
-        border-top: 0;
+        margin-top: 32px;
+        padding: 22px 18px calc(18px + env(safe-area-inset-bottom));
+        border-top: 1px solid #d2d2d7;
         background: transparent;
     }
     .footer-bottom-bar { display: none; }
@@ -4103,16 +4103,18 @@ button,
         text-align: right;
     }
     .footer-mobile-link {
-        min-height: 36px;
-        padding: 6px 2px;
+        min-height: 38px;
+        padding: 7px 2px;
         border: 0;
         border-radius: 0;
         background: transparent;
         box-shadow: none;
-        color: var(--text);
-        font: inherit;
-        font-size: 0.9rem;
-        font-weight: 550;
+        color: #424245;
+        font-family: var(--font-sans);
+        font-size: 0.875rem;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+        line-height: 1.35;
         text-align: right;
         text-decoration: underline;
         text-decoration-color: transparent;
