@@ -196,6 +196,8 @@ let valuesTableRequestId = 0;
 let valuesTableTsv = "";
 let currentVariationModel = null;
 let variationRenderTimer = 0;
+let variationModelCacheKey = "";
+let variationRenderToken = 0;
 let autoPlotTimer = null;
 let currentLanguage = "fr";
 let engineMode = "server";
@@ -303,7 +305,7 @@ const GUIDE_EN_HTML = `
         <li><strong>Zoom:</strong> use the mouse wheel or touch pinch on the graph, or the floating <strong>+</strong> and <strong>−</strong> buttons. Zoom is centered on the graph or pointer depending on the gesture.</li>
         <li><strong>Pan:</strong> click and drag the canvas. <strong>Reset</strong> restores the entered X bounds.</li>
         <li><strong>Inspection:</strong> hover a curve for a crosshair and coordinate tooltip. With two functions, the display mode determines which curve is inspected.</li>
-        <li><strong>Variation Table:</strong> open <strong>Variation Table</strong> in the graph toolbar to directly show the sign of f′(x) and the variation arrows of f, from the plotted interval's X min to X max (from −10 to 10 by default). It can be exported as PNG.</li>
+        <li><strong>Variation Table:</strong> open <strong>Variation Table</strong> in the graph toolbar to directly show the sign of f′(x) and the variation arrows of f over its real domain, from −∞ to +∞ wherever f is defined, with double bars at excluded values. It can be exported as PNG.</li>
         <li><strong>Fullscreen:</strong> enlarges the graph area. Use the button again or press <kbd>Escape</kbd> to exit.</li>
         <li><strong>Display:</strong> show or hide the grid and integral-area shading with the corresponding options.</li>
         <li><strong>Export:</strong> <strong>Export PNG</strong> downloads a graph image, <strong>Export CSV</strong> downloads sampled data, and <strong>Share link</strong> creates a URL containing the view settings.</li>
@@ -1650,9 +1652,10 @@ const TRANSLATIONS = {
         valuesEyebrow: "ANALYSE NUMÉRIQUE",
         valuesTitle: "Tableau de valeurs",
         variationTitle: "Tableau de variation",
-        variationInterval: "f(x) sur [{min} ; {max}]",
+        variationInterval: "f(x) sur son domaine de définition réel",
+        variationLoading: "Calcul du tableau sur le domaine réel…",
         variationEmpty: "Tracez une fonction pour afficher son tableau de variation.",
-        variationTruncated: "Points critiques tronqués : seuls les 15 premiers sont affichés.",
+        variationTruncated: "Fonction périodique ou très oscillante : seuls les points critiques proches de 0 sont affichés (15 max).",
         variationExported: "Tableau de variation PNG exporté.",
         variationExportError: "Export PNG impossible dans ce navigateur.",
         valuesStart: "Début",
@@ -1888,9 +1891,10 @@ const TRANSLATIONS = {
         valuesEyebrow: "NUMERICAL ANALYSIS",
         valuesTitle: "Table of values",
         variationTitle: "Variation Table",
-        variationInterval: "f(x) on [{min}, {max}]",
+        variationInterval: "f(x) on its real domain",
+        variationLoading: "Computing the table on the real domain…",
         variationEmpty: "Plot a function to display its variation table.",
-        variationTruncated: "Critical points truncated: only the first 15 are shown.",
+        variationTruncated: "Periodic or highly oscillatory function: only critical points near 0 are shown (15 max).",
         variationExported: "Variation table PNG exported.",
         variationExportError: "PNG export failed in this browser.",
         valuesStart: "Start",
@@ -4359,11 +4363,17 @@ function analysisLabelCap(count, plotWidth) {
 // ANALYSIS END
 
 // VARIATION START
-// Pure model builder for the textbook "tableau de variation":
-// critical points (extrema + discontinuities/domain boundaries),
-// derivative sign per sub-interval, arrow direction and value
-// placement. Self-contained for node unit tests
-// (tests/variation.test.js).
+// Pure model builder for the textbook "tableau de variation" over
+// the REAL domain of f: from -infinity to +infinity wherever f is
+// defined, with domain exclusions / discontinuities as double bars
+// and one-sided limits. It is numeric, not symbolic: f is sampled
+// on a dense core plus decade tails out to +-2e6 (and far probes to
+// +-1e12), critical points are refined by bisection / golden
+// section, and limits are classified from geometric probe
+// sequences. Periodic or very oscillatory functions have infinitely
+// many critical points, so the table is capped at the 15 interior
+// points closest to 0 and flagged truncated. Self-contained for
+// node unit tests (tests/variation.test.js).
 function variationGcd(a, b) {
     a = Math.abs(a); b = Math.abs(b);
     while (b) { const r = a % b; a = b; b = r; }
@@ -4417,114 +4427,444 @@ function formatVariationNumber(value, tolerance = 6e-4) {
     return (text === "-0" ? "0" : text).replace("-", "−");
 }
 
-// Derivative sign on one sub-interval: median sampled derivative,
-// falling back to the f difference across the interval. Returns
-// 1, -1, 0 (flat) or null (undefined on the interval).
-function variationIntervalSign(points, derivativePoints, x0, x1) {
-    const width = x1 - x0;
-    if (!(width > 0)) return null;
-    const inside = (list) => (Array.isArray(list) ? list : []).filter(
-        point => point && Number.isFinite(point.x) &&
-            point.x > x0 + width * 0.03 && point.x < x1 - width * 0.03 &&
-            point.y !== null && Number.isFinite(point.y) &&
-            Math.abs(point.y) < 1e6);
-    const fSamples = inside(points);
-    const totalSlots = Math.max(1, Math.round(
-        (Array.isArray(points) ? points.length : 0) * width /
-        Math.max(1e-12, (points && points.length > 1
-            ? points[points.length - 1].x - points[0].x : width))));
-    if (fSamples.length < Math.max(2, totalSlots * 0.15)) return null;
-    const derivatives = inside(derivativePoints)
-        .map(point => point.y).sort((a, b) => a - b);
-    const fRange = Math.max(...fSamples.map(p => p.y)) -
-        Math.min(...fSamples.map(p => p.y));
-    if (derivatives.length >= 3) {
-        const median = derivatives[Math.floor(derivatives.length / 2)];
-        const scale = Math.max(...derivatives.map(Math.abs));
-        if (Math.abs(median) > Math.max(1e-10, scale * 1e-7)) {
-            return Math.sign(median);
-        }
-        if (fRange <= 1e-9) return 0;
+// Classify a limit from values ordered as they approach it
+// (geometric probes toward a boundary, or decade probes toward
+// +-infinity). Returns { label, noLimit } where label is a
+// textbook string: "+∞", "−∞", "0⁺", "0⁻", "π/2", "1", or "—"
+// when the values oscillate without settling (sin at infinity).
+function classifyVariationLimit(values) {
+    const vals = (Array.isArray(values) ? values : [])
+        .filter(v => v !== null && v !== undefined && !Number.isNaN(Number(v)))
+        .map(Number);
+    if (!vals.length) return { label: null, noLimit: false };
+    const last = vals[vals.length - 1];
+    if (!Number.isFinite(last)) {
+        return { label: last > 0 ? "+∞" : "−∞", noLimit: false };
     }
-    const quarter = fSamples[Math.floor(fSamples.length * 0.25)];
-    const threeQuarter = fSamples[Math.floor(fSamples.length * 0.75)];
-    const diff = threeQuarter.y - quarter.y;
-    if (Math.abs(diff) <= Math.max(1e-10, fRange * 1e-7)) return 0;
-    return Math.sign(diff);
+    const finite = vals.filter(Number.isFinite);
+    if (finite.length !== vals.length) {
+        // An infinite probe followed by finite ones (overflow that
+        // comes back, e.g. exp(x)-exp(2x) far out): trust the tail.
+        return classifyVariationLimit(finite);
+    }
+    const n = finite.length;
+    const diffs = [];
+    for (let i = 1; i < n; i++) diffs.push(finite[i] - finite[i - 1]);
+    const lastDiff = diffs.length ? diffs[diffs.length - 1] : 0;
+    const prevDiff = diffs.length > 1 ? diffs[diffs.length - 2] : 0;
+
+    // Divergence: magnitude keeps growing with non-decaying steps
+    // (1/x near 0, x^2 and ln(x) at infinity, ln(x) near 0+).
+    if (n >= 3) {
+        const a = finite[n - 3], b = finite[n - 2], c = finite[n - 1];
+        const growing = Math.abs(c) > Math.abs(b) &&
+            Math.abs(b) > Math.abs(a) &&
+            Math.sign(c) === Math.sign(b) && Math.sign(b) === Math.sign(a) &&
+            Math.sign(c) !== 0;
+        if (growing) {
+            const fastGrowth = Math.abs(c) >= 20 &&
+                Math.abs(c) >= 1.8 * Math.abs(a);
+            const steadySteps = Math.abs(lastDiff) >= 0.15 &&
+                Math.abs(lastDiff) >= 0.8 * Math.abs(prevDiff) &&
+                Math.sign(lastDiff) === Math.sign(c) &&
+                Math.abs(c) >= 2;
+            if (fastGrowth || steadySteps) {
+                return { label: c > 0 ? "+∞" : "−∞", noLimit: false };
+            }
+        }
+    }
+    // Oscillation without decay: no limit (sin/cos/tan at infinity).
+    // Decade probes of a periodic function land at pseudo-random
+    // phases, so the tail keeps a wide range with mixed-sign steps
+    // instead of settling.
+    if (n >= 5) {
+        const tail = finite.slice(-5);
+        const range = Math.max(...tail) - Math.min(...tail);
+        const tailDiffs = diffs.slice(-4);
+        const mixedSigns = tailDiffs.some(d => d > 0) &&
+            tailDiffs.some(d => d < 0);
+        const median = [...tail].sort((a, b) => a - b)[2];
+        if (mixedSigns && Math.abs(lastDiff) > 0.02 &&
+            range > Math.max(0.08, Math.abs(median) * 0.2)) {
+            return { label: "—", noLimit: true };
+        }
+    }
+    // Convergence: extrapolate a geometrically decaying tail.
+    let estimate = last;
+    if (prevDiff !== 0 && lastDiff !== 0 &&
+        Math.sign(lastDiff) === Math.sign(prevDiff)) {
+        const ratio = lastDiff / prevDiff;
+        if (ratio >= 0 && ratio < 0.9) {
+            estimate = last + lastDiff * ratio / (1 - ratio);
+        }
+    }
+    if (Math.abs(estimate) < 5e-4 ||
+        (Math.abs(last) < 0.05 && n >= 3 &&
+            Math.abs(finite[n - 1]) < Math.abs(finite[n - 2]) &&
+            Math.abs(finite[n - 2]) < Math.abs(finite[n - 3]) &&
+            Math.abs(lastDiff) <= 0.7 * Math.abs(prevDiff))) {
+        const signs = finite.filter(v => v !== 0).map(Math.sign);
+        const approach = signs.length &&
+            signs.every(s => s === signs[signs.length - 1])
+            ? signs[signs.length - 1] : 0;
+        return {
+            label: approach > 0 ? "0⁺" : approach < 0 ? "0⁻" : "0",
+            noLimit: false
+        };
+    }
+    const tol = Math.max(6e-4,
+        Math.min(0.01, Math.abs(estimate - last) * 2 + Math.abs(lastDiff)));
+    return { label: formatVariationNumber(estimate, tol), noLimit: false };
 }
 
-function buildVariationModel(points, derivativePoints, xmin, xmax) {
-    if (!Array.isArray(points) || points.length < 3 ||
-        !Number.isFinite(xmin) || !Number.isFinite(xmax) || xmax <= xmin) {
+// Sample abscissae covering the real line: dense core, decade
+// tails, far probes. Sorted, deduplicated.
+function variationSampleXs() {
+    const xs = new Set();
+    for (let i = -2000; i <= 2000; i++) xs.add(i / 100);
+    const decades = [[20, 200, 0.5], [200, 2000, 5], [2000, 20000, 50],
+        [20000, 200000, 500], [200000, 2000000, 5000]];
+    for (const [lo, hi, step] of decades) {
+        for (let x = lo; x <= hi; x += step) {
+            xs.add(x); xs.add(-x);
+        }
+    }
+    for (const x of [3e6, 1e7, 3e7, 1e8, 1e9, 1e10, 1e12]) {
+        xs.add(x); xs.add(-x);
+    }
+    return [...xs].sort((a, b) => a - b);
+}
+
+// buildRealDomainVariationModel(evaluate, options)
+//   evaluate(x) -> number (may be +-Infinity for overflow / pole,
+//                  NaN or null where undefined), or null when
+//                  options.samples is given instead (server
+//                  fallback: [{x, y, dy}] over wide windows, y
+//                  null where undefined/non-finite).
+// Returns { nodes, intervals, truncated } or null when f is
+// nowhere defined on the sampled real line.
+function buildRealDomainVariationModel(evaluate, options = {}) {
+    const hasEvaluate = typeof evaluate === "function";
+    const rawCache = new Map();
+    const raw = x => {
+        if (!hasEvaluate) return NaN;
+        if (rawCache.has(x)) return rawCache.get(x);
+        let value;
+        try {
+            const y = evaluate(x);
+            value = y === null || y === undefined ? NaN : Number(y);
+        } catch (error) {
+            value = NaN;
+        }
+        if (rawCache.size < 40000) rawCache.set(x, value);
+        return value;
+    };
+    const isDefined = y => y !== null && y !== undefined && !Number.isNaN(y);
+
+    // --- Samples -------------------------------------------------
+    let samples;
+    if (hasEvaluate) {
+        samples = variationSampleXs().map(x => ({ x, y: raw(x), dy: null }));
+    } else if (Array.isArray(options.samples) && options.samples.length >= 3) {
+        const byX = new Map();
+        for (const point of options.samples) {
+            if (!point || !Number.isFinite(point.x)) continue;
+            // Overlapping windows repeat nominal abscissae with
+            // last-bit float differences; merge those duplicates.
+            byX.set(point.x.toPrecision(12), {
+                x: point.x,
+                y: point.y === null || point.y === undefined
+                    ? NaN : Number(point.y),
+                dy: point.dy === null || point.dy === undefined
+                    ? null : Number(point.dy)
+            });
+        }
+        samples = [...byX.values()].sort((a, b) => a.x - b.x);
+    } else {
         return null;
     }
-    const span = xmax - xmin;
-    const step = span / (points.length - 1);
-    const valid = points.map(analysisValidPoint);
-    const typical = analysisMedianMagnitude(points.map(p => p && p.y));
-    const yValues = points.filter((p, i) => valid[i]).map(p => p.y);
-    if (!yValues.length) return null;
-    const yRange = Math.max(...yValues) - Math.min(...yValues);
-    const tolX = Math.min(0.002, Math.max(2e-4, span * 1e-4));
-    const tolY = Math.min(0.002, Math.max(2e-4, Math.max(yRange, 1) * 1e-4));
+    if (samples.length < 3) return null;
 
-    // Critical points: extrema + discontinuities / domain edges.
-    const criticals = findExtremaFromSamples(points)
-        .filter(e => e.x > xmin + step * 0.5 && e.x < xmax - step * 0.5)
-        .map(e => ({ x: e.x, y: e.y, kind: e.kind }));
-    const addCritical = (x, kind) => {
-        if (x > xmin + step * 0.25 && x < xmax - step * 0.25) {
-            criticals.push({ x, y: null, kind });
-        }
-    };
-    // Undefined runs (gaps): narrow interior gap = one double bar,
-    // wide gap = two domain boundaries, edge gap = one boundary.
-    let i = 0;
-    while (i < points.length) {
-        if (valid[i]) { i++; continue; }
+    // Server samples map overflow to null: a null run reached with
+    // astronomically large finite values is overflow (defined,
+    // |f| -> infinity), not a domain exclusion.
+    for (let i = 0; i < samples.length;) {
+        if (isDefined(samples[i].y)) { i++; continue; }
         let j = i;
-        while (j < points.length && !valid[j]) j++;
-        const leftValid = i > 0 ? points[i - 1] : null;
-        const rightValid = j < points.length ? points[j] : null;
-        const gapWidth = (rightValid ? rightValid.x : xmax) -
-            (leftValid ? leftValid.x : xmin);
-        if (leftValid && rightValid) {
-            if (gapWidth > step * 5) {
-                addCritical(leftValid.x + step / 2, "domain");
-                addCritical(rightValid.x - step / 2, "domain");
-            } else {
-                addCritical((points[i].x + points[j - 1].x) / 2,
-                    "discontinuity");
+        while (j < samples.length && !isDefined(samples[j].y)) j++;
+        const left = i > 0 ? samples[i - 1] : null;
+        const right = j < samples.length ? samples[j] : null;
+        const huge = p => p && Number.isFinite(p.y) && Math.abs(p.y) > 1e50;
+        if (huge(left) || huge(right)) {
+            for (let k = i; k < j; k++) {
+                const ref = huge(left) && huge(right)
+                    ? (k - i < j - k ? left : right)
+                    : huge(left) ? left : right;
+                samples[k].y = Math.sign(ref.y) * Infinity;
             }
-        } else if (rightValid && rightValid.x - xmin > step * 1.5) {
-            addCritical(rightValid.x - step / 2, "domain");
-        } else if (leftValid && xmax - leftValid.x > step * 1.5) {
-            addCritical(leftValid.x + step / 2, "domain");
         }
         i = j;
     }
-    // Vertical asymptotes without an undefined sample: huge sign
-    // change between consecutive samples; locate via 1/y interp.
-    for (let k = 1; k < points.length; k++) {
-        if (!valid[k - 1] || !valid[k]) continue;
-        const a = points[k - 1], b = points[k];
-        const jump = Math.abs(a.y) + Math.abs(b.y);
-        if (Math.sign(a.y) !== Math.sign(b.y) &&
-            jump > Math.max(60, typical * 40) &&
-            Math.min(Math.abs(a.y), Math.abs(b.y)) >
-                Math.max(20, typical * 10)) {
-            const ra = 1 / a.y, rb = 1 / b.y;
-            const ratio = ra / (ra - rb);
-            addCritical(a.x + (b.x - a.x) * ratio, "discontinuity");
+
+    const defined = samples.map(p => isDefined(p.y));
+    if (!defined.some(Boolean)) return null;
+    const finiteMagnitudes = samples
+        .filter(p => Number.isFinite(p.y))
+        .map(p => Math.abs(p.y)).sort((a, b) => a - b);
+    const typical = finiteMagnitudes.length
+        ? finiteMagnitudes[Math.floor(finiteMagnitudes.length / 2)] : 1;
+
+    // --- Refinement helpers (evaluate path only) -----------------
+    const bisectBoundary = (definedX, undefinedX) => {
+        if (!hasEvaluate) return (definedX + undefinedX) / 2;
+        let good = definedX, bad = undefinedX;
+        for (let i = 0; i < 70; i++) {
+            const mid = (good + bad) / 2;
+            if (mid === good || mid === bad) break;
+            if (isDefined(raw(mid))) good = mid; else bad = mid;
+        }
+        return good;
+    };
+    const goldenExtremum = (lo, hi, kind) => {
+        // Returns {x, y} refined, or null when unusable.
+        if (!hasEvaluate || !(hi > lo)) return null;
+        const score = x => {
+            const y = raw(x);
+            if (!Number.isFinite(y)) return kind === "max" ? -Infinity : Infinity;
+            return y;
+        };
+        const better = (a, b) => kind === "max" ? a > b : a < b;
+        const invPhi = (Math.sqrt(5) - 1) / 2;
+        let a = lo, b = hi;
+        let c = b - invPhi * (b - a), d = a + invPhi * (b - a);
+        let fc = score(c), fd = score(d);
+        for (let i = 0; i < 90 && b - a > 1e-13 * Math.max(1, Math.abs(a), Math.abs(b)); i++) {
+            if (better(fc, fd)) {
+                b = d; d = c; fd = fc;
+                c = b - invPhi * (b - a); fc = score(c);
+            } else {
+                a = c; c = d; fc = fd;
+                d = a + invPhi * (b - a); fd = score(d);
+            }
+        }
+        const x = (a + b) / 2;
+        const y = raw(x);
+        return Number.isFinite(y) ? { x, y } : null;
+    };
+    const locatePoleBySign = (a, b) => {
+        // a, b finite samples of opposite sign straddling a pole.
+        if (!hasEvaluate) return (a.x + b.x) / 2;
+        let lo = a.x, hi = b.x;
+        const loSign = Math.sign(a.y);
+        for (let i = 0; i < 70; i++) {
+            const mid = (lo + hi) / 2;
+            if (mid === lo || mid === hi) break;
+            const y = raw(mid);
+            if (!Number.isFinite(y)) return mid;
+            if (Math.sign(y) === loSign) lo = mid; else hi = mid;
+        }
+        return (lo + hi) / 2;
+    };
+
+    // --- Critical candidates -------------------------------------
+    const criticals = []; // {x, y, kind, leftDefined, rightDefined}
+    let truncated = false;
+
+    // Undefined runs -> domain boundaries / merged discontinuity.
+    for (let i = 0; i < samples.length;) {
+        if (defined[i]) { i++; continue; }
+        let j = i;
+        while (j < samples.length && !defined[j]) j++;
+        const left = i > 0 ? samples[i - 1] : null;
+        const right = j < samples.length ? samples[j] : null;
+        if (left && right) {
+            const bL = bisectBoundary(left.x, samples[i].x);
+            const bR = bisectBoundary(right.x, samples[j - 1].x);
+            // Sampled boundaries are midpoints, so a one-sample
+            // gap is as wide as the local spacing: merge those.
+            const mergeTol = Math.max(0.005, Math.abs(bL) * 1e-9,
+                hasEvaluate ? 0 : (right.x - left.x) * 0.75);
+            if (bR - bL <= mergeTol) {
+                criticals.push({
+                    x: (bL + bR) / 2, y: null, kind: "discontinuity",
+                    leftDefined: true, rightDefined: true
+                });
+            } else {
+                criticals.push({
+                    x: bL, y: null, kind: "domain",
+                    leftDefined: true, rightDefined: false
+                });
+                criticals.push({
+                    x: bR, y: null, kind: "domain",
+                    leftDefined: false, rightDefined: true
+                });
+            }
+        } else if (right) {
+            criticals.push({
+                x: bisectBoundary(right.x, samples[j - 1].x), y: null,
+                kind: "domain", leftDefined: false, rightDefined: true,
+                edge: "left"
+            });
+        } else if (left) {
+            criticals.push({
+                x: bisectBoundary(left.x, samples[i].x), y: null,
+                kind: "domain", leftDefined: true, rightDefined: false,
+                edge: "right"
+            });
+        }
+        i = j;
+    }
+
+    // Infinite runs with finite samples on both sides: pole
+    // (1/x^2 at 0). Runs reaching a sample edge are overflow.
+    for (let i = 0; i < samples.length;) {
+        if (Number.isFinite(samples[i].y) || !defined[i]) { i++; continue; }
+        let j = i;
+        while (j < samples.length && defined[j] &&
+            !Number.isFinite(samples[j].y)) j++;
+        const left = i > 0 ? samples[i - 1] : null;
+        const right = j < samples.length ? samples[j] : null;
+        if (left && right && Number.isFinite(left.y) &&
+            Number.isFinite(right.y)) {
+            criticals.push({
+                x: (samples[i].x + samples[j - 1].x) / 2, y: null,
+                kind: "discontinuity",
+                leftDefined: true, rightDefined: true
+            });
+        }
+        i = j;
+    }
+
+    // Poles between finite samples: huge sign flip (tan), or a
+    // huge narrow spike (1/(x-a)^2 sampled near its pole).
+    for (let i = 1; i < samples.length; i++) {
+        const a = samples[i - 1], b = samples[i];
+        if (!Number.isFinite(a.y) || !Number.isFinite(b.y)) continue;
+        if (Math.sign(a.y) !== Math.sign(b.y) && a.y !== 0 && b.y !== 0) {
+            const jump = Math.abs(a.y) + Math.abs(b.y);
+            const hugeFlip = Math.min(Math.abs(a.y), Math.abs(b.y)) >
+                    Math.max(10, typical * 5) &&
+                jump > Math.max(50, typical * 20);
+            // Moderate flip in a coarse tail step (tan pole between
+            // samples 20 and 20.5): bisect on sign — near a pole
+            // or jump the values stay large as the bracket shrinks,
+            // near a root they shrink toward 0.
+            let probedX = null;
+            if (!hugeFlip && hasEvaluate &&
+                jump > Math.max(1.5, typical * 3) &&
+                Math.min(Math.abs(a.y), Math.abs(b.y)) >
+                    Math.max(0.5, typical * 0.5)) {
+                let lo = a.x, hi = b.x, loY = a.y, hiY = b.y;
+                const loSign = Math.sign(a.y);
+                for (let k = 0; k < 50; k++) {
+                    const mid = (lo + hi) / 2;
+                    if (mid === lo || mid === hi) break;
+                    const y = raw(mid);
+                    if (!Number.isFinite(y)) { probedX = mid; break; }
+                    if (Math.sign(y) === loSign) { lo = mid; loY = y; }
+                    else { hi = mid; hiY = y; }
+                }
+                if (probedX === null &&
+                    Math.min(Math.abs(loY), Math.abs(hiY)) >
+                        0.5 * Math.min(Math.abs(a.y), Math.abs(b.y))) {
+                    probedX = (lo + hi) / 2;
+                }
+            }
+            if (hugeFlip || probedX !== null) {
+                criticals.push({
+                    x: hugeFlip ? locatePoleBySign(a, b) : probedX,
+                    y: null, kind: "discontinuity",
+                    leftDefined: true, rightDefined: true
+                });
+            }
         }
     }
+    const spikeIndexes = new Set();
+    for (let i = 1; i < samples.length - 1; i++) {
+        const p = samples[i], l = samples[i - 1], r = samples[i + 1];
+        if (![p, l, r].every(q => Number.isFinite(q.y))) continue;
+        if (Math.abs(p.y) > Math.max(2e4, typical * 1e4) &&
+            Math.abs(p.y) > 50 * Math.max(Math.abs(l.y), Math.abs(r.y), 1)) {
+            spikeIndexes.add(i);
+            criticals.push({
+                x: p.x, y: null, kind: "discontinuity",
+                leftDefined: true, rightDefined: true
+            });
+        }
+    }
+
+    // Extrema from finite sample triples.
+    const extremumCandidates = [];
+    for (let i = 1; i < samples.length - 1; i++) {
+        if (spikeIndexes.has(i)) continue;
+        const l = samples[i - 1], p = samples[i], r = samples[i + 1];
+        if (![l, p, r].every(q => Number.isFinite(q.y))) continue;
+        // Strict on both sides (plateau equality allowed on one):
+        // a monotone tail whose steps underflow to ~0 must not
+        // read as a string of extrema.
+        const eps = Math.abs(p.y) * 1e-13;
+        // Significance is local: a global scale would hide the
+        // minimum of x^4 (neighbour diff 1e-8) behind tail values.
+        const sig = Math.max(Math.abs(p.y) * 1e-12, typical * 1e-15);
+        const dL = p.y - l.y, dR = p.y - r.y;
+        let kind = null;
+        if (dL >= -eps && dR >= -eps && Math.max(dL, dR) > sig &&
+            Math.min(dL, dR) > -sig) kind = "max";
+        else if (dL <= eps && dR <= eps &&
+            Math.max(-dL, -dR) > sig &&
+            Math.min(-dL, -dR) > -sig) kind = "min";
+        if (kind) {
+            extremumCandidates.push({
+                x: p.x, y: p.y, kind, lo: l.x, hi: r.x,
+                leftDefined: true, rightDefined: true
+            });
+        }
+    }
+    // Dedupe plateau neighbours, then refine only the candidates
+    // that can survive the cap (closest to 0).
+    extremumCandidates.sort((a, b) => a.x - b.x);
+    const dedupedExtrema = [];
+    for (const candidate of extremumCandidates) {
+        const last = dedupedExtrema[dedupedExtrema.length - 1];
+        if (last && candidate.kind === last.kind &&
+            candidate.x - last.x <= Math.max(0.02, Math.abs(candidate.x) * 1e-9)) {
+            if ((candidate.kind === "max" && candidate.y > last.y) ||
+                (candidate.kind === "min" && candidate.y < last.y)) {
+                dedupedExtrema[dedupedExtrema.length - 1] = candidate;
+            }
+            continue;
+        }
+        dedupedExtrema.push(candidate);
+    }
+    if (dedupedExtrema.length > 15) truncated = true;
+    const extremaToRefine = [...dedupedExtrema]
+        .sort((a, b) => Math.abs(a.x) - Math.abs(b.x)).slice(0, 40);
+    for (const candidate of extremaToRefine) {
+        if (criticals.some(c => c.x > candidate.lo && c.x < candidate.hi)) {
+            continue;
+        }
+        const refined = goldenExtremum(candidate.lo, candidate.hi, candidate.kind);
+        if (refined &&
+            Math.abs(refined.y) > Math.max(1e6, Math.abs(candidate.y) * 100 + 100)) {
+            continue; // refinement ran toward a pole, not an extremum
+        }
+        if (refined) {
+            candidate.x = refined.x;
+            candidate.y = refined.y;
+        }
+        criticals.push(candidate);
+    }
+    if (dedupedExtrema.length > extremaToRefine.length) truncated = true;
+
+    // Merge close criticals: discontinuity/domain beats extremum.
     criticals.sort((a, b) => a.x - b.x);
+    const rank = kind => kind === "discontinuity" ? 3
+        : kind === "domain" ? 2 : 1;
     const merged = [];
     for (const critical of criticals) {
         const last = merged[merged.length - 1];
-        if (last && Math.abs(critical.x - last.x) <= step * 2.5) {
-            const rank = kind => kind === "discontinuity" ? 3
-                : kind === "domain" ? 2 : 1;
+        const closeTol = Math.max(0.015, Math.abs(critical.x) * 1e-9);
+        if (last && critical.x - last.x <= closeTol) {
             if (rank(critical.kind) > rank(last.kind)) {
                 merged[merged.length - 1] = critical;
             }
@@ -4532,111 +4872,272 @@ function buildVariationModel(points, derivativePoints, xmin, xmax) {
         }
         merged.push(critical);
     }
-    const truncated = merged.length > 15;
-    const interior = merged.slice(0, 15);
 
-    const nearestPoint = (x, direction) => {
-        // First valid sample strictly on the requested side of the
-        // node (never across an asymptote).
-        let best = null;
-        for (let k = 0; k < points.length; k++) {
-            if (!valid[k]) continue;
-            if (direction > 0 && points[k].x > x) {
-                best = { ...points[k], index: k }; break;
-            }
-            if (direction < 0 && points[k].x < x) {
-                best = { ...points[k], index: k };
-            }
-        }
-        return best;
-    };
-    const limitLabel = (x, direction) => {
-        const near = nearestPoint(x, direction);
-        if (!near) return null;
-        const y = near.y;
-        if (Math.abs(y) > Math.max(40, typical * 25)) {
-            return y > 0 ? "+∞" : "−∞";
-        }
-        // Slower divergence (ln near 0): value keeps growing in
-        // magnitude toward the node vs a few samples farther out.
-        const farIndex = near.index + direction * 6;
-        const far = farIndex >= 0 && farIndex < points.length &&
-            valid[farIndex] ? points[farIndex] : null;
-        if (far && Math.sign(far.y) === Math.sign(y) &&
-            Math.abs(y) > Math.abs(far.y) * 1.8 &&
-            Math.abs(y - far.y) > 1.5) {
-            return y > 0 ? "+∞" : "−∞";
-        }
-        return formatVariationNumber(y, tolY);
-    };
-
-    const nodes = [
-        { x: xmin, y: valid[0] ? points[0].y : null, kind: "endpoint" },
-        ...interior,
-        { x: xmax,
-          y: valid[points.length - 1] ? points[points.length - 1].y : null,
-          kind: "endpoint" }
-    ];
-    const intervals = [];
-    for (let k = 0; k < nodes.length - 1; k++) {
-        intervals.push({
-            sign: variationIntervalSign(
-                points, derivativePoints, nodes[k].x, nodes[k + 1].x)
-        });
+    // --- Endpoints ------------------------------------------------
+    // Leftmost/rightmost defined extent: -/+infinity when f is
+    // defined at the far sample edge, else the outer domain
+    // boundary (ln: 0, sqrt: 0, sqrt(4-x^2): -2 and 2).
+    let leftNode, rightNode;
+    const interior = [];
+    for (const critical of merged) {
+        if (critical.edge === "left" && !leftNode) leftNode = critical;
+        else if (critical.edge === "right" && !rightNode) rightNode = critical;
+        else interior.push(critical);
     }
+    if (!leftNode) {
+        leftNode = { x: -Infinity, y: null, kind: "endpoint",
+            leftDefined: false, rightDefined: true };
+    }
+    if (!rightNode) {
+        rightNode = { x: Infinity, y: null, kind: "endpoint",
+            leftDefined: true, rightDefined: false };
+    }
+    // Snap boundary abscissae that bisection left a hair off a
+    // nice value (sqrt boundary at -1e-24 is 0).
+    const snapX = x => {
+        if (!Number.isFinite(x)) return x;
+        if (Math.abs(x) <= 1e-9) return 0;
+        const tol = 1e-9 * Math.max(1, Math.abs(x));
+        for (let q = 1; q <= 12; q++) {
+            const p = Math.round(x * q);
+            if (Math.abs(x - p / q) <= tol) return p / q;
+        }
+        const ratio = x / Math.PI;
+        for (let q = 1; q <= 12; q++) {
+            const p = Math.round(ratio * q);
+            if (p && Math.abs(x - p / q * Math.PI) <= tol) {
+                return p / q * Math.PI;
+            }
+        }
+        return x;
+    };
+    for (const node of merged) {
+        if (node.kind === "domain" || node.kind === "discontinuity") {
+            node.x = snapX(node.x);
+        }
+    }
+    // A finite outer boundary where f is actually defined (and
+    // continuous from the defined side) is a plain endpoint
+    // value, no double bar: sqrt(0) = 0, but ln(0) stays a bar.
+    for (const node of [leftNode, rightNode]) {
+        if (node.kind === "domain" && hasEvaluate) {
+            const y = raw(node.x);
+            if (!Number.isFinite(y)) continue;
+            const direction = node.rightDefined ? 1 : -1;
+            const scale = Math.max(1, Math.abs(node.x));
+            const probes = [];
+            for (let k = 0; k < 7; k++) {
+                probes.push(raw(node.x + direction * scale * 1e-2 / 10 ** k));
+            }
+            const limit = classifyVariationLimit(probes);
+            if (limit.label && limit.label !== "+∞" &&
+                limit.label !== "−∞" && limit.label !== "—") {
+                node.kind = "endpoint";
+                node.y = y;
+            }
+        }
+    }
+
+    // Cap interior points: keep the 15 closest to 0.
+    let keptInterior = interior;
+    if (interior.length > 15) {
+        truncated = true;
+        keptInterior = [...interior]
+            .sort((a, b) => Math.abs(a.x) - Math.abs(b.x))
+            .slice(0, 15).sort((a, b) => a.x - b.x);
+    }
+    const nodes = [leftNode, ...keptInterior, rightNode];
+
+    // --- Derivative sign per interval -----------------------------
+    const derivativeAt = (x, maxH) => {
+        const y = raw(x);
+        if (!Number.isFinite(y)) return NaN;
+        let h = 1e-6 * Math.max(1, Math.abs(x));
+        if (maxH) h = Math.min(h, maxH);
+        const yPlus = raw(x + h), yMinus = raw(x - h);
+        if (Number.isFinite(yPlus) && Number.isFinite(yMinus)) {
+            return (yPlus - yMinus) / (2 * h);
+        }
+        if (Number.isFinite(yPlus)) return (yPlus - y) / h;
+        if (Number.isFinite(yMinus)) return (y - yMinus) / h;
+        return NaN;
+    };
+    const intervalSign = (nodeA, nodeB) => {
+        const a = nodeA.x, b = nodeB.x;
+        if (hasEvaluate) {
+            let probes;
+            if (Number.isFinite(a) && Number.isFinite(b)) {
+                const w = b - a;
+                probes = [0.2, 0.35, 0.5, 0.65, 0.8].map(f => a + w * f);
+                if (a < 0 && b > 0) probes.push(0);
+            } else if (!Number.isFinite(a) && Number.isFinite(b)) {
+                const scale = Math.max(1, Math.abs(b) * 0.01);
+                probes = [0.25, 1, 4, 16, 64, 256, 4096, 65536]
+                    .map(d => b - d * scale);
+            } else if (Number.isFinite(a) && !Number.isFinite(b)) {
+                const scale = Math.max(1, Math.abs(a) * 0.01);
+                probes = [0.25, 1, 4, 16, 64, 256, 4096, 65536]
+                    .map(d => a + d * scale);
+            } else {
+                probes = [-100, -10, -1, 0, 1, 10, 100];
+            }
+            const width = Number.isFinite(a) && Number.isFinite(b)
+                ? b - a : null;
+            const signs = [];
+            const values = [];
+            for (const x of probes) {
+                const y = raw(x);
+                if (Number.isFinite(y)) values.push(y);
+                const dy = derivativeAt(x, width ? width / 100 : null);
+                if (Number.isFinite(dy) && dy !== 0) signs.push(Math.sign(dy));
+                else if (!Number.isFinite(dy) && dy !== 0 &&
+                    !Number.isNaN(dy)) signs.push(Math.sign(dy));
+            }
+            if (!values.length && !signs.length) return null;
+            if (!signs.length) return 0;
+            const primary = Number.isFinite(a) && Number.isFinite(b)
+                ? signs[Math.floor(signs.length / 2)] : signs[0];
+            if (signs.some(s => s !== primary)) truncated = true;
+            const range = values.length
+                ? Math.max(...values) - Math.min(...values) : 0;
+            const scale = values.length
+                ? Math.max(...values.map(Math.abs)) : 0;
+            if (range === 0 || range <= 1e-9 * scale) return 0;
+            return primary;
+        }
+        // Server samples: median sampled derivative inside.
+        const inside = samples.filter(p =>
+            p.x > a && p.x < b && Number.isFinite(p.y));
+        if (!inside.length) return null;
+        const derivatives = inside
+            .map(p => p.dy).filter(dy => dy !== null && Number.isFinite(dy) && dy !== 0)
+            .sort((x, y) => x - y);
+        const values = inside.map(p => p.y);
+        const range = Math.max(...values) - Math.min(...values);
+        const scale = Math.max(...values.map(Math.abs));
+        if (range === 0 || range <= 1e-9 * scale) return 0;
+        if (derivatives.length) {
+            return Math.sign(derivatives[Math.floor(derivatives.length / 2)]);
+        }
+        const diff = values[values.length - 1] - values[0];
+        return diff === 0 ? 0 : Math.sign(diff);
+    };
+    const intervals = [];
+    for (let i = 0; i < nodes.length - 1; i++) {
+        intervals.push({ sign: intervalSign(nodes[i], nodes[i + 1]) });
+    }
+
+    // --- Limits ---------------------------------------------------
+    const boundaryLimit = (node, direction, neighbour) => {
+        if (hasEvaluate) {
+            const scale = Math.max(1, Math.abs(node.x));
+            let start = scale * 1e-2;
+            if (neighbour && Number.isFinite(neighbour.x)) {
+                start = Math.min(start, Math.abs(neighbour.x - node.x) / 3);
+            }
+            const values = [];
+            for (let k = 0; k < 7; k++) {
+                values.push(raw(node.x + direction * start / 10 ** k));
+            }
+            return classifyVariationLimit(values);
+        }
+        const side = samples.filter(p =>
+            direction > 0 ? p.x > node.x : p.x < node.x)
+            .filter(p => isDefined(p.y));
+        const nearest = (direction > 0 ? side.slice(0, 6)
+            : side.slice(-6)).map(p => p.y);
+        return classifyVariationLimit(
+            direction > 0 ? nearest.reverse() : nearest);
+    };
+    const infinityLimit = direction => {
+        if (hasEvaluate) {
+            const values = [];
+            for (let k = 2; k <= 10; k++) {
+                values.push(raw(direction * 10 ** k));
+            }
+            return classifyVariationLimit(values);
+        }
+        const thresholds = [20, 200, 2000, 20000, 200000, 2000000];
+        const values = [];
+        for (const threshold of thresholds) {
+            const side = samples.filter(p =>
+                direction > 0 ? p.x >= threshold : p.x <= -threshold)
+                .filter(p => isDefined(p.y));
+            if (side.length) {
+                values.push(direction > 0 ? side[0].y : side[side.length - 1].y);
+            }
+        }
+        return classifyVariationLimit(values);
+    };
+
+    // --- Labels and placement --------------------------------------
     nodes.forEach((node, index) => {
-        // Discontinuity/domain x is only located within one sample
-        // step, so allow snapping to a nice value within that step
-        // (e.g. ln boundary 0.01 -> 0).
-        node.xLabel = formatVariationNumber(node.x,
-            node.kind === "discontinuity" || node.kind === "domain"
-                ? Math.max(tolX, step * 0.75) : tolX);
         const leftSign = index > 0 ? intervals[index - 1].sign : null;
         const rightSign = index < intervals.length
             ? intervals[index].sign : null;
+        node.xLabel = node.x === -Infinity ? "−∞"
+            : node.x === Infinity ? "+∞"
+            : formatVariationNumber(node.x,
+                Math.max(6e-4, Math.abs(node.x) * 1e-9));
+        node.undefined = node.kind === "discontinuity" ||
+            node.kind === "domain";
+        node.leftLabel = null;
+        node.rightLabel = null;
+        node.yLabel = null;
+        const posFor = (label, isLeft) => {
+            if (label === "+∞") return "top";
+            if (label === "−∞") return "bottom";
+            if (label === "—" || label === null) return "middle";
+            const sign = isLeft ? leftSign : rightSign;
+            if (sign > 0) return isLeft ? "top" : "bottom";
+            if (sign < 0) return isLeft ? "bottom" : "top";
+            return "middle";
+        };
         if (node.kind === "discontinuity" || node.kind === "domain") {
-            node.undefined = true;
-            node.leftLabel = leftSign === null && node.kind === "domain"
-                ? null : limitLabel(node.x, -1);
-            node.rightLabel = rightSign === null && node.kind === "domain"
-                ? null : limitLabel(node.x, 1);
-            // A domain boundary has only one defined side.
-            if (node.kind === "domain") {
-                const leftDefined = intervals[index - 1] &&
-                    intervals[index - 1].sign !== null;
-                if (leftDefined) node.rightLabel = null;
-                else node.leftLabel = null;
+            if (node.leftDefined) {
+                node.leftLabel = boundaryLimit(
+                    node, -1, nodes[index - 1]).label;
             }
-            node.leftPos = node.leftLabel === "+∞" ? "top"
-                : node.leftLabel === "−∞" ? "bottom"
-                : leftSign > 0 ? "top" : leftSign < 0 ? "bottom" : "middle";
-            node.rightPos = node.rightLabel === "+∞" ? "top"
-                : node.rightLabel === "−∞" ? "bottom"
-                : rightSign > 0 ? "bottom" : rightSign < 0 ? "top" : "middle";
-            node.yLabel = null;
+            if (node.rightDefined) {
+                node.rightLabel = boundaryLimit(
+                    node, 1, nodes[index + 1]).label;
+            }
+            if (node.kind === "domain" && hasEvaluate) {
+                const boundaryY = raw(node.x);
+                if (Number.isFinite(boundaryY)) {
+                    const plain = formatVariationNumber(boundaryY,
+                        Math.max(6e-4, Math.abs(boundaryY) * 1e-9));
+                    if (node.leftLabel && node.leftLabel !== "+∞" &&
+                        node.leftLabel !== "−∞") node.leftLabel = plain;
+                    if (node.rightLabel && node.rightLabel !== "+∞" &&
+                        node.rightLabel !== "−∞") node.rightLabel = plain;
+                }
+            }
+            node.leftPos = posFor(node.leftLabel, true);
+            node.rightPos = posFor(node.rightLabel, false);
             node.pos = "middle";
             return;
         }
-        node.undefined = node.y === null || !Number.isFinite(node.y);
-        node.yLabel = node.undefined
-            ? ((index === 0 && rightSign === null) ||
-               (index === nodes.length - 1 && leftSign === null)
-                ? null
-                : limitLabel(node.x, index === 0 ? 1 : -1))
-            : formatVariationNumber(node.y, tolY);
-        if (node.yLabel === "+∞") node.pos = "top";
-        else if (node.yLabel === "−∞") node.pos = "bottom";
-        else if (node.kind === "min") node.pos = "bottom";
-        else if (node.kind === "max") node.pos = "top";
-        else if (index === 0) {
-            node.pos = rightSign > 0 ? "bottom"
-                : rightSign < 0 ? "top" : "middle";
-        } else {
-            node.pos = leftSign > 0 ? "top"
-                : leftSign < 0 ? "bottom" : "middle";
+        if (node.kind === "min" || node.kind === "max") {
+            node.yLabel = formatVariationNumber(node.y,
+                Math.max(6e-4, Math.abs(node.y) * 1e-9));
+            node.pos = node.kind === "min" ? "bottom" : "top";
+            return;
         }
+        // Endpoint: infinite (limit) or finite defined value.
+        if (!Number.isFinite(node.x)) {
+            const limit = infinityLimit(node.x > 0 ? 1 : -1);
+            node.yLabel = limit.label;
+            node.pos = posFor(node.yLabel, index !== 0);
+            if (limit.noLimit) node.pos = "middle";
+            return;
+        }
+        node.yLabel = formatVariationNumber(node.y,
+            Math.max(6e-4, Math.abs(node.y) * 1e-9));
+        node.pos = posFor(node.yLabel, index !== 0);
     });
-    return { xmin, xmax, nodes, intervals, truncated };
+
+    return { nodes, intervals, truncated, realDomain: true };
 }
 // VARIATION END
 
@@ -6169,10 +6670,10 @@ function variationArrowSvg(sign) {
     svg.setAttribute("class", "variation-arrow");
     svg.setAttribute("aria-hidden", "true");
     const geometry = sign > 0
-        ? { line: [6, 90, 90, 12], head: [[90, 12], [75, 13], [89, 27]] }
+        ? { line: [4, 92, 92, 10], head: [[92, 10], [76, 11], [91, 26]] }
         : sign < 0
-            ? { line: [6, 12, 90, 90], head: [[90, 90], [75, 89], [89, 75]] }
-            : { line: [6, 50, 90, 50], head: [[90, 50], [76, 43], [76, 57]] };
+            ? { line: [4, 10, 92, 92], head: [[92, 92], [76, 91], [91, 76]] }
+            : { line: [4, 50, 92, 50], head: [[92, 50], [77, 42], [77, 58]] };
     const addLine = (x1, y1, x2, y2) => {
         const line = document.createElementNS(NS, "line");
         line.setAttribute("x1", x1); line.setAttribute("y1", y1);
@@ -6186,14 +6687,48 @@ function variationArrowSvg(sign) {
     return svg;
 }
 
-function renderVariationTable() {
+// Server fallback (no WASM): sample wide windows through /plot
+// and build the same real-domain model from those samples.
+// Windows are fetched a few at a time to stay under the API's
+// per-IP concurrency limit.
+async function fetchServerVariationModel(expression) {
+    const windows = [[-0.2, 0.2], [-2, 2], [-20, 20],
+        [-200, -20], [20, 200],
+        [-2000, -200], [200, 2000], [-20000, -2000], [2000, 20000],
+        [-200000, -20000], [20000, 200000],
+        [-2000000, -200000], [200000, 2000000]];
+    const samples = [];
+    for (let i = 0; i < windows.length; i += 3) {
+        const batch = windows.slice(i, i + 3);
+        const results = await Promise.all(batch.map(([xmin, xmax]) =>
+            MathEngine.fetchPlot({
+                expression, xmin, xmax, xval: 0, valueOnly: false
+            })));
+        for (const result of results) {
+            const points = Array.isArray(result.points) ? result.points : [];
+            const derivatives = Array.isArray(result.derivativePoints)
+                ? result.derivativePoints : [];
+            points.forEach((point, index) => {
+                samples.push({
+                    x: point.x, y: point.y,
+                    dy: derivatives[index] ? derivatives[index].y : null
+                });
+            });
+        }
+    }
+    return buildRealDomainVariationModel(null, { samples });
+}
+
+async function renderVariationTable() {
+    const token = ++variationRenderToken;
     const points = currentData && Array.isArray(currentData.points)
         ? currentData.points : null;
     const hasFunction = workspaceMode !== "sequence" && points &&
         points.length >= 3 && plottedFunctionExpression &&
         exprInput.value.trim() === plottedFunctionExpression;
-    if (!hasFunction) {
+    const showEmpty = () => {
         currentVariationModel = null;
+        variationModelCacheKey = "";
         variationInterval.textContent = "";
         const empty = document.createElement("p");
         empty.className = "variation-empty";
@@ -6201,43 +6736,66 @@ function renderVariationTable() {
         variationTableScroll.replaceChildren(empty);
         variationStatus.textContent = "";
         exportVariationButton.disabled = true;
+    };
+    if (!hasFunction) {
+        showEmpty();
         return;
     }
-    // Interval = plotted domain, from its minimum x to its
-    // maximum x (X min / X max inputs, -10 to 10 by default;
-    // follows zoom/pan because samples are re-plotted).
-    const xmin = points[0].x;
-    const xmax = points[points.length - 1].x;
-    const model = buildVariationModel(
-        points, currentData.derivativePoints, xmin, xmax);
-    currentVariationModel = model;
+    // Real domain: the table no longer depends on the plotted
+    // X min / X max or zoom, only on the function, its parameters
+    // and the angle mode, so cache it across re-plots.
+    const cacheKey = [plottedFunctionExpression,
+        parameterAInput.value, parameterBInput.value,
+        angleMode, MathEngine.mode].join("|");
+    let model = cacheKey === variationModelCacheKey
+        ? currentVariationModel : null;
     if (!model) {
-        variationInterval.textContent = "";
-        const empty = document.createElement("p");
-        empty.className = "variation-empty";
-        empty.textContent = t("variationEmpty");
-        variationTableScroll.replaceChildren(empty);
-        exportVariationButton.disabled = true;
+        const expression = normalizeMathExpression(
+            substituteParameters(plottedFunctionExpression));
+        if (MathEngine.mode === "wasm") {
+            const a = Number(parameterAInput.value);
+            const b = Number(parameterBInput.value);
+            const angleDegrees = angleMode === "deg";
+            model = buildRealDomainVariationModel(
+                x => MathEngine.evaluatePoint(
+                    expression, x, a, b, angleDegrees));
+        } else {
+            variationStatus.textContent = t("variationLoading");
+            try {
+                model = await fetchServerVariationModel(expression);
+            } catch (error) {
+                console.error("Unable to sample the real domain.", error);
+                model = null;
+            }
+            if (token !== variationRenderToken) return;
+        }
+        currentVariationModel = model;
+        variationModelCacheKey = model ? cacheKey : "";
+    }
+    if (!model) {
+        showEmpty();
         return;
     }
-    variationInterval.textContent = t("variationInterval")
-        .replace("{min}", model.nodes[0].xLabel)
-        .replace("{max}", model.nodes[model.nodes.length - 1].xLabel);
+    variationInterval.textContent = t("variationInterval");
 
     const table = document.createElement("div");
     table.className = "variation-table";
     table.setAttribute("role", "table");
     table.setAttribute("aria-label", t("variationTitle"));
-    const columns = ["56px"];
+    const columns = ["64px"];
+    let minWidth = 64;
     model.nodes.forEach((node, index) => {
-        columns.push("minmax(54px, auto)");
+        const nodeWidth = node.kind === "discontinuity" ||
+            node.kind === "domain" ? 108 : 68;
+        columns.push(`minmax(${nodeWidth}px, auto)`);
+        minWidth += nodeWidth;
         if (index < model.intervals.length) {
-            columns.push("minmax(78px, 1fr)");
+            columns.push("minmax(92px, 1.2fr)");
+            minWidth += 92;
         }
     });
     table.style.gridTemplateColumns = columns.join(" ");
-    table.style.minWidth =
-        `${56 + model.nodes.length * 58 + model.intervals.length * 82}px`;
+    table.style.minWidth = `${minWidth}px`;
 
     const cell = (className, text = "") => {
         const element = document.createElement("div");
@@ -6261,7 +6819,8 @@ function renderVariationTable() {
     model.nodes.forEach((node, index) => {
         // Undefined nodes get the double bar spanning f'/f rows
         // (drawn from the f(x) cell), so no glyph needed here.
-        cell("variation-cell variation-node-sign",
+        cell(`variation-cell variation-node-sign${
+            index === model.nodes.length - 1 ? " is-last" : ""}`,
             node.kind === "min" || node.kind === "max" ? "0" : "");
         if (index < model.intervals.length) {
             const sign = model.intervals[index].sign;
@@ -6272,7 +6831,8 @@ function renderVariationTable() {
     // Row f(x)
     cell("variation-cell variation-head variation-last-row", "f(x)");
     model.nodes.forEach((node, index) => {
-        const nodeCell = cell("variation-cell variation-node-value");
+        const nodeCell = cell(`variation-cell variation-node-value${
+            index === model.nodes.length - 1 ? " is-last" : ""}`);
         if (node.kind === "discontinuity" || node.kind === "domain") {
             if (node.leftLabel) {
                 const left = document.createElement("span");
@@ -6319,22 +6879,27 @@ function renderVariationTable() {
     exportVariationButton.disabled = false;
 }
 
-// Recalculate after every plot (function, parameters, zoom/pan all
-// funnel through fetchAndPlot) while the variation dialog is open.
+// Recalculate after every plot while the variation dialog is
+// open; the cache makes zoom/pan re-plots free because the real
+// domain does not depend on the view.
 function scheduleVariationRender() {
     if (!valuesDialog.open) return;
     clearTimeout(variationRenderTimer);
     variationRenderTimer = setTimeout(renderVariationTable, 120);
 }
 
-function exportVariationPng() {
-    if (!currentVariationModel) renderVariationTable();
+async function exportVariationPng() {
+    if (!currentVariationModel) await renderVariationTable();
     const model = currentVariationModel;
     if (!model) return;
     try {
-        const headerW = 72, nodeW = 76, intervalW = 116;
-        const rowHeights = [50, 46, 132];
-        const width = headerW + model.nodes.length * nodeW +
+        const headerW = 72, intervalW = 124;
+        const nodeWidths = model.nodes.map(node =>
+            node.kind === "discontinuity" || node.kind === "domain"
+                ? 116 : 80);
+        const rowHeights = [52, 48, 140];
+        const width = headerW +
+            nodeWidths.reduce((a, b) => a + b, 0) +
             model.intervals.length * intervalW;
         const height = rowHeights.reduce((a, b) => a + b, 0);
         const scale = 2;
@@ -6349,13 +6914,13 @@ function exportVariationPng() {
         let cursor = 0;
         const widths = [headerW];
         model.nodes.forEach((node, index) => {
-            widths.push(nodeW);
+            widths.push(nodeWidths[index]);
             if (index < model.intervals.length) widths.push(intervalW);
         });
         widths.forEach(w => { columnX.push(cursor); cursor += w; });
         const rowY = [0, rowHeights[0], rowHeights[0] + rowHeights[1]];
         // Grid lines
-        g.strokeStyle = "#cbd5e1";
+        g.strokeStyle = "#94a3b8";
         g.lineWidth = 1;
         for (let c = 1; c < widths.length; c++) {
             g.beginPath();
@@ -6366,11 +6931,11 @@ function exportVariationPng() {
         rowY.slice(1).forEach(y => {
             g.beginPath(); g.moveTo(0, y); g.lineTo(width, y); g.stroke();
         });
-        g.strokeStyle = "#1e293b";
-        g.lineWidth = 1.5;
+        g.strokeStyle = "#111827";
+        g.lineWidth = 2;
         g.beginPath();
         g.moveTo(headerW, 0); g.lineTo(headerW, height); g.stroke();
-        g.strokeRect(0.75, 0.75, width - 1.5, height - 1.5);
+        g.strokeRect(1, 1, width - 2, height - 2);
         g.fillStyle = "#1e293b";
         g.textAlign = "center";
         g.textBaseline = "middle";
@@ -6379,7 +6944,8 @@ function exportVariationPng() {
         ["x", "f′(x)", "f(x)"].forEach((label, row) => {
             g.fillText(label, headerW / 2, rowY[row] + rowHeights[row] / 2);
         });
-        const nodeCenter = index => columnX[1 + index * 2] + nodeW / 2;
+        const nodeCenter = index =>
+            columnX[1 + index * 2] + nodeWidths[index] / 2;
         const valueY = pos => pos === "top" ? rowY[2] + 24
             : pos === "bottom" ? height - 22 : rowY[2] + rowHeights[2] / 2;
         model.nodes.forEach((node, index) => {

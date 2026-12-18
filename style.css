@@ -3609,7 +3609,7 @@ button,
    Light mode, crisp borders. The toolbar entry point is
    highlighted so users spot "Tableau de variation" at once. */
 .values-dialog {
-    width: min(880px, calc(100vw - 32px));
+    width: min(960px, calc(100vw - 32px));
 }
 
 .graph-heading #valuesTableBtn.variation-open-button {
@@ -3647,9 +3647,10 @@ button,
 
 .variation-interval {
     margin: 16px 0 10px;
-    color: #475569;
-    font-size: 0.9rem;
-    font-weight: 600;
+    color: #334155;
+    font-size: 0.92rem;
+    font-weight: 650;
+    letter-spacing: 0.01em;
 }
 
 .variation-empty {
@@ -3659,21 +3660,36 @@ button,
     line-height: 1.55;
 }
 
+/* Textbook table: crisp ruled borders, serif math type, header
+   column separated by a heavy rule, double bars spanning the
+   f'(x) and f(x) rows. Wide tables scroll horizontally. */
 .variation-table-scroll {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    border-radius: 12px;
+    overscroll-behavior-x: contain;
+    border-radius: 10px;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+}
+
+.variation-table-scroll::-webkit-scrollbar {
+    height: 8px;
+}
+
+.variation-table-scroll::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
 }
 
 .variation-table {
     display: grid;
-    grid-template-rows: 48px 44px 128px;
-    border: 1.5px solid #1e293b;
-    border-radius: 12px;
+    grid-template-rows: 52px 48px 142px;
+    border: 2px solid #111827;
+    border-radius: 10px;
     overflow: hidden;
     background: #ffffff;
-    color: #1e293b;
-    font-family: Georgia, "Times New Roman", serif;
+    color: #111827;
+    font-family: "Times New Roman", Times, Georgia, serif;
 }
 
 .variation-cell {
@@ -3682,31 +3698,33 @@ button,
     align-items: center;
     justify-content: center;
     min-width: 0;
-    border-right: 1px solid #cbd5e1;
-    border-bottom: 1px solid #cbd5e1;
-    font-size: 1.05rem;
+    border-right: 1px solid #94a3b8;
+    border-bottom: 1px solid #64748b;
+    font-size: 1.12rem;
     text-align: center;
     white-space: nowrap;
 }
 
-.variation-cell:nth-last-child(-n+1) {
+.variation-cell.is-last {
     border-right: 0;
 }
 
 .variation-head {
-    border-right: 1.5px solid #1e293b;
+    border-right: 2px solid #111827;
     font-style: italic;
     font-weight: 700;
-    background: #f8fafc;
+    font-size: 1.15rem;
+    background: #f1f5f9;
 }
 
 .variation-node-x {
-    font-weight: 600;
+    font-weight: 700;
+    padding: 0 6px;
 }
 
 .variation-sign,
 .variation-node-sign {
-    font-size: 1.2rem;
+    font-size: 1.3rem;
     font-weight: 700;
 }
 
@@ -3721,19 +3739,20 @@ button,
     left: 50%;
     transform: translateX(-50%);
     font-style: italic;
-    font-weight: 600;
-    padding: 0 2px;
+    font-weight: 700;
+    padding: 1px 4px;
     background: #ffffff;
+    z-index: 1;
 }
 
 .variation-value.pos-top,
 .variation-limit.pos-top {
-    top: 8px;
+    top: 10px;
 }
 
 .variation-value.pos-bottom,
 .variation-limit.pos-bottom {
-    bottom: 8px;
+    bottom: 10px;
 }
 
 .variation-value.pos-middle,
@@ -3744,12 +3763,12 @@ button,
 
 .variation-limit.is-left {
     left: auto;
-    right: calc(50% + 8px);
+    right: calc(50% + 10px);
     transform: none;
 }
 
 .variation-limit.is-right {
-    left: calc(50% + 8px);
+    left: calc(50% + 10px);
     transform: none;
 }
 
@@ -3760,26 +3779,27 @@ button,
 
 .variation-double-bar {
     position: absolute;
-    top: -45px;
+    top: -49px;
     bottom: 0;
     left: 50%;
-    width: 7px;
+    width: 8px;
     transform: translateX(-50%);
-    border-left: 1.6px solid #1e293b;
-    border-right: 1.6px solid #1e293b;
+    border-left: 2px solid #111827;
+    border-right: 2px solid #111827;
+    background: #ffffff;
     pointer-events: none;
 }
 
 .variation-arrow {
     position: absolute;
-    inset: 6px 8px;
-    width: calc(100% - 16px);
-    height: calc(100% - 12px);
+    inset: 8px 10px;
+    width: calc(100% - 20px);
+    height: calc(100% - 16px);
 }
 
 .variation-arrow line {
-    stroke: #1e293b;
-    stroke-width: 2;
+    stroke: #111827;
+    stroke-width: 2.2;
     stroke-linecap: round;
 }
 
@@ -3799,11 +3819,15 @@ button,
     }
 
     .variation-table {
-        grid-template-rows: 44px 40px 112px;
+        grid-template-rows: 48px 44px 128px;
     }
 
     .variation-cell {
-        font-size: 0.95rem;
+        font-size: 1.02rem;
+    }
+
+    .variation-double-bar {
+        top: -45px;
     }
 }
 
