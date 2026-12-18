@@ -5240,7 +5240,16 @@ body {
     body.has-sticky-plot-bar .toast-region {
         bottom: calc(96px + env(safe-area-inset-bottom, 0px));
     }
-    .graph-panel { scroll-margin-top: 72px; }
+    /* Result bar / tools must be scrollable clear of the bar. */
+    body.has-sticky-plot-bar .dashboard,
+    body.has-sticky-plot-bar .tools-section {
+        padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    }
+    .graph-panel {
+        scroll-margin-top: 64px;
+        scroll-margin-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    }
+    .sticky-plot-bar[hidden] { display: none !important; }
 }
 body.graph-focus-mode .sticky-plot-bar,
 .app.is-fullscreen .sticky-plot-bar { display: none !important; }

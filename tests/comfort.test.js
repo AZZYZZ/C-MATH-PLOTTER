@@ -113,8 +113,8 @@ test("graph visibility: scroll only when graph not mostly visible", () => {
     assert.equal(graphMostlyVisible(0, 0, 800), false);
 });
 
-test("sticky plot bar: mobile + plotter in view only, hidden in dialogs/fullscreen/keypad", () => {
-    const { stickyPlotBarShouldShow } = sandbox;
+test("sticky plot bar: mobile + plotter in view, hidden in dialogs/fullscreen, shown with keypad", () => {
+    const { stickyPlotBarShouldShow, formatViewBound } = sandbox;
     const base = { mobile: true, plotterInView: true,
         functionMode: true, dialogOpen: false,
         fullscreen: false, keypadOpen: false };
@@ -124,5 +124,14 @@ test("sticky plot bar: mobile + plotter in view only, hidden in dialogs/fullscre
     assert.equal(stickyPlotBarShouldShow({ ...base, functionMode: false }), false);
     assert.equal(stickyPlotBarShouldShow({ ...base, dialogOpen: true }), false);
     assert.equal(stickyPlotBarShouldShow({ ...base, fullscreen: true }), false);
-    assert.equal(stickyPlotBarShouldShow({ ...base, keypadOpen: true }), false);
+    // Plot stays reachable while writing with the math keypad.
+    assert.equal(stickyPlotBarShouldShow({ ...base, keypadOpen: true }), true);
+    assert.equal(formatViewBound(-10.63509435), "-10.6351");
+    assert.equal(formatViewBound(3.887886395), "3.8879");
+    assert.equal(formatViewBound(-10), "-10");
+    assert.equal(formatViewBound(0.000012345), "0.00001234");
+    // Bar state refreshes on dialog close + scroll (Terms bug).
+    assert.ok(source.includes('addEventListener("close", scheduleStickyPlotBar, true)'));
+    assert.ok(source.includes('addEventListener("scroll", scheduleStickyPlotBar'));
+    assert.ok(source.includes("visualViewport"));
 });

@@ -2402,8 +2402,19 @@ function scrollToGraphOnMobile() {
     // not already mostly visible (desktop side-by-side stays
     // put); instant under prefers-reduced-motion.
     if (!graphPanel) return;
+    const mobile = window.matchMedia("(max-width: 640px)").matches;
+    // Close the native keyboard so the drawing is not hidden
+    // behind it on iPhone.
+    if (mobile && document.activeElement &&
+        document.activeElement !== document.body &&
+        typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+    }
     const rect = graphPanel.getBoundingClientRect();
-    if (graphMostlyVisible(rect.top, rect.bottom,
+    // On mobile always bring the graph to the top on Plot: the
+    // panel is taller than the screen, so "mostly visible" could
+    // still leave the canvas half below the fold / sticky bar.
+    if (!mobile && graphMostlyVisible(rect.top, rect.bottom,
         window.innerHeight)) return;
     graphPanel.scrollIntoView({
         behavior: window.matchMedia(
@@ -2602,9 +2613,21 @@ function graphMostlyVisible(top, bottom, viewportHeight) {
     return visible / Math.min(height, viewportHeight) >= 0.6;
 }
 function stickyPlotBarShouldShow(state) {
+    // Plot must stay within reach while writing f(x), including
+    // with the math keypad open (Abdelaziz 2026-12-18: the bar
+    // was not seen). Only dialogs/fullscreen/sequence hide it.
     return Boolean(state && state.mobile && state.plotterInView &&
         state.functionMode && !state.dialogOpen &&
-        !state.fullscreen && !state.keypadOpen);
+        !state.fullscreen);
+}
+function formatViewBound(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return "0";
+    if (n === 0) return "0";
+    if (Math.abs(n) >= 0.01 && Math.abs(n) < 1e7) {
+        return String(Math.round(n * 10000) / 10000);
+    }
+    return String(Number(n.toPrecision(4)));
 }
 // COMFORT END
 
@@ -3308,10 +3331,10 @@ function setView(xmin, xmax) {
         // Never rewrite the field being typed in (typing "1." then
         // pausing must not turn the next digit into "15").
         if (document.activeElement !== xminInput) {
-            xminInput.value = Number(xmin.toPrecision(10));
+            xminInput.value = formatViewBound(xmin);
         }
         if (document.activeElement !== xmaxInput) {
-            xmaxInput.value = Number(xmax.toPrecision(10));
+            xmaxInput.value = formatViewBound(xmax);
         }
         if (integrationAuto) {
             intMinInput.value = xminInput.value;
@@ -8425,8 +8448,19 @@ document.getElementById("plotBtn").addEventListener("click", () => {
    reach while the plotter is on screen (Abdelaziz: plot close
    to the user, drawing appears right there in the graph). */
 let plotterInView = false;
+const plotterSectionEl = document.getElementById("plotter");
+function computePlotterInView() {
+    if (!plotterSectionEl) return plotterInView;
+    const rect = plotterSectionEl.getBoundingClientRect();
+    // Any part of the plotter on screen counts. Relying only on
+    // IntersectionObserver meant the bar could stay hidden after
+    // the Terms dialog closed (no new observer callback, and
+    // dialog "close" was never listened to).
+    return rect.bottom > 0 && rect.top < window.innerHeight;
+}
 function updateStickyPlotBar() {
     if (!stickyPlotBar) return;
+    plotterInView = computePlotterInView();
     const show = stickyPlotBarShouldShow({
         mobile: window.matchMedia("(max-width: 640px)").matches,
         plotterInView,
@@ -8434,12 +8468,27 @@ function updateStickyPlotBar() {
         dialogOpen: Boolean(document.querySelector("dialog[open]")),
         fullscreen: Boolean(document.fullscreenElement) ||
             document.body.classList.contains("graph-focus-mode") ||
-            graphPanel.classList.contains("is-fullscreen"),
-        keypadOpen: keypadToggle.getAttribute("aria-expanded") === "true"
+            graphPanel.classList.contains("is-fullscreen")
     });
-    stickyPlotBar.hidden = !show;
-    stickyPlotBar.classList.toggle("is-visible", show);
+    if (show && stickyPlotBar.hidden) {
+        stickyPlotBar.hidden = false;
+        requestAnimationFrame(() => requestAnimationFrame(() =>
+            stickyPlotBar.classList.add("is-visible")));
+    } else {
+        stickyPlotBar.hidden = !show;
+        stickyPlotBar.classList.toggle("is-visible", show);
+    }
     document.body.classList.toggle("has-sticky-plot-bar", show);
+    // Sit above the iOS native keyboard instead of behind it.
+    const vv = window.visualViewport;
+    if (show && vv) {
+        const keyboard = Math.max(0,
+            window.innerHeight - vv.height - vv.offsetTop);
+        stickyPlotBar.style.bottom =
+            keyboard > 60 ? `${Math.round(keyboard)}px` : "";
+    } else {
+        stickyPlotBar.style.bottom = "";
+    }
 }
 if (stickyPlotButton) {
     stickyPlotButton.addEventListener("click", () => {
@@ -8447,18 +8496,37 @@ if (stickyPlotButton) {
         scrollToGraphOnMobile();
     });
 }
-const plotterSection = document.getElementById("plotter");
+const plotterSection = plotterSectionEl;
 if (plotterSection && "IntersectionObserver" in window) {
-    new IntersectionObserver(entries => {
-        plotterInView = entries.some(entry => entry.isIntersecting);
-        updateStickyPlotBar();
-    }, { rootMargin: "-15% 0px -15% 0px" }).observe(plotterSection);
+    new IntersectionObserver(() => updateStickyPlotBar(),
+        { rootMargin: "0px" }).observe(plotterSection);
 } else {
     plotterInView = true;
 }
-window.addEventListener("resize", updateStickyPlotBar);
-document.addEventListener("toggle", updateStickyPlotBar, true);
-document.addEventListener("fullscreenchange", updateStickyPlotBar);
+let stickyBarFrame = 0;
+function scheduleStickyPlotBar() {
+    if (stickyBarFrame) return;
+    stickyBarFrame = requestAnimationFrame(() => {
+        stickyBarFrame = 0;
+        updateStickyPlotBar();
+    });
+}
+window.addEventListener("resize", scheduleStickyPlotBar);
+window.addEventListener("scroll", scheduleStickyPlotBar,
+    { passive: true });
+window.addEventListener("orientationchange", scheduleStickyPlotBar);
+document.addEventListener("toggle", scheduleStickyPlotBar, true);
+document.addEventListener("close", scheduleStickyPlotBar, true);
+document.addEventListener("fullscreenchange", scheduleStickyPlotBar);
+document.addEventListener("focusin", scheduleStickyPlotBar);
+document.addEventListener("focusout", () =>
+    setTimeout(scheduleStickyPlotBar, 60));
+if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize",
+        scheduleStickyPlotBar);
+    window.visualViewport.addEventListener("scroll",
+        scheduleStickyPlotBar);
+}
 if (keypadToggle) {
     keypadToggle.addEventListener("click", () =>
         requestAnimationFrame(updateStickyPlotBar));
