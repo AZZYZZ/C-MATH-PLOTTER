@@ -1,0 +1,76 @@
+// Unit tests for UX-comfort pure helpers in script.js.
+// Run: node --test tests/comfort.test.js
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const source = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
+const section = source.slice(source.indexOf("// COMFORT START"),
+    source.indexOf("// COMFORT END"));
+assert.ok(section.length > 500, "comfort extraction markers missing");
+const sandbox = {};
+vm.createContext(sandbox);
+vm.runInContext(section, sandbox);
+const { expressionErrorHint, mergeExpressionHistory,
+    sanitizeSavedState, chooseRestoreSource } = sandbox;
+
+test("error hint: parentheses problems are named precisely", () => {
+    assert.equal(expressionErrorHint("sin()").key, "errEmptyParens");
+    assert.equal(expressionErrorHint("sin(x").key, "errUnbalancedOpen");
+    assert.equal(expressionErrorHint("sin(x))").key, "errUnbalancedClose");
+    assert.equal(expressionErrorHint("(x+1").key, "errUnbalancedOpen");
+});
+
+test("error hint: trailing and doubled operators", () => {
+    assert.equal(expressionErrorHint("x+").key, "errTrailingOperator");
+    assert.equal(expressionErrorHint("2*").key, "errTrailingOperator");
+    assert.equal(expressionErrorHint("x^^2").key, "errDoubleOperator");
+    assert.equal(expressionErrorHint("x//2").key, "errDoubleOperator");
+});
+
+test("error hint: unknown function gets a suggestion", () => {
+    const arcsin = expressionErrorHint("arcsin(x)");
+    assert.equal(arcsin.key, "errFunctionSuggestion");
+    assert.equal(arcsin.suggestion, "asin(x)");
+    const foo = expressionErrorHint("foo(x)");
+    assert.equal(foo.key, "errUnknownFunction");
+    assert.equal(foo.name, "foo");
+    assert.equal(expressionErrorHint("sin(x)/x").key, "errGeneric");
+    assert.equal(expressionErrorHint("").key, "errGeneric");
+});
+
+test("history merge: newest first, deduped, capped at 8", () => {
+    assert.deepEqual(
+        [...mergeExpressionHistory(["x", "sin(x)"], ["ln(x)", "x"])],
+        ["ln(x)", "x", "sin(x)"]);
+    const many = Array.from({ length: 12 }, (_, i) => `x+${i}`);
+    assert.equal(mergeExpressionHistory(many, ["x^2"]).length, 8);
+    assert.equal(mergeExpressionHistory(many, ["x^2"])[0], "x^2");
+    assert.deepEqual([...mergeExpressionHistory(null, ["", "  "])], []);
+    assert.deepEqual(
+        [...mergeExpressionHistory(["x"], ["x", "x"])], ["x"]);
+});
+
+test("saved state sanitize: valid state passes, junk rejected", () => {
+    const ok = sanitizeSavedState({
+        f: " sin(x)/x ", g: "", xmin: -5, xmax: 5, xval: 1,
+        angle: "deg"
+    });
+    assert.equal(ok.f, "sin(x)/x");
+    assert.equal(ok.angle, "deg");
+    assert.equal(sanitizeSavedState(null), null);
+    assert.equal(sanitizeSavedState({ f: "" }), null);
+    assert.equal(sanitizeSavedState({ f: "x".repeat(2000) }), null);
+    const badBounds = sanitizeSavedState({ f: "x", xmin: 10, xmax: -10 });
+    assert.deepEqual([badBounds.xmin, badBounds.xmax], [-10, 10]);
+    assert.equal(sanitizeSavedState({ f: "x", angle: "grad" }).angle, "rad");
+});
+
+test("restore precedence: share URL beats saved state", () => {
+    const saved = sanitizeSavedState({ f: "x^2" });
+    assert.equal(chooseRestoreSource(true, saved), "share");
+    assert.equal(chooseRestoreSource(false, saved), "saved");
+    assert.equal(chooseRestoreSource(false, null), "none");
+});

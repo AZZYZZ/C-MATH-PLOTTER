@@ -6,8 +6,8 @@
     --surface: #ffffff;
     --surface-hover: #f5f5f7;
     --text: #1d1d1f;
-    --text-secondary: #6e6e73;
-    --text-muted: #6e6e73;
+    --text-secondary: #5e5e63;
+    --text-muted: #5e5e63;
     --line: #d9d9de;
     --line-strong: #c7c7cc;
     --accent: #0071e3;
@@ -255,7 +255,7 @@ summary {
     border: none;
     border-radius: 9px;
     background: transparent;
-    color: #6e6e73;
+    color: #5e5e63;
     font-size: 0.8125rem;
     font-weight: 600;
     transition: all 160ms ease;
@@ -330,7 +330,7 @@ summary {
     border: 0;
     border-radius: 7px;
     background: transparent;
-    color: #6e6e73;
+    color: #5e5e63;
     cursor: pointer;
     font-size: 0.75rem;
     font-weight: 600;
@@ -397,7 +397,7 @@ summary {
 .sequence-preset:hover,
 .expression-history-heading button:hover,
 .math-key:hover {
-    border-color: #6e6e73;
+    border-color: #5e5e63;
     background: var(--surface-hover);
 }
 
@@ -752,7 +752,7 @@ summary {
 }
 
 input::placeholder {
-    color: #6e6e73;
+    color: #5e5e63;
     opacity: 1;
 }
 
@@ -982,7 +982,7 @@ input::placeholder {
 }
 
 .input-group input:hover {
-    border-color: #6e6e73;
+    border-color: #5e5e63;
 }
 
 .input-group input:focus {
@@ -1798,7 +1798,7 @@ body:has(.graph-panel:fullscreen) .app-footer {
 .footer-link,
 .footer-link-btn,
 .footer-text-item {
-    color: #6e6e73;
+    color: #5e5e63;
     font-size: 0.8125rem;
     line-height: 1.55;
     text-decoration: none;
@@ -1833,7 +1833,7 @@ body:has(.graph-panel:fullscreen) .app-footer {
     margin: 32px auto 0;
     padding-top: 18px;
     border-top: 1px solid var(--line);
-    color: #6e6e73;
+    color: #5e5e63;
     font-size: 0.8125rem;
     line-height: 1.55;
 }
@@ -1951,7 +1951,7 @@ body:has(.graph-panel:fullscreen) .app-footer {
 .guide-section p,
 .guide-section li,
 .values-status {
-    color: #6e6e73;
+    color: #5e5e63;
     font-size: 0.8125rem;
     line-height: 1.55;
 }
@@ -2061,7 +2061,7 @@ body:has(.graph-panel:fullscreen) .app-footer {
     .secondary-btn:hover,
     .header-button:hover,
     .graph-menu-summary:hover {
-        border-color: #6e6e73;
+        border-color: #5e5e63;
     }
 
     .expression-input:focus-within,
@@ -2451,7 +2451,7 @@ body:has(.graph-panel:fullscreen) .app-footer {
         padding: 16px 0;
         border-top: 1px solid #d9d9de;
         background: #ffffff;
-        color: #6e6e73;
+        color: #5e5e63;
         font-size: 0.78rem;
         text-align: center;
     }
@@ -2726,7 +2726,7 @@ body:has(.graph-panel:fullscreen) .app-footer {
 
 .expression-input:hover,
 .input-group input:hover {
-    border-color: #6e6e73;
+    border-color: #5e5e63;
 }
 
 .expression-input:focus-within,
@@ -2739,7 +2739,7 @@ body:has(.graph-panel:fullscreen) .app-footer {
 }
 
 input::placeholder {
-    color: #6e6e73;
+    color: #5e5e63;
 }
 
 .parameter-section {
@@ -3014,7 +3014,7 @@ input::placeholder {
 
 .footer-bottom-bar {
     border-top-color: var(--hairline);
-    color: #6e6e73;
+    color: #5e5e63;
 }
 
 /* Focus visibility everywhere */
@@ -3072,7 +3072,7 @@ input:focus-visible {
     .footer-bottom-bar {
         border-top-color: var(--hairline);
         background: transparent;
-        color: #6e6e73;
+        color: #5e5e63;
     }
 }
 
@@ -3312,7 +3312,7 @@ button,
 
 .math-editor.is-empty::before {
     content: attr(data-placeholder);
-    color: #6e6e73;
+    color: #5e5e63;
     font-family: var(--font-sans);
     font-size: 0.875rem;
     pointer-events: none;
@@ -3684,7 +3684,7 @@ button,
 
 .variation-empty {
     margin: 18px 0 4px;
-    color: #6e6e73;
+    color: #5e5e63;
     font-size: 0.9rem;
     line-height: 1.55;
 }
@@ -3974,7 +3974,7 @@ button,
 }
 .terms-dialog .guide-heading h2 { font-size: 1.25rem; line-height: 1.2; overflow-wrap: anywhere; }
 .terms-dialog .eyebrow { font-size: 0.6875rem; letter-spacing: 0.08em; }
-.terms-meta { margin: 3px 0 0; font-size: 0.75rem; color: #6e6e73; }
+.terms-meta { margin: 3px 0 0; font-size: 0.75rem; color: #5e5e63; }
 .terms-scroll {
     flex: 1 1 auto;
     min-height: 0;
@@ -4092,11 +4092,11 @@ button,
     .footer-mobile-icon { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 9px; }
     .footer-mobile-brand-text { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
     .footer-mobile-name { font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; white-space: nowrap; }
-    .footer-mobile-version { color: #6e6e73; font-size: 0.72rem; font-weight: 550; line-height: 1.2; }
+    .footer-mobile-version { color: #5e5e63; font-size: 0.72rem; font-weight: 550; line-height: 1.2; }
     .footer-mobile-tagline {
         margin: 0;
         max-width: 230px;
-        color: var(--text-muted, #6e6e73);
+        color: var(--text-muted, #5e5e63);
         font-size: 0.8rem;
         line-height: 1.45;
         text-align: left;
@@ -4156,7 +4156,7 @@ button,
     .footer-mobile-contact:active { background: rgba(0, 113, 227, 0.14); }
     .footer-mobile-meta {
         margin: 0;
-        color: #6e6e73;
+        color: #5e5e63;
         font-size: 0.72rem;
         line-height: 1.45;
         text-align: center;
@@ -4320,7 +4320,7 @@ summary {
 /* ===== Outils bac & fac (étude complète, suites, complexes, probabilités) ===== */
 .tools-section { max-width: 1200px; margin: 28px auto 8px; padding: 0 20px; box-sizing: border-box; }
 .tools-heading h2 { margin: 0 0 6px; font-size: 1.5rem; font-weight: 700; color: #1d1d1f; letter-spacing: -0.02em; }
-.tools-heading p { margin: 0 0 16px; color: #6e6e73; font-size: 0.95rem; }
+.tools-heading p { margin: 0 0 16px; color: #5e5e63; font-size: 0.95rem; }
 .tools-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
 .tool-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; padding: 18px; border: 1px solid #e8e8ed; border-radius: 20px; background: #fff; cursor: pointer; font: inherit; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
 .tool-card:hover, .tool-card:focus-visible { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(0,0,0,.09); border-color: #d2d2d7; outline: none; }
@@ -4329,7 +4329,7 @@ summary {
 .tool-card-featured .tool-card-open { color: #fff; }
 .tool-card-icon { font-size: 1.6rem; font-weight: 700; line-height: 1; font-family: Georgia, "Times New Roman", serif; }
 .tool-card-title { font-size: 1.02rem; font-weight: 650; }
-.tool-card-desc { font-size: .86rem; color: #6e6e73; line-height: 1.4; flex: 1; }
+.tool-card-desc { font-size: .86rem; color: #5e5e63; line-height: 1.4; flex: 1; }
 .tool-card-open { font-size: .85rem; font-weight: 600; color: #0066cc; }
 .tool-dialog { width: min(760px, calc(100vw - 24px)); }
 .tool-card-dialog { min-height: 0; flex: 1; }
@@ -4343,13 +4343,13 @@ summary {
 .tool-canvas { display: block; width: 100%; max-width: 640px; height: auto; margin: 14px auto 4px; border: 1px solid #e8e8ed; border-radius: 16px; background: #fff; }
 .tool-results-table { width: 100%; border-collapse: collapse; font-size: .95rem; margin: 6px 0 10px; }
 .tool-results-table th, .tool-results-table td { padding: 8px 10px; border-bottom: 1px solid #f0f0f3; text-align: left; vertical-align: top; }
-.tool-results-table th { color: #6e6e73; font-weight: 600; width: 42%; }
+.tool-results-table th { color: #5e5e63; font-weight: 600; width: 42%; }
 .tool-results-table td { font-family: Georgia, "Times New Roman", serif; font-size: 1rem; }
 .study-section { margin: 0 0 18px; }
 .study-section h3 { margin: 0 0 8px; font-size: 1.02rem; font-weight: 700; color: #1d1d1f; padding-bottom: 6px; border-bottom: 2px solid #0071e3; display: inline-block; }
 .study-section ul { margin: 4px 0; padding-left: 20px; line-height: 1.65; font-family: Georgia, "Times New Roman", serif; font-size: 1rem; }
 .study-expr { font-family: Georgia, "Times New Roman", serif; font-size: 1.2rem; text-align: center; padding: 12px; background: #f5f5f7; border-radius: 14px; margin: 0 0 16px; overflow-x: auto; white-space: nowrap; }
-.study-note { color: #6e6e73; font-size: .85rem; background: #f5f5f7; border-radius: 12px; padding: 10px 14px; }
+.study-note { color: #5e5e63; font-size: .85rem; background: #f5f5f7; border-radius: 12px; padding: 10px 14px; }
 .sequence-analysis { margin-top: 14px; border: 1px solid #e8e8ed; border-radius: 16px; padding: 14px; background: #fbfbfd; }
 .sequence-analysis h3 { margin: 0 0 8px; font-size: .95rem; }
 .sequence-analysis ul { margin: 0; padding-left: 18px; line-height: 1.6; font-size: .92rem; }
@@ -4425,3 +4425,189 @@ button:active, .tool-card:active { transform: scale(0.97); }
     .math-key:active { transform: none !important; }
 }
 
+/* ===== UX comfort pass (2026-12-18) ===== */
+/* Visible keyboard focus everywhere, mouse users unaffected. */
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+input:focus-visible,
+.math-editor:focus-visible,
+canvas:focus-visible,
+[tabindex]:focus-visible {
+    outline: 3px solid rgba(0, 113, 227, 0.55);
+    outline-offset: 2px;
+}
+/* iOS Safari zooms into inputs under 16px: keep fields at 16px
+   on small screens so the layout never jumps while typing. */
+@media (max-width: 860px) {
+    input[type="number"],
+    input[type="text"],
+    .parameter-value,
+    .parameter-bound-input {
+        font-size: 16px;
+    }
+    .result-item strong { font-size: 0.85rem; }
+    .history-chip, .preset, .sequence-preset { font-size: 0.8rem; }
+}
+/* Comfortable touch targets on coarse pointers. */
+@media (pointer: coarse) {
+    .secondary-btn,
+    .header-button,
+    .graph-menu-summary,
+    .lang-switch button,
+    .workspace-mode-button,
+    .sequence-type-button,
+    .angle-mode-button,
+    .auto-bounds-button,
+    .add-function-button,
+    .history-chip,
+    .preset,
+    .sequence-preset,
+    .try-chip,
+    .canvas-zoom-controls button,
+    .keypad-toggle,
+    .sidebar-toggle {
+        min-height: 44px;
+    }
+    .canvas-zoom-controls button { min-width: 44px; }
+    .footer-link, .footer-link-btn {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+}
+/* First-visit example chips near the expression field. */
+.try-examples {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+}
+.try-examples-label {
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+}
+.try-chip {
+    min-height: 36px;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 980px;
+    background: var(--accent-tint);
+    color: #0058b8;
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: background 180ms var(--ease-out),
+        transform 180ms var(--ease-out);
+}
+.try-chip:hover { background: #dbeafe; }
+.try-chip:active { transform: scale(0.97); }
+.try-examples-dismiss {
+    width: 36px;
+    height: 36px;
+    margin-left: auto;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 1rem;
+    cursor: pointer;
+}
+.try-examples-dismiss:hover { background: var(--surface-hover); }
+/* Friendly inline expression error (no shake, calm tone). */
+.expr-error {
+    margin: 10px 0 0;
+    padding: 9px 12px;
+    border: 1px solid #fecaca;
+    border-radius: 10px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 0.85rem;
+    line-height: 1.45;
+}
+.expression-input:has(.math-editor[aria-invalid="true"]) {
+    border-color: #f87171;
+}
+/* Welcoming empty state over the blank graph. */
+.graph-empty {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 24px;
+    text-align: center;
+    pointer-events: none;
+}
+.graph-empty-title {
+    margin: 0;
+    color: var(--text);
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+.graph-empty-text {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    line-height: 1.5;
+    max-width: 340px;
+}
+.graph-empty-chip { pointer-events: auto; margin-top: 4px; }
+/* Plot-button spinner while computing (calm, no layout jump:
+   the slot is always reserved, only opacity changes). */
+.plot-spinner {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    opacity: 0;
+    transition: opacity 180ms var(--ease-out);
+}
+.plot-button.is-loading .plot-spinner {
+    opacity: 1;
+    animation: comfort-spin 0.8s linear infinite;
+}
+@keyframes comfort-spin { to { transform: rotate(360deg); } }
+/* Toasts: quiet confirmation, bottom center, safe-area aware. */
+.toast-region {
+    position: fixed;
+    left: 50%;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    z-index: 300;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+    width: max-content;
+    max-width: calc(100vw - 32px);
+}
+.toast {
+    padding: 10px 16px;
+    border-radius: 980px;
+    background: rgba(29, 29, 31, 0.92);
+    color: #ffffff;
+    font-size: 0.88rem;
+    font-weight: 500;
+    box-shadow: var(--shadow);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 240ms var(--ease-out),
+        transform 240ms var(--ease-out);
+    text-align: center;
+}
+.toast.is-visible { opacity: 1; transform: translateY(0); }
+@media (prefers-reduced-motion: reduce) {
+    .try-chip, .toast, .plot-spinner { transition: none; }
+    .plot-button.is-loading .plot-spinner { animation: none; }
+    .toast { transform: none; }
+    .try-chip:active { transform: none; }
+    html { scroll-behavior: auto; }
+}

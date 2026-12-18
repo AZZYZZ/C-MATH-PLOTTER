@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
-    <link rel="stylesheet" href="style.css?v=87">
+    <link rel="stylesheet" href="style.css?v=88">
     <noscript><style>html:not(.i18n-ready) body{visibility:visible;animation:none}</style></noscript>
     <script type="application/ld+json">
     {
@@ -462,17 +462,17 @@
                 <div class="values-controls">
                     <div class="input-group">
                         <label for="valuesStart" data-i18n="valuesStart">Début</label>
-                        <input type="number" id="valuesStart" step="any" value="-10"
+                        <input type="number" inputmode="decimal" autocomplete="off" id="valuesStart" step="any" value="-10"
                                aria-label="Début" data-i18n-aria-label="valuesStart">
                     </div>
                     <div class="input-group">
                         <label for="valuesEnd" data-i18n="valuesEnd">Fin</label>
-                        <input type="number" id="valuesEnd" step="any" value="10"
+                        <input type="number" inputmode="decimal" autocomplete="off" id="valuesEnd" step="any" value="10"
                                aria-label="Fin" data-i18n-aria-label="valuesEnd">
                     </div>
                     <div class="input-group">
                         <label for="valuesStep" data-i18n="valuesStep">Pas (Δx)</label>
-                        <input type="number" id="valuesStep" min="0.01" step="any" value="1"
+                        <input type="number" inputmode="decimal" autocomplete="off" id="valuesStep" min="0.01" step="any" value="1"
                                aria-label="Pas (Δx)" data-i18n-aria-label="valuesStep">
                     </div>
                     <button class="secondary-btn values-generate-button" id="valuesGenerateButton"
@@ -632,6 +632,7 @@
                                 <div id="expr" class="math-editor" contenteditable="true"
                                      role="textbox" aria-multiline="false"
                                      aria-labelledby="exprLabel"
+                                     aria-describedby="exprError"
                                      data-placeholder="ex: sin(x) · x"
                                      data-i18n-placeholder="expressionPlaceholder"
                                      spellcheck="false" enterkeyhint="go"></div>
@@ -648,6 +649,18 @@
                                 </svg>
                             </button>
                         </div>
+                        <div class="try-examples" id="tryExamples" hidden>
+                            <span class="try-examples-label" data-i18n="tryExample">Essayez :</span>
+                            <button class="try-chip" type="button" data-try-fn="x^2">x²</button>
+                            <button class="try-chip" type="button" data-try-fn="sin(x)/x">sin(x) ÷ x</button>
+                            <button class="try-chip" type="button" data-try-fn="ln(x)">ln(x)</button>
+                            <button class="try-chip" type="button" data-try-fn="1/x">1 ÷ x</button>
+                            <button class="try-examples-dismiss" id="tryExamplesDismiss"
+                                    type="button" aria-label="Masquer les exemples"
+                                    data-i18n-aria-label="dismissHint">×</button>
+                        </div>
+                        <p class="expr-error" id="exprError" role="status"
+                           aria-live="polite" hidden></p>
                         <button class="add-function-button" id="addGButton" type="button"
                                 aria-expanded="false" aria-controls="gExpressionRow">
                             <span aria-hidden="true">+</span> <span data-i18n="addG">Ajouter g(x)</span>
@@ -658,6 +671,7 @@
                                 <div id="gExpr" class="math-editor" contenteditable="true"
                                      role="textbox" aria-multiline="false"
                                      aria-label="Expression g(x)"
+                                     aria-describedby="exprError"
                                      data-i18n-aria-label="gExpressionAria"
                                      data-placeholder="ex: cos(x) + 1"
                                      data-i18n-placeholder="gExpressionPlaceholder"
@@ -683,22 +697,23 @@
                     <div class="range-grid">
                         <div class="input-group">
                             <label for="xmin" data-i18n="xMin">X min</label>
-                            <input type="number" id="xmin" value="-10" step="any"
+                            <input type="number" inputmode="decimal" autocomplete="off" id="xmin" value="-10" step="any"
                                    aria-label="X min" data-i18n-aria-label="xMin">
                         </div>
                         <div class="input-group">
                             <label for="xmax" data-i18n="xMax">X max</label>
-                            <input type="number" id="xmax" value="10" step="any"
+                            <input type="number" inputmode="decimal" autocomplete="off" id="xmax" value="10" step="any"
                                    aria-label="X max" data-i18n-aria-label="xMax">
                         </div>
                         <div class="input-group x-value-group">
                             <label for="xval" data-i18n="xValue">x =</label>
-                            <input type="number" id="xval" value="0" step="any"
+                            <input type="number" inputmode="decimal" autocomplete="off" id="xval" value="0" step="any"
                                    aria-label="Évaluer f(x) pour x"
                                    data-i18n-aria-label="evaluateFx">
                         </div>
                     </div>
-                    <button id="plotBtn" class="plot-button" type="button">
+                    <button id="plotBtn" class="plot-button" type="button" aria-busy="false">
+                        <span class="plot-spinner" aria-hidden="true"></span>
                         <span data-i18n="calculatePlot">Calculer & tracer</span>
                         <span aria-hidden="true">↗</span>
                     </button>
@@ -802,12 +817,12 @@
                                 <div class="y-axis-bound-grid" id="yAxisBounds" hidden>
                                     <div class="input-group">
                                         <label for="ymin" data-i18n="yMin">Y minimum</label>
-                                        <input type="number" id="ymin" value="-10" step="any" disabled
+                                        <input type="number" inputmode="decimal" autocomplete="off" id="ymin" value="-10" step="any" disabled
                                                aria-label="Y minimum" data-i18n-aria-label="yMin">
                                     </div>
                                     <div class="input-group">
                                         <label for="ymax" data-i18n="yMax">Y maximum</label>
-                                        <input type="number" id="ymax" value="10" step="any" disabled
+                                        <input type="number" inputmode="decimal" autocomplete="off" id="ymax" value="10" step="any" disabled
                                                aria-label="Y maximum" data-i18n-aria-label="yMax">
                                     </div>
                                 </div>
@@ -833,12 +848,12 @@
                                 <div class="integration-bound-grid">
                                     <div class="input-group">
                                         <label for="intMin">x₁</label>
-                                        <input type="number" id="intMin" value="-10" step="any" disabled
+                                        <input type="number" inputmode="decimal" autocomplete="off" id="intMin" value="-10" step="any" disabled
                                                aria-label="Borne d’intégration x₁" data-i18n-aria-label="integrationMin">
                                     </div>
                                     <div class="input-group">
                                         <label for="intMax">x₂</label>
-                                        <input type="number" id="intMax" value="10" step="any" disabled
+                                        <input type="number" inputmode="decimal" autocomplete="off" id="intMax" value="10" step="any" disabled
                                                aria-label="Borne d’intégration x₂" data-i18n-aria-label="integrationMax">
                                     </div>
                                 </div>
@@ -891,22 +906,22 @@
                     <div class="sequence-input-grid">
                         <div class="input-group" id="sequenceNminGroup">
                             <label for="sequenceNmin" data-i18n="nMin">n minimum</label>
-                            <input type="number" id="sequenceNmin" value="0" step="1"
+                            <input type="number" inputmode="decimal" autocomplete="off" id="sequenceNmin" value="0" step="1"
                                    aria-label="n minimum" data-i18n-aria-label="nMin">
                         </div>
                         <div class="input-group">
                             <label for="sequenceNmax" data-i18n="nMax">n maximum</label>
-                            <input type="number" id="sequenceNmax" value="20" step="1"
+                            <input type="number" inputmode="decimal" autocomplete="off" id="sequenceNmax" value="20" step="1"
                                    aria-label="n maximum" data-i18n-aria-label="nMax">
                         </div>
                         <div class="input-group">
                             <label for="sequenceEvalN" data-i18n="evaluateN">Évaluer pour n =</label>
-                            <input type="number" id="sequenceEvalN" value="5" step="1"
+                            <input type="number" inputmode="decimal" autocomplete="off" id="sequenceEvalN" value="5" step="1"
                                    aria-label="Évaluer pour n =" data-i18n-aria-label="evaluateN">
                         </div>
                         <div class="input-group" id="sequenceU0Group" hidden>
                             <label for="sequenceU0" data-i18n="initialValue">Valeur initiale u₀</label>
-                            <input type="number" id="sequenceU0" value="0" step="any"
+                            <input type="number" inputmode="decimal" autocomplete="off" id="sequenceU0" value="0" step="any"
                                    aria-label="Valeur initiale u₀" data-i18n-aria-label="initialValue">
                         </div>
                     </div>
@@ -1106,6 +1121,12 @@
                             tabindex="0"
                             aria-label="Graphe interactif de la fonction"
                             data-i18n-aria-label="interactiveGraph"></canvas>
+
+                    <div class="graph-empty" id="graphEmptyState" hidden>
+                        <p class="graph-empty-title" data-i18n="emptyGraphTitle">Votre courbe apparaîtra ici</p>
+                        <p class="graph-empty-text" data-i18n="emptyGraphText">Écrivez une fonction à gauche, ou essayez un exemple :</p>
+                        <button class="try-chip graph-empty-chip" type="button" data-try-fn="sin(x)/x">sin(x) ÷ x</button>
+                    </div>
                     <div class="canvas-domain-banner" id="domainBanner" aria-hidden="true">X: [-10, 10]</div>
                     <div class="canvas-zoom-controls" aria-label="Contrôles du zoom"
                          data-i18n-aria-label="zoomControls">
@@ -1178,6 +1199,8 @@
                 </button>
             </div>
         </section>
+
+        <div class="toast-region" id="toastRegion" aria-live="polite"></div>
 
         <footer class="app-footer" aria-label="Pied de page de C-Math Plotter"
                 data-i18n-aria-label="footerAria">
@@ -1348,6 +1371,6 @@
         </div>
     </dialog>
     <script src="wasm_loader.js?v=1" defer></script>
-    <script src="script.js?v=74" defer></script>
+    <script src="script.js?v=75" defer></script>
 </body>
 </html>

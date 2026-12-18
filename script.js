@@ -78,6 +78,12 @@ const variationStatus = document.getElementById("variationStatus");
 const exportVariationButton = document.getElementById("exportVariationButton");
 const graphActionStatus = document.getElementById("graphActionStatus");
 const graphLiveSummary = document.getElementById("graphLiveSummary");
+const tryExamples = document.getElementById("tryExamples");
+const tryExamplesDismiss = document.getElementById("tryExamplesDismiss");
+const exprError = document.getElementById("exprError");
+const graphEmptyState = document.getElementById("graphEmptyState");
+const toastRegion = document.getElementById("toastRegion");
+const plotButton = document.getElementById("plotBtn");
 const functionResultsRow = document.getElementById("functionResultsRow");
 const gResultsRow = document.getElementById("gResultsRow");
 const sequenceResultsRow = document.getElementById("sequenceResultsRow");
@@ -1961,6 +1967,20 @@ const TRANSLATIONS = {
         probaVariance: "Variance V(X)",
         probaStd: "Écart-type σ(X)",
         probaError: "Vérifiez les paramètres (n entier ≥ 1, 0 ≤ p ≤ 1, σ > 0, λ > 0, a < b).",
+        tryExample: "Essayez :",
+        dismissHint: "Masquer les exemples",
+        emptyGraphTitle: "Votre courbe apparaîtra ici",
+        emptyGraphText: "Écrivez une fonction à gauche, ou essayez un exemple :",
+        linkCopied: "Lien copié ✓",
+        serverWaking: "Le serveur se réveille, encore quelques secondes…",
+        errEmptyParens: "Petit souci : des parenthèses vides (). Écrivez par exemple sin(x).",
+        errUnbalancedOpen: "Presque ! Il manque une parenthèse fermante ).",
+        errUnbalancedClose: "Presque ! Il y a une parenthèse fermante ) en trop.",
+        errTrailingOperator: "L'expression se termine par un opérateur — ajoutez un nombre ou x juste après.",
+        errDoubleOperator: "Deux opérateurs se suivent — vérifiez ce passage.",
+        errUnknownFunction: name => `Fonction inconnue « ${name} ». Essayez sin, cos, tan, ln, exp, sqrt ou abs.`,
+        errFunctionSuggestion: (name, suggestion) => `« ${name} » n'existe pas ici — essayez ${suggestion}.`,
+        errGeneric: "Presque ! Vérifiez la syntaxe (parenthèses, opérateurs), par exemple sin(x) · x.",
         hideInspector: "Masquer l’inspecteur"
     },
     en: {
@@ -2255,6 +2275,20 @@ const TRANSLATIONS = {
         probaVariance: "Variance V(X)",
         probaStd: "Standard deviation σ(X)",
         probaError: "Check parameters (integer n ≥ 1, 0 ≤ p ≤ 1, σ > 0, λ > 0, a < b).",
+        tryExample: "Try:",
+        dismissHint: "Hide examples",
+        emptyGraphTitle: "Your curve will appear here",
+        emptyGraphText: "Type a function on the left, or try an example:",
+        linkCopied: "Link copied ✓",
+        serverWaking: "The server is waking up, a few more seconds…",
+        errEmptyParens: "Small issue: empty parentheses (). Try writing sin(x), for example.",
+        errUnbalancedOpen: "Almost! A closing parenthesis ) is missing.",
+        errUnbalancedClose: "Almost! There is an extra closing parenthesis ).",
+        errTrailingOperator: "The expression ends with an operator — add a number or x right after it.",
+        errDoubleOperator: "Two operators in a row — check that spot.",
+        errUnknownFunction: name => `Unknown function “${name}”. Try sin, cos, tan, ln, exp, sqrt or abs.`,
+        errFunctionSuggestion: (name, suggestion) => `“${name}” does not exist here — try ${suggestion}.`,
+        errGeneric: "Almost! Check the syntax (parentheses, operators), for example sin(x) · x.",
         hideInspector: "Hide inspector"
     }
 };
@@ -2317,6 +2351,7 @@ function applyLanguage(lang) {
     updateWorkspaceModeUI();
     updateYAxisModeUI();
     syncFullscreenUI();
+    refreshComfortLanguage();
     updateConcavityResult(currentData ? currentData.secondDerivative : null,
         !currentData);
     updateTangentResult();
@@ -2434,14 +2469,237 @@ function hasPlausibleSyntax(expression) {
     return true;
 }
 
+
+// COMFORT START
+// Pure helpers for the UX-comfort pass (unit-tested in
+// tests/comfort.test.js): friendly error hints, history merge,
+// saved-state restore precedence.
+const COMFORT_KNOWN_FUNCTIONS = new Set([
+    "sin", "cos", "tan", "asin", "acos", "atan", "exp", "ln",
+    "log", "log2", "sqrt", "abs"
+]);
+const COMFORT_FUNCTION_SUGGESTIONS = {
+    arcsin: "asin(x)", arccos: "acos(x)", arctan: "atan(x)",
+    racine: "sqrt(x)", rac: "sqrt(x)", sen: "sin(x)",
+    tg: "tan(x)", cotan: "1/tan(x)", log10: "log(x)"
+};
+function expressionErrorHint(expression) {
+    const text = typeof expression === "string" ? expression.trim() : "";
+    if (!text) return { key: "errGeneric" };
+    if (/\(\s*\)/.test(text)) return { key: "errEmptyParens" };
+    let depth = 0;
+    for (const ch of text) {
+        if (ch === "(") depth++;
+        else if (ch === ")") {
+            depth--;
+            if (depth < 0) return { key: "errUnbalancedClose" };
+        }
+    }
+    if (depth > 0) return { key: "errUnbalancedOpen" };
+    if (/[+\-*/^÷×·]$/.test(text)) return { key: "errTrailingOperator" };
+    if (/\^\^|\*\*|\/\/|\/\*|\*\//.test(text)) {
+        return { key: "errDoubleOperator" };
+    }
+    for (const match of text.matchAll(/([A-Za-z]+)\s*\(/g)) {
+        const name = match[1].toLowerCase();
+        if (COMFORT_KNOWN_FUNCTIONS.has(name)) continue;
+        const suggestion = COMFORT_FUNCTION_SUGGESTIONS[name];
+        if (suggestion) {
+            return { key: "errFunctionSuggestion", name: match[1], suggestion };
+        }
+        return { key: "errUnknownFunction", name: match[1] };
+    }
+    return { key: "errGeneric" };
+}
+function mergeExpressionHistory(existing, expressions, cap = 8) {
+    const clean = list => (Array.isArray(list) ? list : [])
+        .filter(item => typeof item === "string" && item.trim() &&
+            item.length <= 1024 && !/[\u0000-\u001F\u007F]/.test(item));
+    let items = [...new Set(clean(existing))];
+    const recent = clean(expressions);
+    for (let i = recent.length - 1; i >= 0; i--) {
+        items = items.filter(item => item !== recent[i]);
+        items.unshift(recent[i]);
+    }
+    return items.slice(0, cap);
+}
+function sanitizeSavedState(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const cleanExpr = value => typeof value === "string" &&
+        value.trim() && value.length <= 1024 &&
+        !/[\u0000-\u001F\u007F]/.test(value) ? value.trim() : "";
+    const f = cleanExpr(raw.f);
+    const g = cleanExpr(raw.g);
+    if (!f && !g) return null;
+    const num = (value, fallback) => {
+        const n = Number(value);
+        return Number.isFinite(n) && Math.abs(n) <= 1e12 ? n : fallback;
+    };
+    let xmin = num(raw.xmin, -10);
+    let xmax = num(raw.xmax, 10);
+    if (!(xmin < xmax)) { xmin = -10; xmax = 10; }
+    return {
+        f, g, xmin, xmax,
+        xval: num(raw.xval, 0),
+        angle: raw.angle === "deg" ? "deg" : "rad"
+    };
+}
+function chooseRestoreSource(hasShareParams, savedState) {
+    if (hasShareParams) return "share";
+    if (savedState) return "saved";
+    return "none";
+}
+// COMFORT END
+
+let loadingWakeTimer = 0;
 function setLoading(isLoading) {
     canvasLoading.classList.toggle("is-visible", isLoading);
+    if (plotButton) {
+        plotButton.classList.toggle("is-loading", isLoading);
+        plotButton.setAttribute("aria-busy", String(isLoading));
+    }
+    const loadingText = canvasLoading.querySelector("[data-i18n]");
+    clearTimeout(loadingWakeTimer);
+    if (isLoading) {
+        // A slow first plot is usually the free server waking up:
+        // say so calmly instead of leaving a bare spinner.
+        loadingWakeTimer = setTimeout(() => {
+            if (loadingText) loadingText.textContent = t("serverWaking");
+        }, 4000);
+    } else if (loadingText) {
+        loadingText.textContent = t("computingGraph");
+    }
 }
 
 function setGraphActionStatus(message, isError = false) {
     graphActionStatus.textContent = message;
     graphActionStatus.classList.toggle("is-error", isError);
 }
+
+/* ---------- UX comfort: hint chips, inline errors, toasts,
+   empty state, last-state memory ---------- */
+const hintDismissedStorageKey = "cMathPlotter.hintDismissed";
+const lastStateStorageKey = "cMathPlotter.lastState";
+let hintDismissed = false;
+try {
+    hintDismissed = localStorage.getItem(hintDismissedStorageKey) === "1";
+} catch (error) { /* private mode: show the hint this session */ }
+let exprErrorState = null;
+
+function renderExprErrorText() {
+    if (!exprErrorState) return;
+    const { hint } = exprErrorState;
+    const value = t(hint.key);
+    exprError.textContent = typeof value === "function"
+        ? value(hint.name, hint.suggestion) : value;
+}
+function showExpressionError(input, expression) {
+    exprErrorState = { input, hint: expressionErrorHint(expression) };
+    renderExprErrorText();
+    exprError.hidden = false;
+    [exprInput, gExprInput].forEach(field =>
+        field.setAttribute("aria-invalid", String(field === input)));
+}
+function clearExpressionError() {
+    exprErrorState = null;
+    exprError.hidden = true;
+    exprError.textContent = "";
+    [exprInput, gExprInput].forEach(field =>
+        field.removeAttribute("aria-invalid"));
+}
+function showToast(message) {
+    if (!toastRegion || !message) return;
+    while (toastRegion.children.length >= 3) {
+        toastRegion.firstElementChild.remove();
+    }
+    const toast = document.createElement("div");
+    toast.className = "toast";
+    toast.textContent = message;
+    toastRegion.appendChild(toast);
+    window.requestAnimationFrame(() =>
+        toast.classList.add("is-visible"));
+    window.setTimeout(() => {
+        toast.classList.remove("is-visible");
+        window.setTimeout(() => toast.remove(), 320);
+    }, 2600);
+}
+function updateGraphEmptyState() {
+    if (!graphEmptyState) return;
+    graphEmptyState.hidden = !(workspaceMode === "function" &&
+        !currentData && !exprInput.value.trim());
+}
+function updateTryExamples() {
+    if (!tryExamples) return;
+    tryExamples.hidden = hintDismissed ||
+        workspaceMode !== "function" ||
+        Boolean(exprInput.value.trim()) || Boolean(currentData);
+}
+function dismissTryExamples() {
+    hintDismissed = true;
+    try {
+        localStorage.setItem(hintDismissedStorageKey, "1");
+    } catch (error) { /* private mode: session only */ }
+    updateTryExamples();
+}
+function saveLastState() {
+    try {
+        localStorage.setItem(lastStateStorageKey, JSON.stringify({
+            f: exprInput.value.trim(),
+            g: gExpressionRow.hidden ? "" : gExprInput.value.trim(),
+            xmin: Number(xminInput.value),
+            xmax: Number(xmaxInput.value),
+            xval: Number(xvalInput.value),
+            angle: angleMode
+        }));
+    } catch (error) { /* private mode: nothing to restore */ }
+}
+function restoreLastState() {
+    let saved = null;
+    try {
+        saved = sanitizeSavedState(JSON.parse(
+            localStorage.getItem(lastStateStorageKey) || "null"));
+    } catch (error) { saved = null; }
+    const params = new URLSearchParams(window.location.search);
+    const source = chooseRestoreSource(
+        params.has("f") || params.has("g"), saved);
+    if (source !== "saved") return false;
+    exprInput.value = saved.f || "0";
+    if (saved.g) {
+        gExprInput.value = saved.g;
+        gExpressionRow.hidden = false;
+        gDerivativeToggle.hidden = false;
+        areaBetweenToggle.hidden = false;
+        addGButton.hidden = true;
+        addGButton.setAttribute("aria-expanded", "true");
+        displayMode = saved.f ? "both" : "g";
+    }
+    xminInput.value = String(saved.xmin);
+    xmaxInput.value = String(saved.xmax);
+    xvalInput.value = String(saved.xval);
+    angleMode = saved.angle;
+    updateAngleModeUI();
+    updateParameterAvailability();
+    updateGResultPending();
+    fetchAndPlot();
+    return true;
+}
+function refreshComfortLanguage() {
+    renderExprErrorText();
+}
+document.querySelectorAll("[data-try-fn]").forEach(chip => {
+    chip.addEventListener("click", () => {
+        exprInput.value = chip.dataset.tryFn;
+        rememberExpressionSelection(exprInput);
+        dismissTryExamples();
+        clearExpressionError();
+        fetchAndPlot();
+        scrollToGraphOnMobile();
+    });
+});
+if (tryExamplesDismiss) {
+    tryExamplesDismiss.addEventListener("click", dismissTryExamples);
+}
+
 
 // Fade-edge hint on the fullscreen result strip: mask classes are
 // toggled from real scroll geometry, so the fade only shows while
@@ -2473,6 +2731,8 @@ function updateResultBarVisibility() {
         graphModeSwitch.hidden && analysisSummary.hidden;
     resultBar.classList.toggle("has-results", !resultBar.hidden);
     updateResultBarFade();
+    updateGraphEmptyState();
+    updateTryExamples();
 }
 
 function updateGResultPending() {
@@ -2646,11 +2906,7 @@ function loadExpressionHistory() {
         if (!Array.isArray(parsed)) {
             throw new TypeError("Saved expression history is not an array.");
         }
-        expressionHistoryItems = parsed
-            .filter(expression => typeof expression === "string" &&
-                expression.trim() && isValidExpression(expression))
-            .filter((expression, index, entries) => entries.indexOf(expression) === index)
-            .slice(0, 5);
+        expressionHistoryItems = mergeExpressionHistory(parsed, []);
     } catch (error) {
         historyStatus.textContent = t("historyLoadError");
         console.error("Unable to load expression history.", error);
@@ -2669,12 +2925,8 @@ function saveExpressionHistory(expressions) {
             expressionHistoryItems[index] === expression)) {
         return;
     }
-    for (let i = recent.length - 1; i >= 0; i--) {
-        const expression = recent[i];
-        expressionHistoryItems = expressionHistoryItems.filter(item => item !== expression);
-        expressionHistoryItems.unshift(expression);
-    }
-    expressionHistoryItems = expressionHistoryItems.slice(0, 5);
+    expressionHistoryItems =
+        mergeExpressionHistory(expressionHistoryItems, recent);
     try {
         localStorage.setItem(
             expressionHistoryStorageKey,
@@ -4160,6 +4412,9 @@ async function fetchAndPlot(options = null) {
                 gError && gError.messageKey ? gError.messageKey :
                 gError && gError.invalidInput ? "invalidExpression" :
                 "serverError"), true);
+            if (gError && (gError.invalidInput || gError.messageKey)) {
+                showExpressionError(gExprInput, gExpression);
+            }
         }
 
         currentData = results[0];
@@ -4215,6 +4470,8 @@ async function fetchAndPlot(options = null) {
             functionExpression,
             gData ? gExpression : ""
         ]);
+        clearExpressionError();
+        saveLastState();
         graphLiveSummary.textContent =
             `${fResult.textContent}. ` +
             `${t("derivatives")} = ${derivativeResult.textContent}. ` +
@@ -4237,6 +4494,9 @@ async function fetchAndPlot(options = null) {
             error && error.invalidInput ? "invalidValues" : "serverError");
         if (error && error.messageKey) {
             setGraphActionStatus(t(error.messageKey), true);
+        }
+        if (error && (error.invalidInput || error.messageKey)) {
+            showExpressionError(exprInput, functionExpression);
         }
         derivativeResult.textContent = "—";
         integralResult.textContent = "—";
@@ -6691,6 +6951,7 @@ async function copyShareUrl() {
         await navigator.clipboard.writeText(buildShareUrl());
         shareLabel.textContent = t("copied");
         setGraphActionStatus("");
+        showToast(t("linkCopied"));
         shareFeedbackTimer = setTimeout(() => {
             shareLabel.textContent = t("shareLink");
         }, 2000);
@@ -6744,6 +7005,7 @@ async function exportCsv() {
         link.click();
         window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
         setGraphActionStatus(t("exportDone"));
+        showToast(t("exportDone"));
     } catch (error) {
         console.error("Unable to export CSV data.", error);
         setGraphActionStatus(t("exportError"), true);
@@ -6834,6 +7096,7 @@ function exportPng() {
             link.click();
             window.setTimeout(() => URL.revokeObjectURL(url), 1000);
             setGraphActionStatus(t("exportPngDone"));
+            showToast(t("exportPngDone"));
         }, "image/png");
     } catch (error) {
         console.error("Unable to export PNG data.", error);
@@ -8433,6 +8696,7 @@ document.querySelectorAll(".sequence-preset").forEach(button => {
     });
 });
 gExprInput.addEventListener("input", () => {
+    clearExpressionError();
     gData = null;
     if (!gExprInput.value.trim()) displayMode = "both";
     updateParameterAvailability();
@@ -8479,6 +8743,9 @@ function scheduleSequencePlot() {
         });
     });
 exprInput.addEventListener("input", () => {
+    clearExpressionError();
+    updateGraphEmptyState();
+    updateTryExamples();
     if (!exprInput.value.trim()) {
         hasFunctionResults = false;
         updateResultBarVisibility();
@@ -8533,6 +8800,19 @@ document.addEventListener("click", event => {
     });
 });
 document.addEventListener("keydown", event => {
+    if (event.key === "/" && !event.metaKey && !event.ctrlKey &&
+        !event.altKey) {
+        const target = event.target;
+        const typing = target && (target.isContentEditable ||
+            ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+        if (!typing && !document.querySelector("dialog[open]")) {
+            event.preventDefault();
+            focusExpression(
+                workspaceMode === "sequence" ? sequenceExprInput : exprInput,
+                true);
+        }
+        return;
+    }
     if (event.key !== "Escape") return;
     graphMenus.forEach(menu => {
         if (!menu.open) return;
@@ -8557,6 +8837,9 @@ updateAdvancedActiveCount();
 typesetStaticMathLabels();
 loadExpressionHistory();
 restoreSharedGraphState();
+restoreLastState();
+updateGraphEmptyState();
+updateTryExamples();
 MathEngine.initialize();
 window.addEventListener("pagehide", () => MathEngine.releaseBuffers());
 document.addEventListener("visibilitychange", () => {
