@@ -82,3 +82,20 @@ test("domain bound: clean short formatting for the canvas badge", () => {
     assert.equal(formatDomainBound(0.0001), "1e-4");
     assert.equal(formatDomainBound(-0.001), "-1e-3");
 });
+
+test("entry: no function pre-filled or auto-plotted on load", () => {
+    // Abdelaziz: user writes his own f(x) first. restoreLastState
+    // must not put the saved expression back into the field, and
+    // the only load-time plot is the share-link path.
+    const restore = source.slice(source.indexOf("function restoreLastState()"),
+        source.indexOf("function refreshComfortLanguage()"));
+    assert.ok(!restore.includes("exprInput.value ="),
+        "restoreLastState must not pre-fill f(x)");
+    assert.ok(!restore.includes("gExprInput.value ="),
+        "restoreLastState must not pre-fill g(x)");
+    assert.ok(!restore.includes("fetchAndPlot"),
+        "restoreLastState must not plot");
+    const init = source.slice(source.indexOf("loadExpressionHistory();"));
+    assert.ok(init.includes("restoreSharedGraphState();"));
+    assert.ok(init.includes("restoreLastState();"));
+});

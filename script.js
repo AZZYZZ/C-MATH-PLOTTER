@@ -2688,16 +2688,14 @@ function restoreLastState() {
     const source = chooseRestoreSource(
         params.has("f") || params.has("g"), saved);
     if (source !== "saved") return false;
-    exprInput.value = saved.f || "0";
-    if (saved.g) {
-        gExprInput.value = saved.g;
-        gExpressionRow.hidden = false;
-        gDerivativeToggle.hidden = false;
-        areaBetweenToggle.hidden = false;
-        addGButton.hidden = true;
-        addGButton.setAttribute("aria-expanded", "true");
-        displayMode = saved.f ? "both" : "g";
-    }
+    // Abdelaziz: no function starts with the site. On entry the
+    // expression fields stay EMPTY (placeholder only) and the
+    // graph stays empty until the user writes his own f(x) and
+    // plots it. The last expression is NOT restored into the
+    // field (history chips remain available if he wants it back);
+    // only the view bounds, x value and angle mode are restored.
+    // (Share links still fill + plot: opening one is an explicit
+    // request to see that function.)
     xminInput.value = String(saved.xmin);
     xmaxInput.value = String(saved.xmax);
     xvalInput.value = String(saved.xval);
@@ -2705,10 +2703,6 @@ function restoreLastState() {
     updateAngleModeUI();
     updateParameterAvailability();
     updateGResultPending();
-    // Abdelaziz: the graph stays empty on entry. The last
-    // expression/view are restored into the fields only; the
-    // curve is drawn when the user plots. (Share links still
-    // plot immediately: opening one is an explicit request.)
     return true;
 }
 function refreshComfortLanguage() {
