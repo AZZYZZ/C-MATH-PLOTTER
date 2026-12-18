@@ -4584,7 +4584,7 @@ canvas:focus-visible,
     html { scroll-behavior: auto; }
 }
 
-/* ---------- Hero / discovery + toolbar below graph (v90) ---------- */
+/* ---------- Hero below plotter + toolbar above graph (v91) ---------- */
 html { scroll-behavior: smooth; }
 #plotter, #outils { scroll-margin-top: 72px; }
 .hero-section {
@@ -4638,27 +4638,22 @@ html { scroll-behavior: smooth; }
 }
 .hero-feature strong { color: var(--text); font-size: 1rem; letter-spacing: -0.01em; }
 .hero-feature span { color: #5e5e63; font-size: 0.9375rem; line-height: 1.45; }
-.graph-toolbar-below {
-    border-bottom: 0; border-top: 1px solid #e8e8ed; border-radius: 0;
-    margin-top: 4px;
-}
-.graph-toolbar-below .graph-menu-popover { top: auto; bottom: calc(100% + 6px); }
 @media (max-width: 860px) {
     .hero-section { padding: 40px 18px 24px; }
     .hero-features { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 36px; }
     .hero-feature { padding: 16px; }
     .hero-actions { flex-direction: column; gap: 4px; }
     .hero-cta { width: min(100%, 340px); }
-    .graph-toolbar-below .secondary-btn,
-    .graph-toolbar-below .graph-menu-summary,
-    .graph-toolbar-below #valuesTableBtn,
-    .graph-toolbar-below #displayMenu summary,
-    .graph-toolbar-below #exportMenu summary,
-    .graph-toolbar-below #resetBtn,
-    .graph-toolbar-below #fullscreenBtn {
+    .graph-toolbar .secondary-btn,
+    .graph-toolbar .graph-menu-summary,
+    .graph-toolbar #valuesTableBtn,
+    .graph-toolbar #displayMenu summary,
+    .graph-toolbar #exportMenu summary,
+    .graph-toolbar #resetBtn,
+    .graph-toolbar #fullscreenBtn {
         height: 44px !important; min-height: 44px !important;
     }
-    .graph-toolbar-below #fullscreenBtn { width: 44px; min-width: 44px; flex: 0 0 44px; }
+    .graph-toolbar #fullscreenBtn { width: 44px; min-width: 44px; flex: 0 0 44px; }
 }
 @media (max-width: 420px) {
     .hero-features { grid-template-columns: minmax(0, 1fr); }
