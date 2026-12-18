@@ -702,7 +702,7 @@ summary {
 
 .field-label span {
     color: var(--text-muted);
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
 }
 
@@ -733,7 +733,7 @@ summary {
 .expression-prefix {
     flex: 0 0 auto;
     color: var(--text-secondary);
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-size: 0.78rem;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -746,7 +746,7 @@ summary {
     outline: 0;
     background: transparent;
     color: var(--text);
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-size: 0.82rem;
     font-variant-numeric: tabular-nums;
 }
@@ -853,7 +853,7 @@ input::placeholder {
 .parameter-name {
     flex: 0 0 auto;
     color: var(--text-secondary);
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-size: 0.78rem;
     font-variant-numeric: tabular-nums;
 }
@@ -867,7 +867,7 @@ input::placeholder {
     border-radius: 8px;
     background: #fbfbfd;
     color: var(--text);
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
 }
@@ -976,7 +976,7 @@ input::placeholder {
     outline: 0;
     background: #fbfbfd;
     color: var(--text);
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-size: 0.8125rem;
     font-variant-numeric: tabular-nums;
 }
@@ -4209,5 +4209,137 @@ button,
 @media (pointer: coarse) {
     .input-group input, .parameter-value, .parameter-bound-input {
         font-size: 16px;
+    }
+}
+
+/* ---------- Toolbar regression fix (v83) ----------
+   Root cause of the broken mobile header: script.js died at
+   startup (TDZ ReferenceError, fixed in script.js), so the
+   secondary actions were never moved out of the sticky header
+   into the graph toolbar and overflowed/clipped on phones.
+   Belt and braces: while the actions still sit in the header
+   (pre-JS, or if JS ever fails again) they stay hidden instead
+   of garbling the header; once moved into .graph-heading the
+   rules below lay them out. */
+.app-header .header-secondary-actions {
+    display: none;
+}
+
+summary {
+    font-family: var(--font-sans);
+}
+
+@media (max-width: 640px) {
+    /* Header: brand + language + guide only, never overflow. */
+    .app-header,
+    .topbar {
+        overflow: hidden;
+    }
+
+    .header-brand {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .header-actions {
+        flex: 0 0 auto;
+        min-width: 0;
+    }
+
+    /* Graph toolbar: clean two-row grid that fits 320-430px with
+       no clipping or overlap. Row 1: Tableau de variation full
+       width, label on one line, clearly visible. Row 2:
+       Affichage / Exporter labelled, reset + fullscreen icon-only.
+       Width check at 375px: panel inner ~347px, heading padding
+       20px -> ~327px; row 2 columns (327-80-24 gaps)/2 ~= 111px
+       each, labels fit at 12.5px. At 320px: ~272px inner, row 2
+       columns ~84px, "Affichage"+chevron still fits. */
+    .graph-heading {
+        padding: 10px;
+    }
+
+    .graph-heading .header-secondary-actions {
+        width: 100%;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px 40px;
+        grid-template-areas:
+            "variation variation variation variation"
+            "display export reset fullscreen";
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .graph-heading #valuesTableBtn {
+        grid-area: variation;
+        width: 100%;
+        min-width: 0;
+        height: 40px;
+        padding: 0 12px;
+        font-size: 13px;
+        white-space: nowrap;
+        justify-content: center;
+    }
+
+    .graph-heading #valuesTableBtn .toolbar-icon {
+        display: block;
+    }
+
+    .graph-heading #displayMenu {
+        grid-area: display;
+    }
+
+    .graph-heading #exportMenu {
+        grid-area: export;
+    }
+
+    .graph-heading #displayMenu,
+    .graph-heading #exportMenu {
+        min-width: 0;
+    }
+
+    .graph-heading #displayMenu summary,
+    .graph-heading #exportMenu summary {
+        width: 100%;
+        min-width: 0;
+        height: 40px;
+        padding: 0 6px;
+        font-size: 12.5px;
+        white-space: nowrap;
+        justify-content: center;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .graph-heading #resetBtn {
+        grid-area: reset;
+    }
+
+    .graph-heading #fullscreenBtn {
+        grid-area: fullscreen;
+    }
+
+    .graph-heading #resetBtn,
+    .graph-heading #fullscreenBtn {
+        width: 40px;
+        min-width: 40px;
+        height: 40px;
+        padding: 0;
+        justify-content: center;
+    }
+
+    .graph-heading .reset-label,
+    .graph-heading .fullscreen-label {
+        display: none;
+    }
+}
+
+@media (max-width: 400px) {
+    /* Keep brand + FR/EN + guide inside 320px: guide goes icon-only. */
+    .guide-button [data-i18n="guide"] {
+        display: none;
+    }
+
+    .guide-button {
+        padding: 0 10px;
     }
 }

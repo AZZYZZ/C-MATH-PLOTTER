@@ -223,3 +223,18 @@ test("maxlength cap respected", () => {
     element.value = "x".repeat(1100);
     assert.equal(element.value.length, 1024);
 });
+
+test("regression: MAX_EXPRESSION_LENGTH declared before editor setup", () => {
+    // setupMathEditor() reads MAX_EXPRESSION_LENGTH at startup. When
+    // the const was declared after the setup calls, it was still in
+    // its temporal dead zone and typeof threw a ReferenceError,
+    // killing the whole script (toolbar never moved into the graph
+    // heading, header overflowed on mobile). The extracted-section
+    // sandbox above cannot see this, so assert source order.
+    const declaration = source.indexOf("const MAX_EXPRESSION_LENGTH");
+    const firstSetup = source.indexOf("setupMathEditor(exprInput)");
+    assert.ok(declaration !== -1, "MAX_EXPRESSION_LENGTH declaration missing");
+    assert.ok(firstSetup !== -1, "setupMathEditor(exprInput) call missing");
+    assert.ok(declaration < firstSetup,
+        "MAX_EXPRESSION_LENGTH must be declared before setupMathEditor runs");
+});

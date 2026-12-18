@@ -136,6 +136,11 @@ const langSwitch = document.getElementById("langSwitch");
 const langFrButton = document.getElementById("langFrButton");
 const langEnButton = document.getElementById("langEnButton");
 const mathEditorStates = new WeakMap();
+// Declared before setupMathEditor() runs: it reads this constant,
+// and a later const declaration would still be in its temporal
+// dead zone at call time (typeof on a TDZ const throws), which
+// killed the whole script before the toolbar/i18n setup.
+const MAX_EXPRESSION_LENGTH = 1024;
 // The expression fields are typeset math editors; set them up before
 // anything reads .value / selectionStart from them.
 setupMathEditor(exprInput);
@@ -145,7 +150,6 @@ setupMathEditor(sequenceExprInput);
 const initialView = { xmin: -10, xmax: 10 };
 const expressionHistoryStorageKey = "cMathPlotter.recentExpressions";
 const languageStorageKey = "cmath_lang";
-const MAX_EXPRESSION_LENGTH = 1024;
 const plotBounds = { left: 58, right: 18, top: 42, bottom: 42 };
 let currentData = null;
 let gData = null;
@@ -1370,7 +1374,10 @@ function setupMathEditor(element) {
         value: "",
         anchor: 0,
         focus: 0,
-        // Same cap as the engine/share limit (1024).
+        // Same cap as the engine/share limit (1024). The constant is
+        // declared above the setupMathEditor() calls; in the test
+        // sandbox (extracted section, no declaration) it is simply
+        // undefined, hence the typeof guard.
         maxLength: typeof MAX_EXPRESSION_LENGTH === "number"
             ? MAX_EXPRESSION_LENGTH : 1024,
         undoStack: [],
