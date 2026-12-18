@@ -4425,16 +4425,3 @@ button:active, .tool-card:active { transform: scale(0.97); }
     .math-key:active { transform: none !important; }
 }
 
-/* Temporary badge: remove with .simo-badge element on Abdelaziz request */
-.simo-badge {
-    flex: 0 0 auto;
-    padding: 3px 10px;
-    border-radius: 999px;
-    background: var(--accent, #0071e3);
-    color: #fff;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    line-height: 1.4;
-    white-space: nowrap;
-}
