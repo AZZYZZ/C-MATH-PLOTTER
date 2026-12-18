@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
-    <link rel="stylesheet" href="style.css?v=96">
+    <link rel="stylesheet" href="style.css?v=97">
     <noscript><style>html:not(.i18n-ready) body{visibility:visible;animation:none}</style></noscript>
     <script type="application/ld+json">
     {
@@ -1227,6 +1227,14 @@
             </div>
         </section>
 
+        <div class="sticky-plot-bar" id="stickyPlotBar" hidden>
+            <button id="stickyPlotBtn" class="plot-button sticky-plot-button" type="button" aria-busy="false">
+                <span class="plot-spinner" aria-hidden="true"></span>
+                <span data-i18n="calculatePlot">Calculer &amp; tracer</span>
+                <span aria-hidden="true">↗</span>
+            </button>
+        </div>
+
         <div class="toast-region" id="toastRegion" aria-live="polite"></div>
 
         <footer class="app-footer" aria-label="Pied de page de C-Math Plotter"
@@ -1398,6 +1406,6 @@
         </div>
     </dialog>
     <script src="wasm_loader.js?v=1" defer></script>
-    <script src="script.js?v=83" defer></script>
+    <script src="script.js?v=84" defer></script>
 </body>
 </html>

@@ -99,3 +99,30 @@ test("entry: no function pre-filled or auto-plotted on load", () => {
     assert.ok(init.includes("restoreSharedGraphState();"));
     assert.ok(init.includes("restoreLastState();"));
 });
+
+test("graph visibility: scroll only when graph not mostly visible", () => {
+    const { graphMostlyVisible } = sandbox;
+    // Desktop side-by-side: graph fully in view -> no scroll.
+    assert.equal(graphMostlyVisible(100, 700, 900), true);
+    // Mobile: graph below the fold -> scroll.
+    assert.equal(graphMostlyVisible(900, 1500, 800), false);
+    // Graph taller than screen but filling it -> no scroll.
+    assert.equal(graphMostlyVisible(-200, 1000, 800), true);
+    // Only a sliver visible -> scroll.
+    assert.equal(graphMostlyVisible(700, 1300, 800), false);
+    assert.equal(graphMostlyVisible(0, 0, 800), false);
+});
+
+test("sticky plot bar: mobile + plotter in view only, hidden in dialogs/fullscreen/keypad", () => {
+    const { stickyPlotBarShouldShow } = sandbox;
+    const base = { mobile: true, plotterInView: true,
+        functionMode: true, dialogOpen: false,
+        fullscreen: false, keypadOpen: false };
+    assert.equal(stickyPlotBarShouldShow(base), true);
+    assert.equal(stickyPlotBarShouldShow({ ...base, mobile: false }), false);
+    assert.equal(stickyPlotBarShouldShow({ ...base, plotterInView: false }), false);
+    assert.equal(stickyPlotBarShouldShow({ ...base, functionMode: false }), false);
+    assert.equal(stickyPlotBarShouldShow({ ...base, dialogOpen: true }), false);
+    assert.equal(stickyPlotBarShouldShow({ ...base, fullscreen: true }), false);
+    assert.equal(stickyPlotBarShouldShow({ ...base, keypadOpen: true }), false);
+});

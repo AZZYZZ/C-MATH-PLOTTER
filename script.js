@@ -83,6 +83,8 @@ const tryExamplesDismiss = document.getElementById("tryExamplesDismiss");
 const exprError = document.getElementById("exprError");
 const toastRegion = document.getElementById("toastRegion");
 const plotButton = document.getElementById("plotBtn");
+const stickyPlotBar = document.getElementById("stickyPlotBar");
+const stickyPlotButton = document.getElementById("stickyPlotBtn");
 const functionResultsRow = document.getElementById("functionResultsRow");
 const gResultsRow = document.getElementById("gResultsRow");
 const sequenceResultsRow = document.getElementById("sequenceResultsRow");
@@ -2394,9 +2396,19 @@ function setLanguage(language) {
 }
 
 function scrollToGraphOnMobile() {
-    if (!window.matchMedia("(max-width: 860px)").matches) return;
-    document.querySelector(".graph-panel")?.scrollIntoView({
-        behavior: "smooth",
+    // Plot proximity (Abdelaziz): after clicking Plot the user
+    // should see the curve draw in the graph right away, not
+    // have to scroll down to it. Scroll only when the graph is
+    // not already mostly visible (desktop side-by-side stays
+    // put); instant under prefers-reduced-motion.
+    if (!graphPanel) return;
+    const rect = graphPanel.getBoundingClientRect();
+    if (graphMostlyVisible(rect.top, rect.bottom,
+        window.innerHeight)) return;
+    graphPanel.scrollIntoView({
+        behavior: window.matchMedia(
+            "(prefers-reduced-motion: reduce)").matches
+            ? "auto" : "smooth",
         block: "start"
     });
 }
@@ -2579,15 +2591,31 @@ function formatDomainBound(value) {
     const rounded = Math.round(n * 100) / 100;
     return String(Object.is(rounded, -0) ? 0 : rounded);
 }
+function graphMostlyVisible(top, bottom, viewportHeight) {
+    const height = bottom - top;
+    if (!(height > 0) || !(viewportHeight > 0)) return false;
+    const visible = Math.max(0,
+        Math.min(bottom, viewportHeight) - Math.max(top, 0));
+    // Compare against the smaller of the graph height and the
+    // viewport: a graph taller than the screen counts as visible
+    // when it fills most of the screen.
+    return visible / Math.min(height, viewportHeight) >= 0.6;
+}
+function stickyPlotBarShouldShow(state) {
+    return Boolean(state && state.mobile && state.plotterInView &&
+        state.functionMode && !state.dialogOpen &&
+        !state.fullscreen && !state.keypadOpen);
+}
 // COMFORT END
 
 let loadingWakeTimer = 0;
 function setLoading(isLoading) {
     canvasLoading.classList.toggle("is-visible", isLoading);
-    if (plotButton) {
-        plotButton.classList.toggle("is-loading", isLoading);
-        plotButton.setAttribute("aria-busy", String(isLoading));
-    }
+    [plotButton, stickyPlotButton].forEach(button => {
+        if (!button) return;
+        button.classList.toggle("is-loading", isLoading);
+        button.setAttribute("aria-busy", String(isLoading));
+    });
     const loadingText = canvasLoading.querySelector("[data-i18n]");
     clearTimeout(loadingWakeTimer);
     if (isLoading) {
@@ -8393,6 +8421,52 @@ document.getElementById("plotBtn").addEventListener("click", () => {
     fetchAndPlot();
     scrollToGraphOnMobile();
 });
+/* Sticky mobile plot bar: the Plot action stays within thumb
+   reach while the plotter is on screen (Abdelaziz: plot close
+   to the user, drawing appears right there in the graph). */
+let plotterInView = false;
+function updateStickyPlotBar() {
+    if (!stickyPlotBar) return;
+    const show = stickyPlotBarShouldShow({
+        mobile: window.matchMedia("(max-width: 640px)").matches,
+        plotterInView,
+        functionMode: workspaceMode === "function",
+        dialogOpen: Boolean(document.querySelector("dialog[open]")),
+        fullscreen: Boolean(document.fullscreenElement) ||
+            document.body.classList.contains("graph-focus-mode") ||
+            graphPanel.classList.contains("is-fullscreen"),
+        keypadOpen: keypadToggle.getAttribute("aria-expanded") === "true"
+    });
+    stickyPlotBar.hidden = !show;
+    stickyPlotBar.classList.toggle("is-visible", show);
+    document.body.classList.toggle("has-sticky-plot-bar", show);
+}
+if (stickyPlotButton) {
+    stickyPlotButton.addEventListener("click", () => {
+        fetchAndPlot();
+        scrollToGraphOnMobile();
+    });
+}
+const plotterSection = document.getElementById("plotter");
+if (plotterSection && "IntersectionObserver" in window) {
+    new IntersectionObserver(entries => {
+        plotterInView = entries.some(entry => entry.isIntersecting);
+        updateStickyPlotBar();
+    }, { rootMargin: "-15% 0px -15% 0px" }).observe(plotterSection);
+} else {
+    plotterInView = true;
+}
+window.addEventListener("resize", updateStickyPlotBar);
+document.addEventListener("toggle", updateStickyPlotBar, true);
+document.addEventListener("fullscreenchange", updateStickyPlotBar);
+if (keypadToggle) {
+    keypadToggle.addEventListener("click", () =>
+        requestAnimationFrame(updateStickyPlotBar));
+}
+workspaceModeButtons.forEach(button =>
+    button.addEventListener("click", () =>
+        requestAnimationFrame(updateStickyPlotBar)));
+updateStickyPlotBar();
 document.getElementById("resetBtn").addEventListener("click", () => {
     if (workspaceMode === "sequence") {
         fetchSequenceAndPlot(true);
