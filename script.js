@@ -2402,7 +2402,7 @@ function scrollToGraphOnMobile() {
     // not already mostly visible (desktop side-by-side stays
     // put); instant under prefers-reduced-motion.
     if (!graphPanel) return;
-    const mobile = window.matchMedia("(max-width: 640px)").matches;
+    const mobile = window.matchMedia("(max-width: 860px)").matches;
     // Close the native keyboard so the drawing is not hidden
     // behind it on iPhone.
     if (mobile && document.activeElement &&
@@ -8462,7 +8462,7 @@ function updateStickyPlotBar() {
     if (!stickyPlotBar) return;
     plotterInView = computePlotterInView();
     const show = stickyPlotBarShouldShow({
-        mobile: window.matchMedia("(max-width: 640px)").matches,
+        mobile: window.matchMedia("(max-width: 860px)").matches,
         plotterInView,
         functionMode: workspaceMode === "function",
         dialogOpen: Boolean(document.querySelector("dialog[open]")),

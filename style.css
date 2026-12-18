@@ -5178,3 +5178,105 @@ body.graph-focus-mode .sticky-plot-bar,
     }
 }
 .tools-section { margin-top: 4px; }
+
+/* ---- Mobile audit fixes (viewport-fit, sticky bar, svh) ---- */
+.app-header, .topbar {
+    padding-left: max(20px, env(safe-area-inset-left, 0px));
+    padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+@media (min-width: 1488px) {
+    .app-header, .topbar {
+        padding-inline: max(calc((100vw - 1392px) / 2), env(safe-area-inset-left, 0px));
+    }
+}
+.hero-section, .tools-section, .app-footer {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.dashboard {
+    padding-left: max(14px, env(safe-area-inset-left, 0px));
+    padding-right: max(14px, env(safe-area-inset-right, 0px));
+}
+@media (min-width: 861px) {
+    .dashboard { padding-inline: 24px; }
+    .hero-section { padding-inline: 24px; }
+}
+.sticky-plot-button { margin: 0; }
+.guide-dialog { height: min(85svh, 760px); max-height: 85svh;
+    width: min(920px, calc(100dvw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))); }
+.toast-region { transition: bottom 240ms ease; }
+.graph-menu-popover { max-height: calc(100svh - 180px); overflow: auto; }
+body:has(.graph-panel:fullscreen), .app.is-fullscreen { overscroll-behavior: none; }
+.app.is-fullscreen .hero-section, .app.is-fullscreen .tools-section { display: none; }
+.graph-panel:is(:fullscreen,.is-fullscreen) .legend { flex: 1 1 auto; min-width: 0; }
+.graph-panel:is(:fullscreen,.is-fullscreen) .graph-hint { flex: 0 1 auto; min-width: 0; }
+.graph-panel:is(:fullscreen,.is-fullscreen) > .graph-heading {
+    padding-top: max(6px, env(safe-area-inset-top, 0px));
+    padding-left: max(10px, env(safe-area-inset-left, 0px));
+    padding-right: max(10px, env(safe-area-inset-right, 0px));
+}
+@media (pointer: coarse) {
+    .lang-switch button { min-width: 44px; }
+    .remove-function-button { width: 44px; min-width: 44px; height: 44px; }
+    .terms-close-link { min-height: 44px; }
+}
+@media (max-width: 860px) {
+    .guide-dialog { height: 88svh; max-height: 88svh; }
+    .controls-panel, .graph-panel { scroll-margin-top: 64px; }
+    .analysis-chip { max-width: calc(100vw - 72px); }
+    .analysis-chip strong { overflow-wrap: anywhere; white-space: normal; }
+    .graph-panel > .result-bar { padding: 10px 12px 6px; scroll-padding-inline: 12px; }
+    .math-editor { padding-block: 8px; }
+    /* Sticky Plot also on tablets / landscape phones: layout is
+       single-column until 959px, Plot must stay close */
+    .sticky-plot-bar {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 250;
+        padding: 10px max(16px, env(safe-area-inset-left,0px))
+                 calc(10px + env(safe-area-inset-bottom,0px))
+                 max(16px, env(safe-area-inset-right,0px));
+        background: rgba(255,255,255,.92);
+        -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+        border-top: 1px solid #e3e3e8;
+        transform: translateY(110%);
+        visibility: hidden; pointer-events: none;
+        transition: transform 240ms ease, visibility 0s 240ms;
+    }
+    .sticky-plot-bar:not([hidden]) { display: block; }
+    .sticky-plot-bar.is-visible {
+        transform: translateY(0); visibility: visible; pointer-events: auto;
+        transition: transform 240ms ease;
+    }
+    .sticky-plot-button { width: 100%; min-height: 52px; display: flex;
+        align-items: center; justify-content: center; gap: 8px; font-size: 1rem; }
+    body.has-sticky-plot-bar .toast-region {
+        bottom: calc(96px + env(safe-area-inset-bottom,0px));
+    }
+    .sticky-plot-bar[hidden] { display: none !important; }
+    /* Unconditional end-of-page reserve (never toggled = no jump):
+       footer bottom never hides under the fixed bar */
+    .app-footer { padding-bottom: calc(96px + env(safe-area-inset-bottom,0px)); }
+    .controls-panel, .math-keyboard, .tool-card {
+        scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom,0px));
+    }
+    body:has(#mathKeyboard:not([hidden])) .sticky-plot-bar { display: none !important; }
+    .app-header, .topbar { overflow: visible; }
+    .math-keyboard { max-width: 560px; }
+}
+@media (max-width: 640px) {
+    .graph-panel:not(:fullscreen):not(.is-fullscreen) > .canvas-wrapper,
+    .graph-panel:not(:fullscreen):not(.is-fullscreen) > .graph-canvas-wrap {
+        height: min(clamp(300px, 52svh, 420px), calc(100svh - 330px));
+        min-height: 280px;
+    }
+    .graph-panel:is(:fullscreen,.is-fullscreen) .graph-hint { display: none; }
+    .footer-mobile { display: flex; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+    .canvas-wrapper, .graph-canvas-wrap {
+        height: clamp(220px, 62svh, 420px); min-height: 220px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sticky-plot-bar { transition: none; }
+    .toast-region { transition: none; }
+}
