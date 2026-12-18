@@ -14,7 +14,7 @@ const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(section, sandbox);
 const { expressionErrorHint, mergeExpressionHistory,
-    sanitizeSavedState, chooseRestoreSource } = sandbox;
+    sanitizeSavedState, chooseRestoreSource, formatDomainBound } = sandbox;
 
 test("error hint: parentheses problems are named precisely", () => {
     assert.equal(expressionErrorHint("sin()").key, "errEmptyParens");
@@ -73,4 +73,12 @@ test("restore precedence: share URL beats saved state", () => {
     assert.equal(chooseRestoreSource(true, saved), "share");
     assert.equal(chooseRestoreSource(false, saved), "saved");
     assert.equal(chooseRestoreSource(false, null), "none");
+});
+
+test("domain bound: clean short formatting for the canvas badge", () => {
+    assert.equal(formatDomainBound(-10.63509435), "-10.64");
+    assert.equal(formatDomainBound(9.364905656), "9.36");
+    assert.equal(formatDomainBound(-10), "-10");
+    assert.equal(formatDomainBound(0.0001), "1e-4");
+    assert.equal(formatDomainBound(-0.001), "-1e-3");
 });

@@ -5057,3 +5057,110 @@ button:active, .tool-card:active { transform: scale(0.99); }
     box-shadow: none;
 }
 .terms-accept:hover { background: #0060c9; }
+
+/* ===== Warmth restored (2026-12-18): friendly depth, restrained =====
+   Previous refinement read dry/flat. Soft shadows, rounder corners,
+   accent tints and gentle hovers return — without gradients/glow
+   everywhere or entrance choreography. */
+body {
+    background:
+        radial-gradient(900px 420px at 50% -120px, rgba(0, 113, 227, 0.08), rgba(0, 113, 227, 0) 70%),
+        #f5f5f7;
+}
+.controls-panel, .graph-panel {
+    border: 1px solid rgba(0, 0, 0, 0.05);
+    border-radius: 20px;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 12px 32px rgba(16, 24, 40, 0.07);
+}
+.canvas-wrapper, .graph-canvas-wrap {
+    border: 1px solid #e8e8ed;
+    border-radius: 16px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 2px 10px rgba(16,24,40,.04);
+}
+.canvas-domain-banner {
+    border-radius: 999px; padding: 3px 10px;
+    background: rgba(255,255,255,.88); color: #424245;
+    font-size: .75rem; font-weight: 550; letter-spacing: .01em;
+    box-shadow: 0 1px 4px rgba(16,24,40,.08);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.canvas-zoom-controls { border-radius: 12px; box-shadow: 0 2px 10px rgba(16,24,40,.10); overflow: hidden; }
+/* Toolbar: soft white pills with a hint of accent on the main action */
+.graph-toolbar .secondary-btn, .graph-toolbar .graph-menu-summary {
+    border: 1px solid #e3e3e8; border-radius: 12px; background: #ffffff;
+    box-shadow: 0 1px 3px rgba(16,24,40,.06);
+    transition: background .15s ease, border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+.graph-toolbar .secondary-btn:hover, .graph-toolbar .graph-menu-summary:hover {
+    background: #f0f6fe; border-color: rgba(0,113,227,.35);
+    transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,113,227,.12);
+}
+.graph-toolbar .variation-open-button {
+    background: #e8f2fe; border-color: rgba(0,113,227,.30); color: #0060c9; font-weight: 600;
+}
+/* Expression field: roomy, placeholder never clipped by the prefix */
+.expression-input {
+    height: 50px; border-radius: 14px; background: #fbfcfe;
+    border: 1.5px solid #d8dbe3; padding: 0 8px 0 14px; gap: 2px;
+    transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.expression-input:hover { border-color: #b9c4d6; }
+.expression-input:focus-within {
+    background: #ffffff; border-color: var(--accent);
+    box-shadow: 0 0 0 4px rgba(0,113,227,.14);
+}
+.expression-prefix { flex: 0 0 auto; padding-right: 6px; color: #1d1d1f; }
+.math-editor { padding: 6px 6px 6px 8px; }
+.math-editor.is-empty::before { color: #86868b; font-size: .9375rem; }
+.input-group input, .parameter-value, .parameter-bound-input {
+    border-radius: 12px; background: #fbfcfe; border-color: #d8dbe3;
+}
+.input-group input:focus, .parameter-value:focus {
+    background: #fff; box-shadow: 0 0 0 4px rgba(0,113,227,.14);
+}
+/* Primary action: confident blue with soft depth */
+.plot-button, .hero-cta, .terms-accept {
+    border-radius: 14px;
+    background: linear-gradient(180deg, #0a84ff, #0071e3);
+    box-shadow: 0 6px 16px rgba(0,113,227,.28), inset 0 1px 0 rgba(255,255,255,.25);
+    transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
+}
+.plot-button:hover, .hero-cta:hover, .terms-accept:hover {
+    background: linear-gradient(180deg, #0a84ff, #0060c9);
+    transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0,113,227,.32), inset 0 1px 0 rgba(255,255,255,.25);
+}
+.try-chip { border-radius: 999px; background: #f0f6fe; border-color: rgba(0,113,227,.22); padding: 6px 12px; }
+.try-chip:hover { background: #e0eefe; transform: translateY(-1px); }
+.result-item, .analysis-chip {
+    border-radius: 999px; background: #f5f8fd; border-color: #e1e9f4; padding: 6px 12px;
+}
+.workspace-mode-switch, .lang-switch { border-radius: 12px; background: #eceef2; }
+.workspace-mode-button.is-active, .lang-switch button.is-active,
+.lang-switch button[aria-pressed="true"] {
+    color: #0060c9; box-shadow: 0 2px 8px rgba(16,24,40,.12);
+}
+.header-button, .keypad-toggle { border-radius: 12px; background: #fff; box-shadow: 0 1px 3px rgba(16,24,40,.06); }
+.header-button:hover, .keypad-toggle:hover { background: #f0f6fe; border-color: rgba(0,113,227,.35); }
+/* Hero + tools: warm cards, gentle lift */
+.hero-title { letter-spacing: -.03em; }
+.hero-feature, .tool-card {
+    border-radius: 18px; border-color: rgba(0,0,0,.05); background: #fff;
+    box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 8px 24px rgba(16,24,40,.06);
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.hero-feature:hover, .tool-card:hover, .tool-card:focus-visible {
+    transform: translateY(-3px); background: #fff; border-color: rgba(0,113,227,.25);
+    box-shadow: 0 4px 8px rgba(16,24,40,.05), 0 16px 36px rgba(0,113,227,.12);
+}
+.tool-card-featured { background: linear-gradient(180deg,#f5faff,#ffffff); border-color: rgba(0,113,227,.35); }
+.tool-card-icon, .hero-feature-icon { color: var(--accent); }
+.graph-footer .legend { font-weight: 550; color: #424245; }
+@media (max-width: 860px) {
+    .controls-panel, .graph-panel { border-radius: 18px; }
+    .expression-input { height: 52px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .graph-toolbar .secondary-btn:hover, .plot-button:hover, .hero-cta:hover,
+    .hero-feature:hover, .tool-card:hover, .try-chip:hover { transform: none; }
+}

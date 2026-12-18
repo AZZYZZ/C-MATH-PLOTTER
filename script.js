@@ -2570,6 +2570,15 @@ function chooseRestoreSource(hasShareParams, savedState) {
     if (savedState) return "saved";
     return "none";
 }
+function formatDomainBound(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return "0";
+    if (Math.abs(n) >= 1e7 || (n !== 0 && Math.abs(n) < 0.01)) {
+        return n.toExponential(1).replace(/\.0e/, "e");
+    }
+    const rounded = Math.round(n * 100) / 100;
+    return String(Object.is(rounded, -0) ? 0 : rounded);
+}
 // COMFORT END
 
 let loadingWakeTimer = 0;
@@ -6525,7 +6534,7 @@ function drawSequenceGraph() {
             ymin <= 0 && ymax >= 0
     });
     domainBanner.textContent =
-        `n: [${formatNumber(view.xmin, 3)}, ${formatNumber(view.xmax, 3)}]`;
+        `n ∈ [${formatDomainBound(view.xmin)}, ${formatDomainBound(view.xmax)}]`;
 }
 
 function drawGraph() {
@@ -6614,13 +6623,13 @@ function drawGraph() {
         intersections: hasKeyPoints && hasGData ? intersections : null,
         areaBetween
     });
-    fLegend.classList.toggle("is-mode-hidden", !showF);
-    fDerivativeLegend.classList.toggle("is-mode-hidden", !showF);
+    fLegend.classList.toggle("is-mode-hidden", !hasCurrentData);
+    fDerivativeLegend.classList.toggle("is-mode-hidden", !hasCurrentData);
     fDerivativeLegend.classList.toggle("is-hidden", !showDerivativeInput.checked);
     gLegend.classList.toggle("is-hidden", !hasGData);
     gDerivativeLegend.classList.toggle("is-mode-hidden", !hasGData);
     gDerivativeLegend.classList.toggle("is-hidden", !showGDerivativeInput.checked);
-    concavityLegend.classList.toggle("is-mode-hidden", !showF);
+    concavityLegend.classList.toggle("is-mode-hidden", !hasCurrentData);
     concavityLegend.classList.toggle("is-hidden", !showConcavityInput.checked);
     let ymin = values.length ? Math.min(...values) : -10;
     let ymax = values.length ? Math.max(...values) : 10;
@@ -6784,7 +6793,7 @@ function drawGraph() {
     }
 
     domainBanner.textContent =
-        `X: [${formatNumber(view.xmin, 3)}, ${formatNumber(view.xmax, 3)}]`;
+        `x ∈ [${formatDomainBound(view.xmin)}, ${formatDomainBound(view.xmax)}]`;
 }
 
 // Canvas backing store always matches CSS size x devicePixelRatio
