@@ -52,6 +52,29 @@ test("x^2-4 on [-5,5]: endpoints 21, min -4 at 0, signs - then +", () => {
     eq(m.intervals.map(i => i.sign), [-1, 1]);
 });
 
+test("default interval [-10,10]: endpoints are domain min/max x", () => {
+    const m = model(x => x * x, -10, 10);
+    eq(m.nodes.map(n => n.xLabel), ["−10", "0", "10"]);
+    eq(m.nodes.map(n => n.yLabel), ["100", "0", "100"]);
+    eq(m.intervals.map(i => i.sign), [-1, 1]);
+});
+
+test("UI defaults: x=0, variation opens directly, no values tab", () => {
+    const html = fs.readFileSync(
+        path.join(__dirname, "..", "index.html"), "utf8");
+    assert.match(html, /id="xval" value="0"/);
+    assert.match(html, /id="xmin" value="-10"/);
+    assert.match(html, /id="xmax" value="10"/);
+    assert.ok(!html.includes("valuesTabButton"));
+    assert.ok(!html.includes("variationTabButton"));
+    assert.match(html, /id="valuesPanel" hidden/);
+    assert.ok(!/id="variationPanel"[^>]*hidden/.test(html));
+    assert.match(html,
+        /id="valuesTableBtn"[^>]*>[\s\S]*?data-i18n="variationTitle"/);
+    assert.ok(!source.includes("setTableTab"));
+    assert.ok(!source.includes("activeTableTab"));
+});
+
 test("1/x on [-5,5]: double bar at 0 with -inf/+inf limits", () => {
     const m = model(x => 1 / x, -5, 5);
     assert.equal(m.nodes.length, 3);

@@ -70,8 +70,6 @@ const valuesTableHead = document.getElementById("valuesTableHead");
 const valuesTableBody = document.getElementById("valuesTableBody");
 const valuesStatus = document.getElementById("valuesStatus");
 const copyValuesButton = document.getElementById("copyValuesButton");
-const valuesTabButton = document.getElementById("valuesTabButton");
-const variationTabButton = document.getElementById("variationTabButton");
 const valuesPanel = document.getElementById("valuesPanel");
 const variationPanel = document.getElementById("variationPanel");
 const variationInterval = document.getElementById("variationInterval");
@@ -196,7 +194,6 @@ let touchWasTap = false;
 let shareFeedbackTimer = null;
 let valuesTableRequestId = 0;
 let valuesTableTsv = "";
-let activeTableTab = "values";
 let currentVariationModel = null;
 let variationRenderTimer = 0;
 let autoPlotTimer = null;
@@ -306,7 +303,7 @@ const GUIDE_EN_HTML = `
         <li><strong>Zoom:</strong> use the mouse wheel or touch pinch on the graph, or the floating <strong>+</strong> and <strong>−</strong> buttons. Zoom is centered on the graph or pointer depending on the gesture.</li>
         <li><strong>Pan:</strong> click and drag the canvas. <strong>Reset</strong> restores the entered X bounds.</li>
         <li><strong>Inspection:</strong> hover a curve for a crosshair and coordinate tooltip. With two functions, the display mode determines which curve is inspected.</li>
-        <li><strong>Table:</strong> open <strong>Table</strong>, choose start, end, and Δx step, then choose <strong>Generate</strong>. <strong>Copy</strong> places the table in the clipboard for spreadsheets. The <strong>Variation Table</strong> tab shows the sign of f′(x) and the variation arrows of f over the plotted interval, exportable as PNG.</li>
+        <li><strong>Variation Table:</strong> open <strong>Variation Table</strong> in the graph toolbar to directly show the sign of f′(x) and the variation arrows of f, from the plotted interval's X min to X max (from −10 to 10 by default). It can be exported as PNG.</li>
         <li><strong>Fullscreen:</strong> enlarges the graph area. Use the button again or press <kbd>Escape</kbd> to exit.</li>
         <li><strong>Display:</strong> show or hide the grid and integral-area shading with the corresponding options.</li>
         <li><strong>Export:</strong> <strong>Export PNG</strong> downloads a graph image, <strong>Export CSV</strong> downloads sampled data, and <strong>Share link</strong> creates a URL containing the view settings.</li>
@@ -1811,7 +1808,7 @@ const TRANSLATIONS = {
         build: "Build",
         nativeEngine: "Moteur hybride C/WASM",
         closeGuide: "Fermer le guide",
-        closeValues: "Fermer le tableau",
+        closeValues: "Fermer le tableau de variation",
         brandHome: "C-Math Plotter home",
         calculationMode: "Mode de calcul",
         language: "Langue",
@@ -2049,7 +2046,7 @@ const TRANSLATIONS = {
         build: "Build",
         nativeEngine: "Hybrid C/WASM engine",
         closeGuide: "Close guide",
-        closeValues: "Close table",
+        closeValues: "Close variation table",
         brandHome: "C-Math Plotter home",
         calculationMode: "Calculation mode",
         language: "Language",
@@ -2311,7 +2308,7 @@ function applyLanguage(lang) {
             `${count} valeur${count > 1 ? "s" : ""} affichée${count > 1 ? "s" : ""}.`;
     }
     document.getElementById("valuesTitle").textContent =
-        t(activeTableTab === "variation" ? "variationTitle" : "valuesTitle");
+        t("variationTitle");
     if (valuesDialog.open) renderVariationTable();
     updateWorkspaceModeUI();
     updateYAxisModeUI();
@@ -6153,18 +6150,15 @@ async function copyValuesTable() {
     }
 }
 
-function setTableTab(tab) {
-    activeTableTab = tab === "variation" ? "variation" : "values";
-    const isVariation = activeTableTab === "variation";
-    valuesTabButton.classList.toggle("is-active", !isVariation);
-    variationTabButton.classList.toggle("is-active", isVariation);
-    valuesTabButton.setAttribute("aria-selected", String(!isVariation));
-    variationTabButton.setAttribute("aria-selected", String(isVariation));
-    valuesPanel.hidden = isVariation;
-    variationPanel.hidden = !isVariation;
+// The dialog opens straight on the variation table: the former
+// values-table tab is no longer exposed in the UI (its markup and
+// generation code remain internal/unreachable).
+function showVariationTable() {
+    valuesPanel.hidden = true;
+    variationPanel.hidden = false;
     document.getElementById("valuesTitle").textContent =
-        t(isVariation ? "variationTitle" : "valuesTitle");
-    if (isVariation) renderVariationTable();
+        t("variationTitle");
+    renderVariationTable();
 }
 
 function variationArrowSvg(sign) {
@@ -6209,6 +6203,9 @@ function renderVariationTable() {
         exportVariationButton.disabled = true;
         return;
     }
+    // Interval = plotted domain, from its minimum x to its
+    // maximum x (X min / X max inputs, -10 to 10 by default;
+    // follows zoom/pan because samples are re-plotted).
     const xmin = points[0].x;
     const xmax = points[points.length - 1].x;
     const model = buildVariationModel(
@@ -6323,9 +6320,9 @@ function renderVariationTable() {
 }
 
 // Recalculate after every plot (function, parameters, zoom/pan all
-// funnel through fetchAndPlot) while the variation tab is visible.
+// funnel through fetchAndPlot) while the variation dialog is open.
 function scheduleVariationRender() {
-    if (!valuesDialog.open || activeTableTab !== "variation") return;
+    if (!valuesDialog.open) return;
     clearTimeout(variationRenderTimer);
     variationRenderTimer = setTimeout(renderVariationTable, 120);
 }
@@ -7208,21 +7205,9 @@ document.addEventListener("fullscreenchange", () => {
 shareButton.addEventListener("click", copyShareUrl);
 exportCsvButton.addEventListener("click", exportCsv);
 valuesTableButton.addEventListener("click", () => {
-    ++valuesTableRequestId;
-    valuesGenerateButton.disabled = false;
-    valuesTableHead.replaceChildren();
-    valuesTableBody.replaceChildren();
-    valuesTableTsv = "";
-    copyValuesButton.disabled = true;
-    valuesStartInput.value = xminInput.value;
-    valuesEndInput.value = xmaxInput.value;
-    valuesStepInput.value = "1";
-    valuesStatus.textContent = "";
     valuesDialog.showModal();
-    renderVariationTable();
+    showVariationTable();
 });
-valuesTabButton.addEventListener("click", () => setTableTab("values"));
-variationTabButton.addEventListener("click", () => setTableTab("variation"));
 exportVariationButton.addEventListener("click", exportVariationPng);
 valuesCloseButton.addEventListener("click", () => valuesDialog.close());
 valuesDialog.addEventListener("click", event => {
@@ -7710,7 +7695,7 @@ langEnButton.addEventListener("click", () => setLanguage("en"));
     if (footerValuesButton) {
         footerValuesButton.addEventListener("click", () => {
             if (valuesDialog.open) return;
-            // le tableau de valeurs concerne les fonctions, pas les suites
+            // le tableau de variation concerne les fonctions, pas les suites
             if (workspaceMode === "sequence") setWorkspaceMode("function");
             valuesTableButton.click();
             valuesDialog.addEventListener("close", () => footerValuesButton.focus(), { once: true });

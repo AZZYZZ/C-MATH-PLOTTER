@@ -43,7 +43,7 @@ C-Math Plotter v2.2.0 combines a hand-written recursive-descent expression parse
 - Inspect coordinates by hovering with a mouse or tapping the graph on touch devices.
 - Highlight visible Y-axis intercepts, roots, and function intersections automatically.
 - Use native fullscreen mode with a CSS fallback where the Fullscreen API is unavailable.
-- Open the interactive **Tableau de valeurs** / **Table of values** dialog, with a 200-row display limit and clipboard copy.
+- Open the **Tableau de variation** / **Variation Table** directly from the graph toolbar: sign of f′(x) and variation arrows from X min to X max of the plotted interval (−10 to 10 by default), exportable as PNG.
 - Enter expressions with the built-in virtual math keyboard.
 - Start from presets and reuse up to five recent expressions stored in browser local storage.
 - Export the current graph as a crisp PNG with a solid background and equation watermark, or export sampled function data as CSV.

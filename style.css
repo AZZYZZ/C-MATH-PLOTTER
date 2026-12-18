@@ -3605,41 +3605,23 @@ button,
     }
 }
 
-/* Tableau dialog: segmented tabs (valeurs / variation) and the
-   textbook variation table. Light mode, crisp borders. */
+/* Variation-table dialog and textbook variation table.
+   Light mode, crisp borders. The toolbar entry point is
+   highlighted so users spot "Tableau de variation" at once. */
 .values-dialog {
     width: min(880px, calc(100vw - 32px));
 }
 
-.table-tabs {
-    display: flex;
-    gap: 4px;
-    margin: 16px 18px 0;
-    padding: 4px;
-    border-radius: 12px;
-    background: #e8e8ed;
+.graph-heading #valuesTableBtn.variation-open-button {
+    border-color: #b9d6fb;
+    background: #eef4ff;
+    color: #0066cc;
+    font-weight: 700;
 }
 
-.table-tab {
-    flex: 1;
-    min-height: 40px;
-    padding: 8px 10px;
-    border: 0;
-    border-radius: 9px;
-    background: transparent;
-    color: var(--text-secondary, #6e6e73);
-    font: inherit;
-    font-size: 0.9rem;
-    font-weight: 600;
-    cursor: pointer;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.table-tab.is-active {
-    background: #ffffff;
-    color: var(--text, #1d1d1f);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+.graph-heading #valuesTableBtn.variation-open-button:hover {
+    border-color: #8fbefa;
+    background: #e2eeff;
 }
 
 #valuesPanel,
@@ -3802,18 +3784,18 @@ button,
 }
 
 @media (max-width: 640px) {
-    .table-tabs {
-        margin: 12px 12px 0;
-    }
-
     #valuesPanel,
     #variationPanel {
         padding: 0 12px 14px;
     }
 
-    .table-tab {
-        font-size: 0.82rem;
-        min-height: 44px;
+    /* Full "Tableau de variation" label stays readable in the
+       one-row mobile toolbar by wrapping onto two lines. */
+    .graph-heading #valuesTableBtn.variation-open-button {
+        flex: 1.5 1 auto;
+        white-space: normal;
+        line-height: 1.12;
+        text-align: center;
     }
 
     .variation-table {
