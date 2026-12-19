@@ -82,10 +82,10 @@ typedef int socket_t;
     "Cross-Origin-Resource-Policy: same-origin\r\n" \
     "X-Permitted-Cross-Domain-Policies: none\r\n" \
     "Strict-Transport-Security: max-age=31536000; includeSubDomains\r\n" \
-    "Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; " \
+    "Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; " \
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " \
         "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; " \
-        "connect-src 'self'; " \
+        "connect-src 'self' https://cloudflareinsights.com; " \
         "object-src 'none'; frame-src 'none'; worker-src 'none'; " \
         "base-uri 'none'; form-action 'self'; frame-ancestors 'none'\r\n"
 
