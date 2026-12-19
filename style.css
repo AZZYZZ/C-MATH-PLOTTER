@@ -5317,3 +5317,39 @@ body:has(.graph-panel:fullscreen), .app.is-fullscreen { overscroll-behavior: non
     .brand-icon { width: 28px; height: 28px; }
     .lang-switch button { padding: 0 10px; min-height: 34px; }
 }
+
+/* ---- Header scale system (2026-12-19): one height, one rhythm ---- */
+.app-header, .topbar {
+    min-height: 68px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; padding-top: 10px; padding-bottom: 10px;
+}
+.header-brand, .header-actions, .header-primary-actions {
+    display: flex; align-items: center; gap: 12px; min-height: 48px;
+}
+.brand { gap: 12px; }
+.brand-icon { width: 40px; height: 40px; border-radius: 10px; flex: 0 0 40px; }
+.brand-title { font-size: 1.25rem; line-height: 1; }
+.lang-switch { height: 44px; align-items: center; }
+.lang-switch button { height: 38px; min-height: 38px; padding: 0 16px; font-size: .9rem; }
+.header-actions .header-button, .header-actions .secondary-btn {
+    height: 44px; min-height: 44px; padding: 0 18px;
+    display: inline-flex; align-items: center; gap: 8px; font-size: .95rem;
+}
+.guide-question {
+    width: 22px; height: 22px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(0,113,227,.12); color: #0071e3; font-size: .8rem; font-weight: 700;
+}
+@media (max-width: 640px) {
+    .app-header, .topbar { min-height: 64px; gap: 10px; padding-top: 8px; padding-bottom: 8px; }
+    .header-brand, .header-actions, .header-primary-actions { gap: 8px; min-height: 48px; }
+    .brand { gap: 9px; }
+    .brand-icon { width: 36px; height: 36px; flex-basis: 36px; border-radius: 9px; }
+    .brand-title { font-size: 1.05rem; }
+    .lang-switch { height: 42px; }
+    .lang-switch button { height: 36px; min-height: 36px; padding: 0 12px; font-size: .85rem; }
+    .header-actions .header-button, .header-actions .secondary-btn {
+        height: 42px; min-height: 42px; padding: 0 14px; font-size: .9rem;
+    }
+}
