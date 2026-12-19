@@ -5446,3 +5446,24 @@ body:has(.graph-panel:fullscreen), .app.is-fullscreen { overscroll-behavior: non
 /* Footer links: consistent weight, not mixed bold/normal */
 .footer-link, .footer-link-btn { font-weight: 500; }
 .footer-mobile-link { font-weight: 600; }
+
+/* ---- Footer mobile alignment: clean stack ---- */
+@media (max-width: 860px) {
+    .footer-mobile-cols {
+        display: grid; grid-template-columns: 1fr auto;
+        column-gap: 20px; row-gap: 0; align-items: start;
+    }
+    .footer-mobile-left { min-width: 0; }
+    .footer-mobile-links {
+        display: flex; flex-direction: column; align-items: flex-end;
+        gap: 0; padding-top: 2px;
+    }
+    .footer-mobile-link {
+        min-height: 44px; display: inline-flex; align-items: center;
+        padding: 0 2px; font-size: .95rem;
+    }
+    .footer-mobile-tagline { max-width: none; margin-top: 14px; }
+    .footer-mobile-contact { margin-top: 4px; }
+    .footer-mobile-meta { padding-top: 2px; }
+    .footer-top-btn { position: fixed; right: 20px; bottom: calc(96px + env(safe-area-inset-bottom,0px)); z-index: 240; }
+}
