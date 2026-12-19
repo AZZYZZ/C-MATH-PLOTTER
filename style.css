@@ -5430,3 +5430,19 @@ body:has(.graph-panel:fullscreen), .app.is-fullscreen { overscroll-behavior: non
 @media (max-width: 640px) {
     .app-footer { padding-top: 36px; }
 }
+
+/* ---- Footer mobile: one footer only, no duplication ---- */
+@media (max-width: 860px) {
+    .footer-grid { display: none !important; }
+    .footer-bottom-bar { display: none !important; }
+    .footer-mobile { display: flex !important; flex-direction: column; gap: 20px;
+        width: 100%; max-width: 520px; margin: 0 auto; }
+    .app-footer { padding: 36px 20px calc(110px + env(safe-area-inset-bottom,0px)); }
+}
+@media (min-width: 861px) {
+    .footer-mobile { display: none !important; }
+    .footer-grid { display: grid !important; }
+}
+/* Footer links: consistent weight, not mixed bold/normal */
+.footer-link, .footer-link-btn { font-weight: 500; }
+.footer-mobile-link { font-weight: 600; }
